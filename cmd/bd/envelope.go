@@ -350,9 +350,11 @@ func writeMachineEnvelope(stdout, stderr io.Writer, out *machineOutput, captured
 	default:
 		data = out.staged
 	}
+	wroteProse := false
 	if len(bytes.TrimSpace(captured)) > 0 {
 		// Prose or a second document: never on stdout in machine mode.
 		_, _ = stderr.Write(captured)
+		wroteProse = true
 	}
 
 	ce, code := machineFailure(out.recorded, err)
@@ -364,6 +366,15 @@ func writeMachineEnvelope(stdout, stderr io.Writer, out *machineOutput, captured
 	}
 	if ce != nil {
 		env.Error = ce.envelopeError()
+		// In machine mode the message lives only in the envelope on stdout and
+		// the gateway logs just stderr's first line, so a store outage names
+		// its cause there as one line, after any captured prose.
+		if ce.Kind == kindStoreUnavailable {
+			if wroteProse && !bytes.HasSuffix(captured, []byte("\n")) {
+				fmt.Fprint(stderr, "\n")
+			}
+			fmt.Fprintf(stderr, "Error: %s\n", strings.Join(strings.Fields(ce.Message), " "))
+		}
 	}
 	if werr := emitEnvelope(stdout, env); werr != nil {
 		fmt.Fprintf(stderr, "Error: writing JSON envelope: %v\n", werr)
