@@ -229,16 +229,25 @@ func (cb *circuitBreaker) Allow() bool {
 	}
 }
 
-// probe performs a quick TCP dial to check if the Dolt server is reachable.
+// probe dials the Dolt server to check if it is reachable, with the same
+// serverDial and serverFirstDialTimeout as the first dial: the guest OS
+// retransmits a dropped SYN after 1 second, so a shorter budget could never
+// observe the retransmit and would report an outage the next dial might have
+// survived.
+//
 // One-shot: reachability is based on dial success alone, so a drain timeout
-// (dial-accepted-but-mute) still counts as reachable here. Draining before
-// close still applies — it avoids sending the dolt sql-server a TCP RST that
-// it would interpret as an aborted MySQL handshake (gastownhall/beads#4132,
-// #4133).
+// (dial-accepted-but-mute) still counts as reachable. The connection is closed
+// through doltserver.DrainAndCloseProbe, which drains the MySQL handshake
+// first — a bare close sends the dolt sql-server a TCP RST it would interpret
+// as an aborted handshake (gastownhall/beads#4132, #4133).
 func (cb *circuitBreaker) probe() bool {
 	addr := net.JoinHostPort(cb.host, fmt.Sprintf("%d", cb.port))
-	_, err := doltserver.ProbeSQLServer("tcp", addr, 1*time.Second)
-	return err == nil
+	conn, err := serverDial("tcp", addr, serverFirstDialTimeout)
+	if err != nil {
+		return false
+	}
+	doltserver.DrainAndCloseProbe(conn)
+	return true
 }
 
 // RecordSuccess records a successful connection. Resets the breaker to closed.
