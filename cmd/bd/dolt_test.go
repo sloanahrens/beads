@@ -141,7 +141,7 @@ func TestDoltShowConfigServerMode(t *testing.T) {
 	cfg.Backend = configfile.BackendDolt
 	cfg.DoltMode = configfile.DoltModeServer
 	cfg.DoltDatabase = "myproject"
-	cfg.DoltServerHost = "192.168.1.100"
+	cfg.DoltServerHost = "127.0.0.100"
 	cfg.DoltServerPort = 3308
 	cfg.DoltServerUser = "testuser"
 	if err := cfg.Save(beadsDir); err != nil {
@@ -174,7 +174,7 @@ func TestDoltShowConfigServerMode(t *testing.T) {
 			t.Skip("output capture failed")
 		}
 
-		if !containsAny(output, "192.168.1.100", "Host") {
+		if !containsAny(output, "127.0.0.100", "Host") {
 			t.Errorf("output should show host: %s", output)
 		}
 		if !containsAny(output, "3308", "Port") {
@@ -205,8 +205,8 @@ func TestDoltShowConfigServerMode(t *testing.T) {
 			t.Fatalf("no data object in JSON output: %s", output)
 		}
 
-		if result["host"] != "192.168.1.100" {
-			t.Errorf("expected host '192.168.1.100', got %v", result["host"])
+		if result["host"] != "127.0.0.100" {
+			t.Errorf("expected host '127.0.0.100', got %v", result["host"])
 		}
 		// Port comes back as float64 from JSON
 		if port, ok := result["port"].(float64); !ok || int(port) != 3308 {
@@ -403,14 +403,14 @@ func TestDoltSetConfigWithUpdateConfig(t *testing.T) {
 func TestTestServerConnection(t *testing.T) {
 	// Test the testServerConnection function with various configs
 	t.Run("unreachable host", func(t *testing.T) {
-		// Use a short dial timeout to avoid slow hangs in CI where
-		// 192.0.2.1 (RFC 5737 TEST-NET) may not get a fast rejection.
+		// 127.0.0.2 stays inside the machine, and serverDialTimeout bounds
+		// how long the dial is given.
 		old := serverDialTimeout
 		serverDialTimeout = 500 * time.Millisecond
 		t.Cleanup(func() { serverDialTimeout = old })
 
 		cfg := configfile.DefaultConfig()
-		cfg.DoltServerHost = "192.0.2.1" // RFC 5737 TEST-NET, guaranteed unreachable
+		cfg.DoltServerHost = "127.0.0.2" // loopback, nothing listens here
 		cfg.DoltServerPort = 3307
 
 		result := testServerConnection(cfg.DoltServerHost, cfg.DoltServerPort)
