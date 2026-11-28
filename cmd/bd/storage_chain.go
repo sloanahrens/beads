@@ -8,7 +8,6 @@ import (
 	"github.com/steveyegge/beads/internal/hooks"
 	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/storage/externaldeps"
-	"github.com/steveyegge/beads/internal/storage/uow"
 	"github.com/steveyegge/beads/internal/telemetry"
 )
 
@@ -73,17 +72,4 @@ func waitForCommandHooks() {
 		return
 	}
 	hookRunner.Wait(hookRunner.Timeout())
-}
-
-func wireExternalDependencyUOWProvider(provider uow.UnitOfWorkProvider) uow.UnitOfWorkProvider {
-	return externaldeps.WrapUOWProvider(
-		provider,
-		func(project externaldeps.ProjectName) (string, bool) {
-			path := config.ResolveExternalProjectPath(string(project))
-			return path, path != ""
-		},
-		func(ctx context.Context, projectRoot string) (storage.DoltStorage, error) {
-			return newReadOnlyStoreFromConfig(ctx, filepath.Join(projectRoot, ".beads"))
-		},
-	)
 }

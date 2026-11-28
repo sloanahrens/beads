@@ -475,6 +475,36 @@ func TestGetBlockedIssuesPaginatesCombinedExternalResults(t *testing.T) {
 	}
 }
 
+func TestGetBlockedIssuesFiltersExternalBlockedWorkByParent(t *testing.T) {
+	parent := "be-parent"
+	ref := "external:remote:payments"
+	child, sibling, other := issue("be-child"), issue("be-parent.1"), issue("be-other")
+	raw := &fakeStore{
+		ready: []*types.Issue{child, sibling, other},
+		deps: map[string][]*types.Dependency{
+			child.ID: {
+				externalDep(child.ID, ref, types.DepBlocks),
+				{IssueID: child.ID, DependsOnID: parent, Type: types.DepParentChild},
+			},
+			sibling.ID: {externalDep(sibling.ID, ref, types.DepBlocks)},
+			other.ID: {
+				externalDep(other.ID, ref, types.DepBlocks),
+				{IssueID: other.ID, DependsOnID: "be-elsewhere", Type: types.DepParentChild},
+			},
+		},
+	}
+	store := testStore(raw, &fakeStore{}, false)
+	store.warnProject = func(ProjectName) {}
+
+	got, err := store.GetBlockedIssues(t.Context(), types.WorkFilter{ParentID: &parent})
+	if err != nil {
+		t.Fatalf("GetBlockedIssues: %v", err)
+	}
+	if ids := blockedIssueIDs(got); !slices.Equal(ids, []string{child.ID, sibling.ID}) {
+		t.Fatalf("blocked IDs = %v, want [%s %s]", ids, child.ID, sibling.ID)
+	}
+}
+
 func TestIsBlockedIncludesUnsatisfiedExternalRef(t *testing.T) {
 	a := issue("be-a")
 	ref := "external:remote:payments"
