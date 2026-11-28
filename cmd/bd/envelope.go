@@ -364,6 +364,12 @@ func writeMachineEnvelope(stdout, stderr io.Writer, out *machineOutput, captured
 	}
 	if ce != nil {
 		env.Error = ce.envelopeError()
+		// In machine mode the message lives only in the envelope on stdout,
+		// and the gateway logs just stderr; a store outage must name its
+		// cause where that log can read it.
+		if ce.Kind == kindStoreUnavailable {
+			fmt.Fprintf(stderr, "Error: %s\n", ce.Message)
+		}
 	}
 	if werr := emitEnvelope(stdout, env); werr != nil {
 		fmt.Fprintf(stderr, "Error: writing JSON envelope: %v\n", werr)
