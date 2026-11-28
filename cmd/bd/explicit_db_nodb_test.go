@@ -265,8 +265,8 @@ func TestContextUsesExplicitDBFlagForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
 	out := runBDCommand(t, binPath, repoA, nil, "--db", filepath.Join(beadsDirB, "dolt"), "context", "--json")
 
@@ -278,8 +278,8 @@ func TestContextUsesExplicitDBFlagForNoDBCommand(t *testing.T) {
 	if got["database"] != "repo_b_db" {
 		t.Fatalf("database = %v, want repo_b_db", got["database"])
 	}
-	if got["server_host"] != "10.0.0.2" {
-		t.Fatalf("server_host = %v, want 10.0.0.2", got["server_host"])
+	if got["server_host"] != "127.0.0.2" {
+		t.Fatalf("server_host = %v, want 127.0.0.2", got["server_host"])
 	}
 	if got["sync_git_remote"] != "origin-b" {
 		t.Fatalf("sync_git_remote = %v, want origin-b", got["sync_git_remote"])
@@ -291,8 +291,8 @@ func TestWhereUsesExplicitDBFlagForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	beadsDirA := writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	beadsDirA := writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 	writeIssuePrefixConfig(t, beadsDirA, "repo-a")
 	writeIssuePrefixConfig(t, beadsDirB, "repo-b")
 
@@ -309,8 +309,8 @@ func TestDoltShowUsesExplicitDBFlagForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 	// DefaultConfig discards the local port file for a non-local host (GH#3545),
 	// so repo B's remote port has to come from an authoritative source.
 	cfgB, err := configfile.Load(beadsDirB)
@@ -329,8 +329,8 @@ func TestDoltShowUsesExplicitDBFlagForNoDBCommand(t *testing.T) {
 	if got["database"] != "repo_b_db" {
 		t.Fatalf("database = %v, want repo_b_db", got["database"])
 	}
-	if got["host"] != "10.0.0.2" {
-		t.Fatalf("host = %v, want 10.0.0.2", got["host"])
+	if got["host"] != "127.0.0.2" {
+		t.Fatalf("host = %v, want 127.0.0.2", got["host"])
 	}
 	if got["port"] != float64(3312) {
 		t.Fatalf("port = %v, want 3312", got["port"])
@@ -342,8 +342,8 @@ func TestContextUsesBEADSDBForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + filepath.Join(beadsDirB, "dolt")}, "context", "--json")
 
@@ -362,8 +362,8 @@ func TestWhereUsesBEADSDBForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 	writeIssuePrefixConfig(t, beadsDirB, "repo-b")
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + filepath.Join(beadsDirB, "dolt")}, "where", "--json")
@@ -379,8 +379,8 @@ func TestContextUsesBEADSDBDirectoryForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + beadsDirB}, "context", "--json")
 
@@ -399,8 +399,8 @@ func TestContextUsesExplicitDBFlagForExternalDoltDataDir(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepoWithDataDir(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312, "../external-dolt")
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepoWithDataDir(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312, "../external-dolt")
 
 	out := runBDCommand(t, binPath, repoA, nil, "--db", filepath.Join(beadsDirB, "../external-dolt"), "context", "--json")
 
@@ -412,8 +412,8 @@ func TestContextUsesExplicitDBFlagForExternalDoltDataDir(t *testing.T) {
 	if got["database"] != "repo_b_db" {
 		t.Fatalf("database = %v, want repo_b_db", got["database"])
 	}
-	if got["server_host"] != "10.0.0.2" {
-		t.Fatalf("server_host = %v, want 10.0.0.2", got["server_host"])
+	if got["server_host"] != "127.0.0.2" {
+		t.Fatalf("server_host = %v, want 127.0.0.2", got["server_host"])
 	}
 }
 
@@ -422,8 +422,8 @@ func TestWhereUsesExplicitDBFlagForExternalDoltDataDir(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepoWithDataDir(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312, "../external-dolt")
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepoWithDataDir(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312, "../external-dolt")
 	writeIssuePrefixConfig(t, beadsDirB, "repo-b")
 
 	out := runBDCommand(t, binPath, repoA, nil, "--db", filepath.Join(beadsDirB, "../external-dolt"), "where", "--json")
@@ -440,9 +440,9 @@ func TestContextExplicitDBFlagOverridesBEADSDBForNoDBCommand(t *testing.T) {
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
 	repoC := filepath.Join(root, "repo-c")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
-	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "10.0.0.3", "origin-c", 3313)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
+	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "127.0.0.3", "origin-c", 3313)
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + filepath.Join(beadsDirC, "dolt")}, "--db", filepath.Join(beadsDirB, "dolt"), "context", "--json")
 
@@ -462,9 +462,9 @@ func TestWhereExplicitDBFlagOverridesBEADSDBForNoDBCommand(t *testing.T) {
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
 	repoC := filepath.Join(root, "repo-c")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
-	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "10.0.0.3", "origin-c", 3313)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
+	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "127.0.0.3", "origin-c", 3313)
 	writeIssuePrefixConfig(t, beadsDirB, "repo-b")
 	writeIssuePrefixConfig(t, beadsDirC, "repo-c")
 
@@ -481,8 +481,8 @@ func TestWhereUsesExplicitDBFlagForMetadataOnlyServerRepo(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
 	out := runBDCommand(t, binPath, repoA, nil, "--db", filepath.Join(beadsDirB, "dolt"), "where", "--json")
 	assertWhereOutput(t, out, whereExpectation{
@@ -498,9 +498,9 @@ func TestWhereBEADSDBOverridesBDDBForNoDBCommand(t *testing.T) {
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
 	repoC := filepath.Join(root, "repo-c")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
-	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "10.0.0.3", "origin-c", 3313)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
+	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "127.0.0.3", "origin-c", 3313)
 	writeIssuePrefixConfig(t, beadsDirB, "repo-b")
 	writeIssuePrefixConfig(t, beadsDirC, "repo-c")
 
@@ -521,9 +521,9 @@ func TestContextBEADSDBOverridesBDDBForNoDBCommand(t *testing.T) {
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
 	repoC := filepath.Join(root, "repo-c")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
-	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "10.0.0.3", "origin-c", 3313)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
+	beadsDirC := writeServerRepo(t, repoC, "repo_c_db", "127.0.0.3", "origin-c", 3313)
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + filepath.Join(beadsDirB, "dolt"), "BD_DB=" + filepath.Join(beadsDirC, "dolt")}, "context", "--json")
 
@@ -542,8 +542,8 @@ func TestContextPreservesSourceDatabaseAcrossRedirectForNoDBCommand(t *testing.T
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 	sharedBeadsDir := filepath.Join(repoB, "shared-beads")
 	if err := os.RemoveAll(beadsDirB); err != nil {
 		t.Fatalf("remove source beads dir: %v", err)
@@ -555,7 +555,7 @@ func TestContextPreservesSourceDatabaseAcrossRedirectForNoDBCommand(t *testing.T
 	if err := (&configfile.Config{
 		Backend:        configfile.BackendDolt,
 		DoltMode:       configfile.DoltModeServer,
-		DoltServerHost: "10.0.0.2",
+		DoltServerHost: "127.0.0.2",
 		DoltDatabase:   "repo_b_db",
 	}).Save(beadsDirB); err != nil {
 		t.Fatalf("save source metadata: %v", err)
@@ -567,14 +567,14 @@ func TestContextPreservesSourceDatabaseAcrossRedirectForNoDBCommand(t *testing.T
 	if err := (&configfile.Config{
 		Backend:        configfile.BackendDolt,
 		DoltMode:       configfile.DoltModeServer,
-		DoltServerHost: "10.0.0.9",
+		DoltServerHost: "127.0.0.9",
 		DoltDatabase:   "shared_db",
 	}).Save(sharedBeadsDir); err != nil {
 		t.Fatalf("save shared metadata: %v", err)
 	}
 	writeFile(t, filepath.Join(sharedBeadsDir, "dolt-server.port"), []byte("3399"))
 	writeFile(t, filepath.Join(sharedBeadsDir, "config.yaml"), []byte("sync:\n  git-remote: shared-origin\n"))
-	writeFile(t, filepath.Join(sharedBeadsDir, ".env"), []byte("BEADS_DOLT_SERVER_HOST=10.0.0.9\n"))
+	writeFile(t, filepath.Join(sharedBeadsDir, ".env"), []byte("BEADS_DOLT_SERVER_HOST=127.0.0.9\n"))
 
 	out := runBDCommand(t, binPath, repoA, nil, "--db", filepath.Join(beadsDirB, "dolt"), "context", "--json")
 
@@ -590,8 +590,8 @@ func TestDoltShowUsesSelectedRepoConfigForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	beadsDirA := writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	beadsDirA := writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 	if err := os.Remove(filepath.Join(beadsDirA, "dolt-server.port")); err != nil {
 		t.Fatalf("remove port file A: %v", err)
 	}
@@ -605,8 +605,8 @@ func TestDoltShowUsesSelectedRepoConfigForNoDBCommand(t *testing.T) {
 
 	var got map[string]any
 	decodeJSONOutput(t, out, &got)
-	if got["host"] != "10.0.0.2" {
-		t.Fatalf("host = %v, want 10.0.0.2", got["host"])
+	if got["host"] != "127.0.0.2" {
+		t.Fatalf("host = %v, want 127.0.0.2", got["host"])
 	}
 	if got["port"] != float64(4402) {
 		t.Fatalf("port = %v, want 4402", got["port"])
@@ -624,15 +624,15 @@ func TestContextPreservesShellEnvPrecedenceForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
-	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DOLT_SERVER_HOST=9.9.9.9"}, "--db", filepath.Join(beadsDirB, "dolt"), "context", "--json")
+	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DOLT_SERVER_HOST=127.0.0.99"}, "--db", filepath.Join(beadsDirB, "dolt"), "context", "--json")
 
 	var got map[string]any
 	decodeJSONOutput(t, out, &got)
-	if got["server_host"] != "9.9.9.9" {
-		t.Fatalf("server_host = %v, want 9.9.9.9", got["server_host"])
+	if got["server_host"] != "127.0.0.99" {
+		t.Fatalf("server_host = %v, want 127.0.0.99", got["server_host"])
 	}
 	if got["database"] != "repo_b_db" {
 		t.Fatalf("database = %v, want repo_b_db", got["database"])
@@ -644,8 +644,8 @@ func TestDoltShowUsesBEADSDBForNoDBCommand(t *testing.T) {
 	root := t.TempDir()
 	repoA := filepath.Join(root, "repo-a")
 	repoB := filepath.Join(root, "repo-b")
-	writeServerRepo(t, repoA, "repo_a_db", "10.0.0.1", "origin-a", 3311)
-	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "10.0.0.2", "origin-b", 3312)
+	writeServerRepo(t, repoA, "repo_a_db", "127.0.0.11", "origin-a", 3311)
+	beadsDirB := writeServerRepo(t, repoB, "repo_b_db", "127.0.0.2", "origin-b", 3312)
 
 	out := runBDCommand(t, binPath, repoA, []string{"BEADS_DB=" + filepath.Join(beadsDirB, "dolt")}, "dolt", "show", "--json")
 
@@ -654,7 +654,7 @@ func TestDoltShowUsesBEADSDBForNoDBCommand(t *testing.T) {
 	if got["database"] != "repo_b_db" {
 		t.Fatalf("database = %v, want repo_b_db", got["database"])
 	}
-	if got["host"] != "10.0.0.2" {
-		t.Fatalf("host = %v, want 10.0.0.2", got["host"])
+	if got["host"] != "127.0.0.2" {
+		t.Fatalf("host = %v, want 127.0.0.2", got["host"])
 	}
 }
