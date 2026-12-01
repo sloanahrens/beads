@@ -30,7 +30,7 @@ const (
 	postLandLivePath     = ".forgejo/workflows/post-land.yml"
 	postLandWorkflowName = "post-land"
 	postLandJobKey       = "check"
-	postLandRunner       = "ci-base"
+	postLandRunner       = "ci-aux"
 	postLandGateCommand  = "make gate"
 )
 
@@ -74,7 +74,7 @@ func TestPostLandWorkflowDefinition(t *testing.T) {
 		}
 	})
 
-	t.Run("runs on ci-base", func(t *testing.T) {
+	t.Run("runs on ci-aux", func(t *testing.T) {
 		runsOn := postLandField(job, "runs-on")
 		if runsOn == nil || runsOn.Kind != yaml.ScalarNode || runsOn.Value != postLandRunner {
 			t.Errorf("job %q runs-on = %v, want %q", postLandJobKey, postLandScalar(runsOn), postLandRunner)

@@ -17,7 +17,7 @@
 # There is no `concurrency` block on purpose: a cancelled or replaced run would
 # leave a false red, or no status at all, for the landing it superseded.
 #
-# runs-on is the host runner's ci-base image, the same one the gate workflow
+# runs-on is ci-aux, the second runner, with the same image as the gate workflow
 # (.forgejo/workflows/gate.yml) uses, so `make gate` has the Go, dolt, jq and
 # CGO/ICU toolchain it needs. The run is ci-pr-lint plus the unit tier; the
 # integration tier is excluded because it needs Docker and a Dolt container and
@@ -30,7 +30,7 @@ on:
 
 jobs:
   check:
-    runs-on: ci-base
+    runs-on: ci-aux
     steps:
       - uses: actions/checkout@v4
         with:
