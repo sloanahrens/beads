@@ -199,6 +199,84 @@ func TestCreateIssuesRollbackIDs(t *testing.T) {
 	}
 }
 
+// TestCreateReplayStartsFromCallerIDs pins be-djmg: a create replayed by
+// withRetryTx starts from the caller's unset IDs, not the IDs a rolled-back
+// attempt minted. A counter-mode replay that reused N would upsert the row a
+// concurrent winner owns; here it reads the counter again and probes N+1, and the
+// all-wisps row pins that a hash replay reruns its generator. A caller ID is kept.
+func TestCreateReplayStartsFromCallerIDs(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		batch     bool
+		ephemeral bool
+		counter   bool
+		callerID  string
+	}{
+		{name: "single create counter replay", counter: true},
+		{name: "durable batch counter replay", batch: true, counter: true},
+		{name: "all-wisps batch replay", batch: true, ephemeral: true},
+		{name: "caller-supplied ID kept", callerID: "test-500"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, mock := newCreateRollbackStore(t)
+			issueTable, eventTable := "issues", "events"
+			if tc.ephemeral {
+				issueTable, eventTable = "wisps", "wisp_events"
+			}
+			if !tc.batch {
+				expectInfraTypeRead(mock)
+			}
+			// replayID is the N+1 a replay must mint; a hash ID is left unpinned.
+			replayID := tc.callerID
+			if tc.counter {
+				replayID = "test-2"
+			}
+			expectAttempt := func(next int) {
+				mock.ExpectBegin()
+				expectBatchContext(mock)
+				switch {
+				case tc.callerID != "":
+				case tc.counter:
+					expectCounterIssueID(mock, next)
+				default:
+					expectGeneratedIssueID(mock, issueTable)
+				}
+			}
+			issue := &types.Issue{
+				ID: tc.callerID, Title: "a replayed create mints fresh IDs",
+				Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: tc.ephemeral,
+			}
+			expectAttempt(1)
+			expectIssueRowInsert(mock, issueTable, eventTable)
+			if tc.batch {
+				expectNoBlockedCandidates(mock, issueTable) // the batch's is_blocked fixpoint
+			}
+			mock.ExpectCommit().WillReturnError(&mysql.MySQLError{Number: 1213, Message: "Deadlock found when trying to get lock"})
+
+			// Attempt 2 re-reads the counter and probes N+1; its insert then fails.
+			expectAttempt(2)
+			expectIDProbe(mock, siblingTable(issueTable), replayID)
+			expectIDProbe(mock, issueTable, replayID)
+			mock.ExpectExec(regexp.QuoteMeta("INSERT INTO " + issueTable)).
+				WillReturnError(errCreateRolledBack)
+			mock.ExpectRollback()
+
+			var err error
+			if tc.batch {
+				err = store.CreateIssues(context.Background(), []*types.Issue{issue}, "tester")
+			} else {
+				err = store.CreateIssue(context.Background(), issue, "tester")
+			}
+			if !errors.Is(err, errCreateRolledBack) {
+				t.Fatalf("create error = %v, want %v", err, errCreateRolledBack)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatalf("unmet sqlmock expectations: %v", err)
+			}
+		})
+	}
+}
+
 // newCreateRollbackStore returns a DoltStore over sqlmock, ordered to match the
 // create's SQL calls in the order the store makes them.
 func newCreateRollbackStore(t *testing.T) (*DoltStore, sqlmock.Sqlmock) {
@@ -261,10 +339,7 @@ func expectGeneratedIssueID(mock sqlmock.Sqlmock, table string) {
 // the per-issue create performs them: the cross-table collision probe, the
 // same-table existence probe, the row UPSERT, then the event insert.
 func expectIssueRowInsert(mock sqlmock.Sqlmock, issueTable, eventTable string) {
-	sibling := "wisps"
-	if issueTable == "wisps" {
-		sibling = "issues"
-	}
+	sibling := siblingTable(issueTable)
 	mock.ExpectQuery(countByIDQuery(sibling)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(countByIDQuery(issueTable)).
@@ -275,6 +350,44 @@ func expectIssueRowInsert(mock sqlmock.Sqlmock, issueTable, eventTable string) {
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO " + eventTable)).
 		WillReturnResult(sqlmock.NewResult(1, 1))
+}
+
+// expectNoBlockedCandidates records the empty mark/unmark candidate selects.
+func expectNoBlockedCandidates(mock sqlmock.Sqlmock, issueTable string) {
+	mock.ExpectQuery(`(?s)SELECT .* FROM ` + issueTable + ` .*is_blocked = 0.*status <> 'closed'`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectQuery(`(?s)SELECT .* FROM ` + issueTable + ` .*is_blocked = 1`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+}
+
+func siblingTable(issueTable string) string {
+	if issueTable == "wisps" {
+		return "issues"
+	}
+	return "wisps"
+}
+
+// expectIDProbe records one existence probe against table for id; an empty id
+// leaves the argument unpinned (a hash ID the test does not know up front).
+func expectIDProbe(mock sqlmock.Sqlmock, table, id string) {
+	q := mock.ExpectQuery(countByIDQuery(table))
+	if id != "" {
+		q = q.WithArgs(id)
+	}
+	q.WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+}
+
+// expectCounterIssueID records one counter-mode mint: mode read, increment, read.
+func expectCounterIssueID(mock sqlmock.Sqlmock, next int) {
+	mock.ExpectQuery(regexp.QuoteMeta(configValueSelect)).
+		WithArgs("issue_id_mode").
+		WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow("counter"))
+	mock.ExpectExec(regexp.QuoteMeta("UPDATE issue_counter SET last_id = last_id + 1 WHERE prefix = ?")).
+		WithArgs(createRollbackPrefix).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT last_id FROM issue_counter WHERE prefix = ?")).
+		WithArgs(createRollbackPrefix).
+		WillReturnRows(sqlmock.NewRows([]string{"last_id"}).AddRow(next))
 }
 
 // expectCommentInsert records a create-time comment's dedup read (no
