@@ -48,6 +48,7 @@ func (s *DoltStore) createIssue(ctx context.Context, issue *types.Issue, actor s
 
 	var result issueops.CreateIssueResult
 	if err := s.withRetryTx(ctx, func(tx *sql.Tx) error {
+		resetMintedIDs() // a replay starts from the caller's unset IDs, never a rolled-back attempt's (GH#8457)
 		// SkipPrefixValidation matches legacy behavior: single-issue path does
 		// not validate prefixes for explicit IDs.
 		bc, err := issueops.NewBatchContext(ctx, tx, storage.BatchCreateOptions{
@@ -128,6 +129,7 @@ func (s *DoltStore) createIssuesWithFullOptions(ctx context.Context, issues []*t
 			}
 		}
 		err := s.withRetryTx(ctx, func(tx *sql.Tx) error {
+			resetMintedIDs() // a replay starts from the caller's unset IDs, never a rolled-back attempt's (GH#8457)
 			_, err := issueops.CreateIssuesInTxWithResult(ctx, tx, issues, actor, opts)
 			return err
 		})
@@ -136,6 +138,7 @@ func (s *DoltStore) createIssuesWithFullOptions(ctx context.Context, issues []*t
 
 	var result issueops.CreateIssuesResult
 	if err := s.withRetryTx(ctx, func(tx *sql.Tx) error {
+		resetMintedIDs() // a replay starts from the caller's unset IDs, never a rolled-back attempt's (GH#8457)
 		var err error
 		result, err = issueops.CreateIssuesInTxWithResult(ctx, tx, issues, actor, opts)
 		return err
