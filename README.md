@@ -24,6 +24,13 @@ flowchart LR
     depgraph <-->|"bd dolt push / pull"| remote[("other machines<br/>and agents")]
 ```
 
+## Part of Gas Town
+
+This repository is one part of Gas Town.
+
+- [the whole system](https://github.com/sloanahrens/gastown/blob/main/docs/overview.md): start here.
+- [gastown](https://github.com/sloanahrens/gastown): the orchestrator that runs the work and lands it.
+
 ## ⚡ Quick Start
 
 ```bash
