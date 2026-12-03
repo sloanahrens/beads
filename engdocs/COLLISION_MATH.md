@@ -55,8 +55,8 @@ length, then at each longer length up to 8 (10 attempts per length, so at most
 `10 × (9 - length)` attempts), and fails only after all of them. If the length
 lookup itself fails, creation starts at 6 characters. The nonce is part of the
 hash input (`idgen.GenerateHashID`); the code is `generateIssueIDAvoiding` in
-`internal/storage/issueops/helpers.go`. Counter mode (`issue_id_mode=counter`), which assigns sequential
-IDs to the `issues` table, skips hashing and so has no collisions.
+`internal/storage/issueops/helpers.go`. Counter mode (`issue_id_mode=counter`) assigns sequential IDs to the `issues`
+table and skips hashing there; wisps still use hashed IDs.
 
 ## ID space
 
