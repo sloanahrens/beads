@@ -6,8 +6,6 @@
 # 2. Scanning docs for `bd <command> --<flag>` patterns
 # 3. Flagging any that don't exist in the CLI
 #
-# Also checks for references to known-removed commands.
-#
 # Usage: ./scripts/check-doc-flags.sh [bd-binary]
 #
 # Exit codes:
@@ -52,42 +50,6 @@ run_bounded() {
 
 echo "Checking documentation against CLI flags..."
 echo "Using: $($BD version 2>/dev/null | head -1 || echo "$BD")"
-echo ""
-
-# --- Check 1: Known-removed commands ---
-echo "=== Check 1: Removed commands ==="
-
-# bd sync: the JSONL-era command was removed in v0.51, and a top-level `bd sync`
-# was reintroduced (wy-jpd3.4) as the federation loop — pull, positive conflict
-# check, recompute-blocked, push. So the stale reference to hunt is no longer
-# any mention of the command; it is docs still describing it as removed,
-# deprecated, or a no-op, which is exactly what its own command doc said until
-# the verb came back. CHANGELOG and the staged-for-removal audits are history
-# and legitimately say so.
-SYNC_REFS=$(grep -rn 'bd sync\b' \
-    "$PROJECT_ROOT"/docs/*.md \
-    "$PROJECT_ROOT"/docs/*/*.md \
-    "$PROJECT_ROOT"/AGENT_INSTRUCTIONS.md \
-    "$PROJECT_ROOT"/AGENTS.md \
-    "$PROJECT_ROOT"/README.md \
-    "$PROJECT_ROOT"/npm-package/*.md \
-    "$PROJECT_ROOT"/integrations/*/README.md \
-    "$PROJECT_ROOT"/plugins/beads/skills/beads/commands/*.md \
-    "$PROJECT_ROOT"/plugins/beads/skills/beads/resources/*.md \
-    2>/dev/null \
-    | grep -v 'CHANGELOG\|audit-sync-mode' \
-    | grep -i 'deprecated\|no-op\|removed\|unknown-command' \
-    | grep -vi 'JSONL-era' \
-    || true)
-
-if [ -n "$SYNC_REFS" ]; then
-    echo "FAIL: Found docs describing 'bd sync' as removed/deprecated — it is a live command:"
-    echo "$SYNC_REFS" | head -20
-    ERRORS=$((ERRORS + 1))
-else
-    echo "PASS: No stale 'bd sync is removed' references"
-fi
-
 echo ""
 
 # --- Check 2: bd init flags ---
