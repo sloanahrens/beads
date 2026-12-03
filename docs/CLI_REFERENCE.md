@@ -5345,6 +5345,16 @@ Phase control:
   --pour  Force spawn as liquid (persistent, Ephemeral=false)
   --ephemeral  Force spawn as vapor (ephemeral, Ephemeral=true, excluded from Dolt sync via dolt_ignore)
 
+Step issues:
+  --root-only spawns the formula's root issue only, skipping its step issues.
+  Use it when the caller renders the steps from the formula text instead of
+  tracking them as beads. It applies only when exactly one operand is a proto
+  to spawn; proto+proto and molecule+molecule bonds spawn no steps and are
+  refused.
+
+  Example:
+    bd mol bond mol-polecat-work bd-abc123 --root-only
+
 Dynamic bonding (Christmas Ornament pattern):
   Use --ref to specify a custom child reference with variable substitution.
   This creates IDs like "parent.child-ref" instead of random hashes.
@@ -5381,6 +5391,7 @@ bd mol bond <A> <B> [flags]
       --ephemeral         Force spawn as vapor (ephemeral, Ephemeral=true)
       --pour              Force spawn as liquid (persistent, Ephemeral=false)
       --ref string        Custom child reference with {{var}} substitution (e.g., arm-{{polecat_name}})
+      --root-only         Spawn only the formula's root issue; skip its step issues (requires a proto to spawn)
       --type string       Bond type: sequential, parallel, or conditional (default "sequential")
       --var stringArray   Variable substitution for spawned protos (key=value)
 ```
