@@ -221,13 +221,6 @@ not copy.
   names the structural mechanism that holds it (no two-call composition exists to
   regress into) and the probe that would upgrade it. A green case named for the
   promise is worse than none: a reviewer finds it and stops looking.
-- **One method name, two signatures defeats a shared sentinel.**
-  `Memories.List` and `Reader.List` cannot both be satisfied by one type, so each
-  decorator test needs a second sentinel, and the telemetry table's rows need a
-  per-row `inner` comparand naming the surface each must not equal. Otherwise a
-  row compares a surface against a sentinel it can never equal and stays green
-  against the regression it exists for. A shared fixture a new namespace cannot
-  satisfy means the row you add may be unable to fail.
 - **A role can have NO ACCESSOR** (`journalops.Journal` is reached by type
   assertion because a backend may not implement it). Then a reflection-only
   census cannot see it, so add it to `facadePackages` in
@@ -278,10 +271,6 @@ unit of work reach it through the domain repository.
   stay green. Say in the contract which mechanism holds a promise, and name the
   substrate that would make it observable. One throwaway probe that seeds a row
   and reads the raw bytes settles it in a minute.
-- **A result the caller feeds back must be READ, not echoed.** Answering with
-  the request's bytes makes "what you get is what a later read sees" false and
-  stops a retry loop converging on any value the store renormalizes. Re-read
-  inside the deciding transaction and say so in the leaf.
 - **Validation moves WITH the body when there is only one.** `ExecuteEdgeRead`
   leaves `ValidateEdgeReadRequest` to each accessor because that role has two
   bodies; `GraphCounter` has one, so validation runs inside `ExecuteEdgeCount`.
@@ -314,11 +303,6 @@ fail, all green under build, vet, test and lint.
   Enumerate each branch and option and ask whether anything would notice it going
   away. Half the missed cases were POSITIVE assertions: a wrapper that refuses
   correctly and never writes passed everything.
-- **Ask what the fixture makes unobservable.** `is_blocked=1` seeded with no
-  blocker edge short-circuits the guard; ready ids `1` and `10` have identical
-  natural, lexical and query order and cannot see a dropped sort; a key removed
-  by a later stage cannot witness the stages before it. Every case earns its
-  place by going red against a mutation of its own subject.
 - **Never let a role-answer assertion replace a raw-row one.** Reading a value
   back through the role passes on a corrupted table. `is_blocked` is derived and
   persisted, so the lifecycle and batch-closer contracts read the raw column
