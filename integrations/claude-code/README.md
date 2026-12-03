@@ -8,8 +8,8 @@ Slash command for converting [Claude Code](https://docs.anthropic.com/en/docs/cl
 # Install beads
 curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
 
-# Install hooks (auto-injects workflow context on session start)
-bd setup claude
+# Hooks that inject workflow context come from the Claude Code plugin
+# (see docs/integrations/claude-code-plugin.md)
 ```
 
 ## Installation
@@ -55,8 +55,7 @@ Run `bd ready` to start.
 
 ## Related
 
-- `bd prime` - Workflow context (auto-injected via hooks)
-- `bd setup claude` - Install/manage Claude Code hooks
+- `bd prime` - Workflow context (auto-injected via the plugin hooks)
 - `bd ready` - Find unblocked work
 
 ## License

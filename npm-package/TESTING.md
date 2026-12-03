@@ -51,12 +51,12 @@ npm test
 
 #### Test 4: Claude Code for Web Simulation
 - **Session 1**: Initializes bd, creates an issue
-- Verifies JSONL export
-- Deletes database to simulate fresh clone
-- **Session 2**: Re-initializes from JSONL (simulates SessionStart hook)
-- Verifies issues are imported from JSONL
-- Creates new issue (simulating agent discovery)
-- Verifies JSONL auto-export works
+- Runs `bd export -o .beads/issues.jsonl` (auto-export is off by default)
+- Deletes the local database files, keeping only the JSONL
+- **Session 2**: `bd init --quiet --from-jsonl` (simulates SessionStart hook)
+- Verifies the issue is imported from the JSONL
+- Checks `bd ready` still finds work
+- Runs `bd export -o` again to confirm the re-initialized database exports
 
 #### Test 5: Platform Detection
 - Verifies current platform is supported
@@ -121,12 +121,10 @@ Failed: 0
 
 ### Claude Code for Web Use Case
 - ✅ Fresh installation works
-- ✅ JSONL export happens automatically
-- ✅ Database can be recreated from JSONL
+- ✅ `bd export -o` writes the JSONL
+- ✅ Database can be recreated with `bd init --from-jsonl`
 - ✅ Issues survive database deletion
 - ✅ SessionStart hook pattern works
-- ✅ Agent can create new issues
-- ✅ Auto-sync keeps JSONL updated
 
 ### Platform Support
 - ✅ macOS (darwin) - amd64, arm64
@@ -317,7 +315,7 @@ npm install -g @beads/bd
 | Binary download | ✅ Full |
 | CLI wrapper | ✅ Full |
 | Basic commands | ✅ High (8 commands) |
-| JSONL sync | ✅ Full |
+| JSONL export and re-init | ✅ Full |
 | Platform detection | ✅ Full |
 | Error handling | ⚠️ Partial |
 | MCP server | ❌ Not included |
@@ -327,7 +325,6 @@ npm install -g @beads/bd
 1. **No MCP server tests**: The npm package only includes the CLI binary, not the Python MCP server
 2. **Platform testing**: Tests only run on the current platform (need CI for full coverage)
 3. **Network dependency**: Integration tests require internet to download binaries
-4. **Timing sensitivity**: JSONL auto-export has 5-second debounce, tests use sleep
 
 ## Future Improvements
 
