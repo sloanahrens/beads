@@ -84,7 +84,6 @@ Follow-up automation should replace marker-only checks with generated or
 | `graph-links.md` | Keep | Behaviour/design doc for graph links. |
 | `ICU-POLICY.md` | Revise | Link updated to canonical Dolt doc. |
 | `INSTALLING.md` | Keep | User-facing installation guide; install matrix needs periodic link/version review. |
-| `INTEGRATION_CHARTER.md` | Keep | Scope-boundary policy. |
 | `INTERNALS.md` | Keep | Internal architecture/runtime deep dive. |
 | `JSON_SCHEMA.md` | Keep with freshness | JSON contract; marker tied to schema constant and tests. |
 | `LABELS.md` | Keep | User-facing label philosophy plus examples; generated CLI handles command reference. |

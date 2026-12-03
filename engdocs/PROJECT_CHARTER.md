@@ -18,12 +18,11 @@ Beads owns issue tracking primitives:
 - metadata attached to issues
 - local CLI workflows around those concepts
 - import, export, sync, backup, and recovery for beads data
-- integrations that translate external tracker data into beads concepts
 
 Within those boundaries, the project should absorb useful contributor work
 when practical. If a contribution has value but does not fit as submitted,
 prefer preserving the value by simplifying it, moving it to metadata, routing
-it to an integration or plugin, cherry-picking the reusable part, or
+it to a plugin or external tool, cherry-picking the reusable part, or
 reimplementing the use case in a smaller design.
 
 ## Orchestration Boundary
@@ -59,9 +58,8 @@ logic in core.
 This boundary is mechanically enforced for non-test code by a `depguard`
 rule in `.golangci.yml` that denies `github.com/dolthub/` imports outside
 `internal/storage/` and `internal/doltserver/` (the linter config does not
-analyze `_test.go` files). The rule's `files` list documents the only
-justified exceptions (the proxied-server surface) alongside why each one is
-allowed.
+analyze `_test.go` files). The rule's `files` list documents each
+justified exception alongside why it is allowed.
 
 ## Schema Boundary
 
@@ -81,13 +79,9 @@ meaning for beads itself and the migration cost is justified.
 
 ## Integration Boundary
 
-Tracker integrations are adoption bridges, not a second product surface. They
-should map external tracker data into beads concepts and keep the dependency
-graph useful. They should not replicate tracker UIs, notification systems,
-credential vaults, webhook gateways, or cross-tracker automation.
-
-See [Integration Charter](INTEGRATION_CHARTER.md) for the detailed policy for
-GitHub, GitLab, Jira, Linear, Azure DevOps, and similar tracker integrations.
+This fork carries no tracker integrations (they were removed in `52a75b53f`).
+Syncing with an external tracker, if ever needed, belongs in an external tool
+that reads and writes beads data through the CLI, not in core.
 
 ## Review Posture
 
@@ -98,7 +92,7 @@ For pull requests and proposals:
 
 - identify the contributor value first
 - keep the part that belongs in core when possible
-- move boundary-crossing behavior to metadata, integrations, plugins, or
+- move boundary-crossing behavior to metadata, plugins, or
   external tools when that preserves the use case
 - preserve attribution when transforming, cherry-picking, or reimplementing
   contributor work
@@ -109,7 +103,6 @@ absorb, transform, or reroute the useful part.
 
 ## Related Documents
 
-- [Integration Charter](INTEGRATION_CHARTER.md) - tracker integration scope
 - [Issue Metadata](../docs/core-concepts/metadata.md) - metadata extension point
 - [Architecture](../docs/architecture/index.md) - data model and storage architecture
 - [Maintainer PR Guidelines](../PR_MAINTAINER_GUIDELINES.md) - PR triage and
