@@ -7,46 +7,36 @@ This document explains how Beads' architecture works with Dolt as its storage ba
 
 ## Architecture
 
-Beads uses **Dolt** as its sole storage backend -- a version-controlled SQL database that provides git-like semantics (branch, merge, diff, push, pull) natively at the database level.
-
-By default, Dolt runs in **embedded mode** (in-process, no separate server). For multi-writer
-setups (multiple agents, orchestrator), switch to **server mode** which connects to a
-running `dolt sql-server`. See the [Dolt Server Mode](#dolt-server-mode) section below for details.
+Beads stores everything in **Dolt**, a version-controlled SQL database with git-like semantics (branch, merge, diff, push, pull) at the database level. Dolt is the only backend, and it runs as a `dolt sql-server`: embedded (in-process) mode was removed, so server mode is the only mode. `bd init` with no flags gives server mode; `--server` is accepted for compatibility. See [Dolt Backend](/architecture/dolt) for connection settings, the shared server, and backups.
 
 ```mermaid
 flowchart TD
-    subgraph DOLT["🗄️ Dolt Database"]
-        D[("embedded default: .beads/embeddeddolt/<br/>server mode: .beads/dolt/<br/><i>Version-Controlled SQL</i>")]
+    subgraph DOLT["Dolt sql-server"]
+        D[("data: .beads/dolt/<br/><i>Version-Controlled SQL</i>")]
     end
 
-    subgraph REMOTE["🌐 Dolt Remotes"]
-        R[("DoltHub / S3 / GCS<br/><i>Sync & Backup</i>")]
+    subgraph REMOTE["Dolt remotes"]
+        R[("DoltHub / S3 / GCS / git remote<br/><i>Sync & Backup</i>")]
     end
 
     D <-->|"bd dolt push/pull"| R
 
     U((User)) -->|"bd create<br/>bd update"| D
     D -->|"bd list<br/>bd show"| U
-
-    style DOLT fill:#2d5a27,stroke:#4a9c3e,color:#fff
-    style REMOTE fill:#1a4a6e,stroke:#3a8ac4,color:#fff
 ```
 
 <Info>
 **Source of Truth**
-**Dolt** is the source of truth. Every write auto-commits to Dolt history, providing full version control, branching, and merge capabilities at the database level.
-
-Recovery is straightforward: pull from a Dolt remote with `bd dolt pull`, or restore from a Dolt-native backup with `bd backup restore`.
+**Dolt** is the source of truth. Every write auto-commits to Dolt history. Recovery is a pull from a Dolt remote (`bd dolt pull`) or a restore from a Dolt-native backup (`bd backup restore`).
 </Info>
 
 ### Why Dolt?
 
-- **Version-controlled SQL**: Full SQL queries with native version control
-- **Cell-level merge**: Concurrent changes merge automatically at the field level
-- **Multi-writer**: Server mode supports concurrent agents
-- **Native branching**: Dolt branches independent of git branches
-- **Works offline**: All queries run against local database
-- **Portable**: `bd export` produces JSONL for migration and interoperability
+- **Version-controlled SQL**: full SQL queries with native version control
+- **Cell-level merge**: concurrent changes merge at the field level
+- **Multi-writer**: the server accepts concurrent agents
+- **Native branching**: Dolt branches are independent of git branches
+- **Portable**: `bd export` produces JSONL for migration and interchange
 
 ## Data Model
 
@@ -88,190 +78,83 @@ The schema is stable by default: prefer the `metadata` field for integration-, o
 
 ## Data Flow
 
-### Write Path
-```text
-User runs bd create
-    → Dolt database updated
-    → Auto-committed to Dolt history
-```
+- **Write**: `bd create` updates the database and auto-commits to Dolt history.
+- **Read**: `bd list` runs a SQL query against the local database.
+- **Sync**: `bd dolt push` sends commits to a Dolt remote; `bd dolt pull` fetches and merges them.
 
-### Read Path
-```text
-User runs bd list
-    → Dolt SQL query
-    → Results returned immediately
-```
-
-### Sync Path
-```text
-User runs bd dolt push
-    → Commits pushed to Dolt remote
-
-User runs bd dolt pull
-    → Remote commits fetched and merged
-```
-
-Dolt remotes can live on DoltHub, S3, GCS, a filesystem path, or your existing git remote — issue history rides under `refs/dolt/data`, separate from code branches. See [Sync Concepts](/core-concepts/sync-concepts) for the wire format and setup.
+Dolt remotes can be DoltHub, S3, GCS, a filesystem path, or your git remote, where issue history rides under `refs/dolt/data`, separate from code branches. See [Sync Concepts](/core-concepts/sync-concepts) for the wire format and setup.
 
 Cross-repo setups can also exchange beads peer-to-peer via [federation](/multi-agent/federation). Ephemeral [wisps](/workflows/wisps) are excluded from federation push by default, so execution traces never enter shared history.
 
-### Multi-Machine Sync Considerations
+### Working across machines or clones
 
-When working across multiple machines or clones:
+1. Run `bd dolt push` before you leave a machine.
+2. Run `bd dolt pull` before you create issues on another one.
+3. If two machines create issues without syncing, Dolt's cell-level merge resolves most conflicts.
 
-1. **Always sync before switching machines**
-   ```bash
-   bd dolt push  # Push changes before leaving
-   ```
+Sync commands run from several clones at once can race. Stop the server (`bd dolt stop`) before you switch clones. See [Sync Failures Recovery](/recovery/sync-failures) for the race and data-loss patterns (A5, B2, C3).
 
-2. **Pull before creating new issues**
-   ```bash
-   bd dolt pull  # Pull changes first on new machine
-   bd create "New issue"
-   ```
+## Dolt Server
 
-3. **Avoid parallel edits** - If two machines create issues simultaneously without syncing, Dolt's cell-level merge handles most conflicts automatically
-
-See [Sync Failures Recovery](/recovery/sync-failures) for data loss prevention in multi-machine workflows (Pattern A5/C3).
-
-## Dolt Server Mode
-
-The Dolt server handles background synchronization and database operations:
-
-- Manages the Dolt database backend
-- Handles auto-commit for change tracking
-- Provides concurrent access for multiple agents
-- Runtime files live directly in `.beads/`: `dolt-server.pid`, `dolt-server.log`, and `dolt-server.port`
-
-An opt-in *shared server* mode runs a single Dolt server at `~/.beads/shared-server/` for all projects, enabled with `dolt.shared-server: true` in `config.yaml` or `BEADS_DOLT_SHARED_SERVER=1` — see [Dolt Backend](/architecture/dolt#shared-server-mode).
-
-<Tip>
-Start the Dolt server with `bd dolt start`. Check health with `bd doctor`.
-</Tip>
-
-### Embedded Mode (No Server)
-
-Embedded mode is the default (`bd init` with no flags): Dolt runs in-process, single-writer, with data at `.beads/embeddeddolt/` — no server process and no separate Dolt install. Server mode is opt-in via `bd init --server`; the choice is persisted in `.beads/metadata.json`.
-
-```bash
-bd create "CI-generated issue"
-bd dolt push
-```
-
-**Beyond solo use, embedded mode is a natural fit for:**
-- CI/CD pipelines (Jenkins, GitHub Actions)
-- Docker containers
-- Ephemeral environments
-- Scripts that should not leave background processes
-
-### Multi-Clone Scenarios
-
-<Warning>
-**Race Conditions in Multi-Clone Workflows**
-When multiple git clones of the same repository run sync operations simultaneously, race conditions can occur during push/pull operations. This is particularly common in:
-- Multi-agent AI workflows (multiple Claude/GPT instances)
-- Developer workstations with multiple checkouts
-- Worktree-based development workflows
-
-**Prevention:**
-1. Stop the Dolt server (`bd dolt stop`) before switching between clones
-2. Dolt handles worktrees natively in server mode
-3. Use embedded mode for automated workflows
-</Warning>
-
-See [Sync Failures Recovery](/recovery/sync-failures) for sync race condition troubleshooting (Pattern B2).
+The server holds the database and serves concurrent agents. `bd` starts it on demand; `bd dolt start`, `bd dolt stop` and `bd dolt status` manage it by hand, and `bd doctor --server` checks connectivity, version and schema. An opt-in *shared server* runs one server at `~/.beads/shared-server/` for all projects (`dolt.shared-server: true` in `config.yaml`, or `BEADS_DOLT_SHARED_SERVER=1`); see [Dolt Backend](/architecture/dolt#shared-server-mode).
 
 ## Directory Layout
 
 ```text
 .beads/
-├── embeddeddolt/     # Dolt database (embedded mode, default) — gitignored
-├── dolt/             # Dolt database (server mode) — gitignored
-├── dolt-server.pid   # Server-mode runtime files (.pid, .log, .port) — gitignored
-├── issues.jsonl      # Passive JSONL export for viewers and interchange
-├── metadata.json     # Backend config — tracked in git
-└── config.yaml       # Project config (optional) — tracked in git
+├── dolt/               # Dolt database — gitignored
+├── dolt-server.*       # Server runtime files: .pid, .log, .lock, .port, .activity — gitignored
+├── ephemeral.sqlite3   # Ephemeral store for wisps and molecules, not versioned — gitignored
+├── issues.jsonl        # Passive JSONL export for viewers and interchange
+├── metadata.json       # Backend config — tracked in git
+└── config.yaml         # Project config (optional) — tracked in git
 ```
 
-The database directory for your mode is the only thing holding issue data; everything else is configuration, runtime state, or a derived export. `bd init` writes a `.beads/.gitignore` that keeps the database and runtime files out of git.
+`.beads/dolt/` holds the issue data (the location can be overridden with `BEADS_DOLT_DATA_DIR` or `dolt_data_dir` in `metadata.json`). Everything else is configuration, runtime state, or a derived export. `bd init` writes a `.beads/.gitignore` that keeps the database and runtime files out of git.
 
 ## Recovery Model
 
-Dolt's version control makes recovery straightforward:
+1. **Lost database?** Pull from a Dolt remote: `bd dolt pull`.
+2. **Have a backup?** Restore it: `bd backup restore [path] --force`.
+3. **Merge conflicts?** Dolt merges at the cell level.
 
-1. **Lost database?** → Pull from Dolt remote: `bd dolt pull`
-2. **Have a backup?** → Restore it: `bd backup restore [path] --force`
-3. **Merge conflicts?** → Dolt handles cell-level merge natively
+Create backups with `bd backup init` (a filesystem path or DoltHub destination) and push them with `bd backup sync`. Dolt-native backups keep full commit history; a JSONL export does not.
 
-Create backups with `bd backup init` (a filesystem path or DoltHub destination) and push them with `bd backup sync`. Dolt-native backups preserve full commit history; a JSONL export does not.
-
-### Universal Recovery Sequence
-
-The following sequence resolves the majority of reported issues. For detailed procedures, see [Recovery Runbooks](/recovery/index).
+The sequence below resolves most reported issues. Detailed procedures are in [Recovery Runbooks](/recovery/index).
 
 ```bash
-bd dolt stop                 # Stop Dolt server (prevents race conditions)
-git worktree prune           # Clean orphaned worktrees
-bd dolt pull                 # Pull from Dolt remote
-bd dolt start                # Restart server
+bd dolt stop                 # stop the server (prevents races)
+git worktree prune           # clean orphaned worktrees
+bd dolt pull                 # pull from the Dolt remote
+bd dolt start                # restart the server
 ```
 
 <Warning>
-**Use `bd doctor --fix` With Care**
-Always back up and preview before running `bd doctor --fix`:
-
-1. **Back up first:** `cp -r .beads .beads.backup`
-2. **Preview changes:** `bd doctor --dry-run` — shows what would be fixed without making changes
-3. **Review diagnostics:** `bd doctor` (no flags) — diagnostic only, no changes made
-4. **Then fix:** `bd doctor --fix` — or `bd doctor --fix -i` to confirm each fix individually
-
-**Why caution?** The `--fix` flag may remove dependencies it flags as circular, including valid parent-child relationships. Use `--fix-child-parent` only if you're certain the flagged deps are invalid.
-
-**Other diagnostic tools:**
-- `bd blocked` — check which issues are blocked and why
-- `bd show <issue-id>` — inspect a specific issue's state
+**Use `bd doctor --fix` with care.** Back up first (`cp -r .beads .beads.backup`), preview with `bd doctor --dry-run`, and read the plain `bd doctor` diagnostics before running `bd doctor --fix` (or `bd doctor --fix -i` to confirm each fix). The fix may remove dependencies it flags as circular, including valid parent-child ones; use `--fix-child-parent` only if you are sure the flagged deps are invalid. `bd blocked` and `bd show <issue-id>` help inspect state.
 </Warning>
 
-See [Recovery](/recovery/index) for specific procedures and [Database Corruption Recovery](/recovery/database-corruption) for Dolt recovery steps.
+See [Database Corruption Recovery](/recovery/database-corruption) for Dolt recovery steps.
 
 ## Design Decisions
 
-### Why Dolt?
-
-Dolt is a version-controlled SQL database that provides git-like semantics natively. Unlike plain SQLite (binary merge conflicts) or JSONL (slow queries), Dolt gives you both fast SQL queries and proper merge semantics.
-
-### Why not a cloud server?
-
-Beads is designed for offline-first, local-first development. The Dolt server runs locally -- no cloud dependency, no downtime, no vendor lock-in, and full functionality on airplanes or in restricted networks.
-
-### Trade-offs
+Dolt gives fast SQL queries and real merge semantics, which plain SQLite (binary merge conflicts) and JSONL (slow queries) do not. Beads is local-first: the server runs on your machine, with no cloud dependency.
 
 | Benefit | Trade-off |
 |---------|-----------|
 | Works offline | No real-time collaboration |
-| Version-controlled database | Server mode needed for concurrent writers |
-| Cell-level merge | Requires initial setup |
+| Version-controlled database | A running server process |
+| Cell-level merge | Initial setup |
 | Local-first speed | Manual sync to remotes |
 | SQL queries | Dolt storage engine dependency |
 
-### When NOT to use Beads
-
-Beads is not suitable for:
-
-- **Large teams (10+)** — Git-based sync doesn't scale well for high-frequency concurrent edits
-- **Non-developers** — Requires Git and command-line familiarity
-- **Real-time collaboration** — No live updates; requires explicit sync
-- **Rich media attachments** — Designed for text-based issue tracking
-
-For these use cases, consider GitHub Issues, Linear, or Jira.
+Beads is a poor fit for very large teams (git-style sync does not suit high-frequency concurrent edits), for non-developers (it needs the command line), and for real-time collaboration or rich media attachments. For those, consider GitHub Issues, Linear, or Jira.
 
 ## Related Documentation
 
-- [How Beads Works](/core-concepts/index) — The concept model: beads, dependencies, ready work, molecules
-- [Sync Concepts](/core-concepts/sync-concepts) — Cross-machine sync, wire format, and anti-patterns
-- [Dolt Backend](/architecture/dolt) — Embedded vs server mode in depth, shared server, migration
-- [Recovery Runbooks](/recovery/index) — Step-by-step procedures for common issues
-- [CLI Reference](/cli-reference/index) — Complete command documentation
-- [Getting Started](/index) — Installation and first steps
-- [Project Charter](https://github.com/gastownhall/beads/blob/main/engdocs/PROJECT_CHARTER.md) — Product scope and boundaries (contributor doc)
-- [Internals](https://github.com/gastownhall/beads/blob/main/engdocs/INTERNALS.md) — Implementation details (contributor doc)
+- [How Beads Works](/core-concepts/index) — beads, dependencies, ready work, molecules
+- [Sync Concepts](/core-concepts/sync-concepts) — cross-machine sync, wire format, anti-patterns
+- [Dolt Backend](/architecture/dolt) — connection settings, shared server, migration
+- [Recovery Runbooks](/recovery/index) — step-by-step procedures
+- [CLI Reference](/cli-reference/index) — command documentation
+- [Getting Started](/index) — installation and first steps
+- [Project Charter](https://github.com/gastownhall/beads/blob/main/engdocs/PROJECT_CHARTER.md) and [Internals](https://github.com/gastownhall/beads/blob/main/engdocs/INTERNALS.md) — contributor docs
