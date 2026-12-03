@@ -4,6 +4,11 @@
 
 Accepted
 
+**State in this fork (checked 2026-12-02):** not implemented. The code reads
+only `federation.remote` (`cmd/bd/config.go`); there is no
+`federation.additional-remotes` key. Extra remotes are managed by hand with
+`bd dolt remote add`, as the Context section describes.
+
 ## Date
 
 2026-04-07
