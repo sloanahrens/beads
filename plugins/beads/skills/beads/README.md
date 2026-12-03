@@ -37,6 +37,7 @@ beads/
 ├── SKILL.md                 # Main skill file (Claude reads this first)
 ├── CLAUDE.md                # Maintenance guide for updating the skill
 ├── README.md                # This file (for humans)
+├── commands/                # Slash-command prompts, one file per bd command
 ├── adr/                     # Architectural Decision Records
 │   └── 0001-bd-prime-as-source-of-truth.md
 └── resources/               # Detailed documentation (loaded on demand)
@@ -51,7 +52,6 @@ beads/
     ├── STATIC_DATA.md       # Using bd for reference databases
     ├── TROUBLESHOOTING.md   # Common issues and fixes
     ├── WORKFLOWS.md         # Step-by-step workflow guides
-    ├── AGENTS.md            # Agent bead tracking (v0.40+)
     ├── ASYNC_GATES.md       # Human-in-the-loop gates
     ├── CHEMISTRY_PATTERNS.md # Mol vs Wisp decision tree
     └── WORKTREES.md         # Parallel development patterns
@@ -97,17 +97,10 @@ NEXT: Implement rate limiting"
 
 ## Version Compatibility
 
-| Version | Features |
-|---------|----------|
-| v0.60.0+ | CLI credential pass-through for Dolt server push/pull |
-| v0.58.0+ | `bd prime --claim`, `bd show --long`, `--stdin` flag |
-| v0.54.0+ | `bd doctor` detects committed runtime/sensitive files, `BD_BACKUP_ENABLED=false` |
-| v0.52.0+ | the JSONL-era `bd sync` deprecated (superseded by `bd dolt push`; a new federation-loop `bd sync` was added later — see `commands/sync.md`), `--claim` for atomic start-work |
-| v0.47.0+ | Pull-first sync, resolve-conflicts, dry-run create, gate auto-discovery |
-| v0.43.0+ | Full support: agents, gates, worktrees, chemistry patterns |
-| v0.40.0+ | Agent beads, async gates, worktree management |
-| v0.34.0+ | Molecules, wisps, cross-project dependencies |
-| v0.15.0+ | Core: dependencies, notes, status tracking |
+The skill follows the bd built from this repository. `bd prime` is the source
+of truth for current commands and flags (see
+[ADR 0001](adr/0001-bd-prime-as-source-of-truth.md)); run `bd version` to see
+what you have.
 
 ## Contributing
 
