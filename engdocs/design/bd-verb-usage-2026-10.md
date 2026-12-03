@@ -34,10 +34,49 @@ Of the 36 verbs: 25 had no execution, no program call site and no daemon-log hit
 recorded 34 entries in the window, all from the test actor, and no real entry
 since 2026-09-10.
 
-The 25 delete verbs: `admin`, `assign`, `batch`, `conflicts`, `diff`,
-`duplicate`, `duplicates`, `find-duplicates`, `graph`, `link`, `lint`, `orphans`,
-`ping`, `preflight`, `promote`, `prune`, `recompute-blocked`, `restore`, `rules`,
-`setup`, `ship`, `stale`, `swarm`, `tag`, `types`. This table records the 2026-11-05 evidence, not the current command set.
+Per verb (`exec` = distinct executed commands over T and O, `help` = `--help`
+probes, `prose` = mentions; G, D and A found nothing for any delete verb except
+the recorder rows noted under Method). The table records the 2026-11-05
+evidence, not the current command set.
+
+| Verb | exec | help | prose | Verdict |
+|---|---|---|---|---|
+| admin | 0 | 1 | 1 | delete |
+| assign | 0 | 0 | 0 | delete |
+| audit | 0 | 1 | 3 | ask |
+| batch | 0 | 0 | 0 | delete |
+| comment | 1 | 3 | 11 | ask |
+| conflicts | 0 | 0 | 0 | delete |
+| defer | 25 | 4 | 3 | keep |
+| diff | 0 | 0 | 0 | delete |
+| duplicate | 0 | 0 | 0 | delete |
+| duplicates | 0 | 0 | 0 | delete |
+| find-duplicates | 0 | 1 | 0 | delete |
+| flatten | 0 | 0 | 1 | ask |
+| graph | 0 | 0 | 0 | delete |
+| heartbeat | 3 | 1 | 1 | keep |
+| import | 0 | 0 | 2 | ask |
+| link | 0 | 0 | 1 | delete |
+| lint | 0 | 0 | 0 | delete |
+| orphans | 0 | 0 | 0 | delete |
+| ping | 0 | 0 | 0 | delete |
+| preflight | 0 | 0 | 0 | delete |
+| promote | 0 | 0 | 0 | delete |
+| provenance | 1 | 0 | 0 | ask |
+| prune | 0 | 0 | 0 | delete |
+| recompute-blocked | 0 | 0 | 0 | delete |
+| restore | 0 | 0 | 0 | delete |
+| rules | 0 | 0 | 1 | delete |
+| setup | 0 | 0 | 5 | delete |
+| ship | 0 | 0 | 0 | delete |
+| stale | 0 | 1 | 0 | delete |
+| statuses | 4 | 0 | 0 | keep |
+| supersede | 4 | 1 | 0 | keep |
+| swarm | 0 | 0 | 0 | delete |
+| tag | 0 | 0 | 0 | delete |
+| types | 0 | 0 | 0 | delete |
+| unclaim | 28 | 3 | 4 | keep |
+| undefer | 7 | 4 | 6 | keep |
 
 ## Operator decisions, 2026-11-05
 

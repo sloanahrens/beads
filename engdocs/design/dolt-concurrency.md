@@ -79,8 +79,8 @@ no part in the commit graph. Rule 4 is the consequence.
 
 A rig of a few dozen agents is on the order of tens of writes per second at
 most, far below a single branch's ceiling. Per-operation commits keep every
-change auditable; the cost is a larger commit graph, which `bd flatten` and `bd
-gc` reclaim.
+change auditable; the cost is a larger commit graph, which `bd flatten` collapses when
+it matters.
 
 ## Open questions
 
