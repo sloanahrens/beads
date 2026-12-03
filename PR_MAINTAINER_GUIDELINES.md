@@ -1,6 +1,6 @@
 # Maintainer PR Guidelines
 
-This is the source of truth for agents triaging, reviewing, landing, closing, or otherwise maintaining pull requests for beads.
+This is the source of truth for agents triaging, reviewing, landing, closing, or otherwise maintaining pull requests for beads. It covers upstream's GitHub pull requests; inside Gas Town, the landing worker merges work that agents submit with `gt done` (see [engdocs/fork-upstream-sync.md](engdocs/fork-upstream-sync.md)).
 
 ## Philosophy
 
@@ -51,14 +51,6 @@ When an older open PR covers the same change:
   **first**: a personal explanation and credit *before* the newer one merges,
   never a retire notice after the fact.
 
-Motivating incident (2026-07-26, #4376 vs #4939): a 44-day-old PR whose author
-had complied with a requested rebase in under 24 hours sat merge-ready for 20
-days while a 5-day-old duplicate was reviewed and auto-merged with zero
-comments ever posted on it. The original author learned their work was dead
-from the retire notice. Both the review of the newer PR and the queue
-follow-through on the older one had the information to prevent this; neither
-used it.
-
 ## Triage Groups
 
 Classify each PR into one of these groups:
@@ -91,7 +83,7 @@ Other outcomes are possible, including rerouting a PR to the right project or ba
 
 ## Merge Discipline and Review Requirements
 
-These rules apply to everyone who can merge — human maintainers and agents alike. They exist because a two-month audit of 440 merged PRs (epic bd-6dnrw) found the project's worst defects entered through merges that skipped review, hid their real contents, or overrode an outstanding objection. A merge is an irreversible act of trust; treat it as one.
+These rules apply to everyone who can merge — human maintainers and agents alike. They exist because the project's worst defects entered through merges that skipped review, hid their real contents, or overrode an outstanding objection. A merge is an irreversible act of trust; treat it as one.
 
 ### Self-merge and outstanding objections
 
@@ -114,11 +106,11 @@ These rules apply to everyone who can merge — human maintainers and agents ali
 ### Schema, migration, and sync paths are protected
 
 - Any change touching `migrations/`, the schema, destructive data paths, or the Dolt sync/clone/merge paths requires a filled-out PR template and a real human review before merge — no exceptions, no self-merge, no bot-only approval.
-- These paths should be enforced by branch protection (review-required), not just convention. (Configuring branch protection and defining which agent identities may merge are owner actions tracked in bd-6dnrw.23.)
+- These paths should be enforced by branch protection (review-required), not just convention.
 
 ### Revert ping-pong
 
-- If a change to a sync-critical file is reverted, stop merging in that area. Do not re-merge, re-revert, and re-merge in a tight loop; that pattern (five merges in two hours on the same sync files) is how regressions get laundered into `main`.
+- If a change to a sync-critical file is reverted, stop merging in that area. Do not re-merge, re-revert, and re-merge in a tight loop; that pattern is how regressions get laundered into `main`.
 - After a revert, open an issue, diagnose the root cause, and land a single reviewed fix. Escalate to the project owner rather than continuing a revert cycle.
 
 ## Operating Rules
@@ -151,9 +143,4 @@ session.
   (GitHub restriction). In that case use the replacement-PR route from
   Contributor Protection with preserved attribution, and say why on the thread.
 
-Why: a requested rebase multiplies across everything a contributor has open —
-each of their branches must then be rebased independently against different
-lines of our work, so the cost lands heaviest on the most prolific
-contributors. And a rebase we request but then sit on is pure contributor cost:
-on #4376 the author rebased within 24 hours of the request and then waited 20
-days for a maintainer action that never came.
+Why: a requested rebase multiplies across everything a contributor has open, so the cost lands heaviest on the most prolific contributors, and a rebase we request but then sit on is pure contributor cost.
