@@ -87,7 +87,7 @@ What changes outside machine mode (legacy `--json` shapes are untouched):
 - `bd close A B` exits 1 when any id is refused (was 0 on partial success);
   `bd defer`/`bd undefer` exit 1 when any id fails (were always 0). `bd undefer`
   of an id whose lookup returns no row now reports it instead of panicking.
-  `TestProtocol_ClosePartialFailureExitsZero` is inverted to pin this.
+  `TestProtocol_ClosePartialFailureExitsNonZero` pins this.
   `bd show` of several ids keeps exiting 0 when some are missing: it is a
   read, and only machine mode reports that as `partial`.
 - `routed.go` returns a typed `routeUnreachableError` instead of dropping the
@@ -122,21 +122,16 @@ shorthand, type, default, persistent}]}], error_kinds: {kind: exit}}`.
   `priority`) or `(created_at, id)` (sort `oldest`); hybrid is refused because its
   order moves with the clock. The keyset is applied in bd over the ready set, not
   pushed into SQL; pushing it down is a follow-up.
-- `--after` is refused with `--claim`, `--gated`, `--mol`, `--explain` and under
-  `--proxied-server`, where it would be ignored and hand a paging caller page
-  one forever.
+- `--after` is refused with `--claim`, `--gated`, `--mol` and `--explain`, and
+  without `--json`.
 - Contract test `runHotReadContract` (`cmd/bd/machine_contract_test.go`): one
   assertion set run against an in-memory source that calls the same page
-  functions, and (`machine_contract_embedded_test.go`) against the built binary
-  on a throwaway embedded-Dolt workspace when `BEADS_TEST_EMBEDDED_DOLT=1`.
-  Embedded Dolt needs no server and no Docker.
+  functions.
 
 ## Not in this change
 
 - Legacy `--json` shapes were not removed here; they were removed later in
   be-xu2.5, so the `schema_version` envelope is now the only `--json` shape
   outside machine mode.
-- The proxied-server twins of close/defer/undefer follow the same batch rule
-  and carry typed per-id kinds.
 - `os.Exit` calls inside commands other than CheckReadonly and
   CheckMigrationFreeze bypass the envelope.
