@@ -2,15 +2,11 @@
 
 `scripts/ci/complexity.sh` is an opt-in report for production Go functions.
 It uses [`gocyclo`](https://github.com/fzipp/gocyclo) v0.6.0 and reports
-functions at or above a threshold (30 by default). The analyzer input is an
-explicit shipped-code allowlist: root Go files plus `cmd/`, `internal/`,
-`backend/`, `beadserrors/`, `format/`, `issueops/`, `journalops/`,
-`memoryops/`, `schema/`, `plugins/`, `integrations/`, and `release-gates/`.
-Test files, generated files, and `backend/conformance/` are excluded. Keeping
-the scope explicit prevents fixtures, tools, and other non-production trees
-from silently changing the signal. The current snapshot is kept in
-`engdocs/complexity-baseline.txt` so a function can be compared by package,
-name, and file even when line numbers move.
+functions at or above a threshold (30 by default). The analyzer input is an explicit allowlist of shipped Go packages (see `scan` in
+the script); test files, generated files and `backend/conformance/` are
+excluded, so fixtures and tools cannot change the signal. The current snapshot
+is `engdocs/complexity-baseline.txt`; functions are compared by package, name
+and file, so moving a line does not count as a change.
 
 Install the tool once, then run:
 

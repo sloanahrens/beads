@@ -42,36 +42,23 @@ hydrated, and `Issue.IsLitePartial` is `false`.
 
 ### Where the contract is enforced
 
-- Column lists: `internal/storage/issueops/scan.go`
-  (`IssueSelectColumns`, `IssueSelectColumnsLite`, `HeavyDropList`).
-- Scan helpers: `ScanIssueFrom` (full) and `ScanIssueLiteFrom` (lite,
-  sets `IsLitePartial`).
-- SELECT dispatch: `internal/storage/issueops/search.go` — `SearchIssuesInTx`
-  selects `issueProjection` or `issueLiteProjection` on `filter.Lite`; both
-  are `searchProjection[*types.Issue]` literals sharing the wisp-merge and
-  hydration machinery in `searchTableInTxT`.
-- Schema-parity guard:
-  `internal/storage/issueops/scan_test.go::TestIssueSelectColumns_LitePlusHeavyEqualsFull`
-  fails CI if a future column is added to `IssueSelectColumns` without
-  being classified into `IssueSelectColumnsLite` or `HeavyDropList`.
+- Column lists and scan helpers: `internal/storage/issueops/scan.go`
+  (`IssueSelectColumns`, `IssueSelectColumnsLite`, `HeavyDropList`,
+  `ScanIssueFrom`, `ScanIssueLiteFrom`, which sets `IsLitePartial`).
+- SELECT dispatch: `SearchIssuesInTx` in `internal/storage/issueops/search.go`
+  picks `issueProjection` or `issueLiteProjection` on `filter.Lite`.
+- Schema-parity guard: `TestIssueSelectColumns_LitePlusHeavyEqualsFull`
+  (`internal/storage/issueops/scan_test.go`) fails if a column is added to
+  `IssueSelectColumns` without being classified as lite or heavy.
 
 ### Backend coverage
 
-`filter.Lite` is honored by BOTH stacks, on both the counted and the
-uncounted read paths:
+Both storage stacks (`internal/storage/issueops` and
+`internal/storage/domain/db`) honor `filter.Lite` on the counted paths
+(`SearchIssuesWithCounts`, `GetReadyWorkWithCounts`, through
+`CountsHydration.Lite`) and on the uncounted ones (`SearchIssues`,
+`GetReadyWork`).
 
-- **Counted** (`SearchIssuesWithCounts` / `GetReadyWorkWithCounts`, i.e.
-  everything that returns `IssueWithCounts`): the flag rides the counts
-  mega-query as `sqlbuild.CountsHydration.Lite`, and `ScanReadyWorkRowWithCounts`
-  scans with `ScanIssueLiteFrom`. Both seams derive the hydration from the
-  same field through their `hydrationFor` helper.
-- **Uncounted** (`SearchIssues`, the bare `GetReadyWork`): the issueops
-  stack selects `issueLiteProjection` (or `ScanIssueLiteFrom` in
-  `GetIssuesByIDsInTx`), and `internal/storage/domain/db` makes the same
-  choice in `searchTable`, `searchUnion`'s hydration and `fetchIssuesByIDs`
-  (`getReadyWorkUnion` passes the flag through).
-
-The uncounted paths serve the text renderings (`bd list --watch`, the
-`--parent` tree walk, `bd ready` without `--json`), which print none of the
-six dropped fields — which is why those renderings default to the
-projection while `--json` keeps whole rows unless `--brief` is passed.
+The text renderings (`bd list --watch`, the `--parent` tree walk, `bd ready`
+without `--json`) print none of the six dropped fields, so they use the lite
+projection; `--json` keeps whole rows unless `--brief` is passed.
