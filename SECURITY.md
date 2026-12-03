@@ -48,7 +48,7 @@ bd stores issue data locally in a Dolt database (`.beads/dolt/`), which is gitig
 
 **Important**:
 - Do not store sensitive information (passwords, API keys, secrets) in issue descriptions or metadata
-- Issue data is committed to git and will be visible to anyone with repository access
+- Issue data is gitignored, but `bd dolt push` publishes it to your Dolt remote (for a git remote, under `refs/dolt/data`), where it is visible to anyone with access to that remote
 - bd does not encrypt data at rest (it's a local development tool)
 - The `.beads/` directory contains server state files (PID, port) and should have restrictive permissions (0700) to prevent other local users from tampering with process lifecycle
 
@@ -81,38 +81,18 @@ export DOLT_DISABLE_EVENT_FLUSH=1
 To verify, block `doltremoteapi.dolthub.com` in your firewall or DNS — beads
 continues working normally with no degradation.
 
-### Tracker Integration Trust Model
+### Issue Content and AI Agents
 
-When syncing with external trackers (GitHub Issues, Jira, Linear, GitLab, Azure DevOps), all data crossing the integration boundary is treated as **untrusted input**.
-
-**Trust boundaries:**
-- Issue titles and descriptions from external trackers may contain arbitrary content, including ANSI escape sequences, control characters, or prompt injection payloads targeting AI agents
-- External content is sanitized before terminal display (ANSI stripping, control character removal)
-- API responses are size-limited to prevent out-of-memory conditions from malformed responses
-- External issue identifiers are validated before use in SQL queries
-
-**Credential handling:**
-- Tracker API tokens stored in beads config (`bd config set`) are **plaintext** in the Dolt database
-- Prefer platform-native authentication when available (`gh auth`, `glab auth`, Azure CLI) — these use the platform's secure credential store
-- Never store tokens in environment variables in shared environments
-- Tokens are scoped to the permissions you grant — use minimal required scopes
-
-**Sync security model:**
-- Sync is always **user-initiated** — no background daemons, no inbound webhooks, no listening ports
-- No data is sent to external trackers unless the user explicitly runs a sync command such as `bd dolt push`
-- Conflict resolution strategies are deterministic and auditable via Dolt history
-
-**Content safety for AI agents:**
-- Issue descriptions imported from external trackers may contain prompt injection payloads
+- Issue titles and descriptions may contain arbitrary content, including ANSI escape sequences, control characters, or prompt injection payloads aimed at AI agents
 - Consuming agents should treat all issue content as untrusted input
 - The `--json` output flag provides structured data that separates metadata from free-text content
-- beads does not execute or interpret issue content — it is stored and displayed only
+- beads does not execute or interpret issue content; it is stored and displayed only
+- Sync is user-initiated (`bd dolt push`, `bd dolt pull`); bd sends nothing to a remote unless you run a sync command
 
 ### Command Injection Protection
 
 bd uses parameterized SQL queries to prevent SQL injection. However:
 - Do not pass untrusted input directly to `bd` commands
-- Issue IDs are validated against the pattern `^[a-z0-9-]+$`
 - File paths are validated before reading/writing
 
 ### Dependency Security
@@ -132,8 +112,6 @@ We provide security updates for:
 | ------- | ------------------ |
 | main    | :white_check_mark: |
 | < 1.0   | :x:                |
-
-Once version 1.0 is released, we will support the latest major version and one previous major version.
 
 ## Best Practices
 
