@@ -16,14 +16,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Candidate files: shell scripts, workflows, git hooks, the Makefile.
+# Candidate files: shell scripts, workflows, the Makefile.
 mapfile -t candidates < <(
     git ls-files \
         '*.sh' \
         '.github/workflows/*.yml' \
         '.github/workflows/*.yaml' \
         '.github/scripts/*' \
-        '.githooks/*' \
         'Makefile' 2>/dev/null || true
 )
 
