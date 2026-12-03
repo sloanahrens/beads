@@ -3,6 +3,12 @@
 Agent-written maintainer actions should leave a lightweight execution trail.
 This is audit context, not contributor attribution.
 
+**In this fork** the trailer is not used: none of the last 300 commits on
+`main` carries `Agent-Signature:`. Town agents sign their work with their own
+agent name as commit author and committer (and on bead notes and comments),
+never the operator's name. The convention below is upstream's, for GitHub
+comments and reviews on the upstream project.
+
 ## GitHub Comments and Reviews
 
 Sign GitHub comments, PR reviews, and issue comments with:
