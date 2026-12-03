@@ -72,8 +72,7 @@ This project uses bd (beads) for issue tracking.
 * **[Dolt](https://github.com/dolthub/dolt)-Powered:** Version-controlled SQL database with cell-level merge, native branching, and built-in sync via Dolt remotes.
 * **Agent-Optimized:** JSON output, dependency tracking, and auto-ready task detection.
 * **Zero Conflict:** Hash-based IDs (`bd-a1b2`) prevent merge collisions in multi-agent/multi-branch workflows.
-* **Compaction:** Semantic "memory decay" summarizes old closed tasks to save context window.
-* **Messaging:** Message issue type with threading (`--thread`), ephemeral lifecycle, and mail delegation.
+* **Messaging:** Message issue type with threading (`bd show --thread`), ephemeral lifecycle, and `bd mail` delegation.
 * **Graph Links:** `relates-to`, `duplicates`, `supersedes`, and `replies-to` for knowledge graphs.
 
 ## 📖 Essential Commands
@@ -134,23 +133,17 @@ On macOS, `scripts/install.sh` preserves the downloaded signature by default. Lo
 
 See [docs/reference/antivirus.md](docs/reference/antivirus.md) for Windows AV false-positive guidance and verification workflow.
 
-## 💾 Storage Modes
+## 💾 Storage
 
-Beads uses [Dolt](https://github.com/dolthub/dolt) as its database. Two modes:
-
-- **Embedded (default)** — `bd init`. Dolt runs in-process, data lives in
-  `.beads/embeddeddolt/`, single writer. Recommended for most users.
-- **Server** — `bd init --server`. Connects to an external `dolt sql-server`
-  for multiple concurrent writers; data lives in `.beads/dolt/`.
+Beads uses [Dolt](https://github.com/dolthub/dolt) as its database, served by a `dolt sql-server`. Embedded (in-process) Dolt was removed, so server mode is the only mode: `bd init` starts or connects to a server, and data lives in `.beads/dolt/`.
 
 Cross-machine sync uses `bd dolt push` / `bd dolt pull` against
 `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is an export for
-viewers and interchange, not the source of truth or a backup. Back up and
-migrate between modes with `bd backup`; reclaim space with `bd prune` /
-`bd purge`.
+viewers and interchange, not the source of truth or a backup. Back up with
+`bd backup`; reclaim space from closed ephemeral beads with `bd purge`.
 
-Full detail — connection flags, sockets, maintenance, backup, and migration —
-in the [Dolt backend guide](docs/architecture/dolt.md).
+Full detail (connection flags, sockets, maintenance, backup) is in the
+[Dolt backend guide](docs/architecture/dolt.md).
 
 ### Schema Version Guard
 
@@ -206,7 +199,7 @@ bd create "Fix auth bug" -p 1 -t bug
 bd ready --json
 bd update bd-a1b2 --claim
 bd prime
-bd close bd-a1b2 "Fixed"
+bd close bd-a1b2 --reason "Fixed"
 ```
 
 `BEADS_DIR` tells bd where to put the `.beads/` database directory,
