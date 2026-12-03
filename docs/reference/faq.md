@@ -18,7 +18,7 @@ GitHub Issues plus the `gh` CLI can approximate some features, but hosted tracke
 | Typed dependencies | Core types (`blocks`, `related`, `parent-child`, `discovered-from`) plus workflow and knowledge-graph edges | Only "blocks/blocked by" links; no semantic enforcement, no `discovered-from` for agent work discovery |
 | Ready-work detection | `bd ready` computes transitive blocking offline in milliseconds | No built-in "ready" concept; requires custom GraphQL plus a sync service |
 | Offline-first task memory | Works offline; issues live in a local, version-controlled database; hash IDs prevent collisions on merge | Cloud-first; requires network and auth; no branch-scoped task state |
-| Conflicts and duplicates | Automatic collision resolution; duplicate merge with dependency consolidation and reference rewriting | Manual close-as-duplicate; no safe bulk merge, no cross-reference updates |
+| Conflicts and duplicates | Hash IDs avoid collisions; `bd supersede` closes a duplicate with a link to its replacement | Manual close-as-duplicate; no safe bulk merge, no cross-reference updates |
 | Local SQL database | Full SQL queries against a local Dolt database with native version control | No local database; data must be mirrored externally |
 | Agent-native APIs | Consistent `--json` on all commands; dedicated MCP server with workspace detection | Mixed JSON/text output; no agent-focused MCP layer |
 
@@ -164,7 +164,7 @@ bd update bd-a1b2 --claim            # Atomically claim an issue (assignee + in_
 bd create "Found issue" --deps discovered-from:bd-a1b2   # Track discovered work
 ```
 
-In orchestrated workflows an orchestrator usually assigns work (`bd assign`); agents picking work directly should use the atomic `--claim`. For multiple concurrent processes on one machine, use server mode; for distributed setups, Dolt's cell-level merge and [federation](/multi-agent/federation) let agents work independently and merge like developers do. See [Agent Coordination](/multi-agent/coordination).
+In orchestrated workflows an orchestrator usually assigns work (`bd update <id> --assignee <name>`); agents picking work directly should use the atomic `--claim`. For multiple concurrent processes on one machine, use server mode; for distributed setups, Dolt's cell-level merge and [federation](/multi-agent/federation) let agents work independently and merge like developers do. See [Agent Coordination](/multi-agent/coordination).
 
 ### Does beads work offline?
 
@@ -254,7 +254,7 @@ bd gc --dry-run    # Preview what GC would reclaim
 bd gc              # Run Dolt GC
 ```
 
-For semantic summarization of old closed issues, see `bd admin compact`. Or split the project:
+To remove old closed issues, see `bd purge` and `bd flatten`. Or split the project:
 
 ```bash
 cd ~/project/frontend && bd init --prefix fe

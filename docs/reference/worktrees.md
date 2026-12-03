@@ -79,24 +79,9 @@ bd hooks install
 
 ## Legacy Cleanup
 
-Older beads versions had an experimental `sync.branch` workflow that created
-hidden worktrees such as `.git/beads-worktrees/<branch>/`. That workflow has
-been removed.
-
-If a legacy checkout cannot switch branches because a beads-created worktree
-still holds the branch, remove the stale worktree records:
-
-```bash
-rm -rf .git/beads-worktrees
-rm -rf .git/worktrees/beads-*
-git worktree prune
-```
-
-If old config still contains a sync branch, clear it:
-
-```bash
-bd config set sync.branch ""
-```
+The old `sync.branch` workflow and its hidden `.git/beads-worktrees/` worktrees
+are gone. To clear leftovers from an old checkout, follow
+[Legacy Sync-Branch Cleanup](/reference/protected-branches#legacy-sync-branch-cleanup).
 
 ## Troubleshooting
 
