@@ -4,8 +4,10 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 
+	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/storage/dolt"
 	"github.com/steveyegge/beads/internal/types"
 )
@@ -113,4 +115,39 @@ func (h *labelTestHelper) assertLabelEvent(issueID string, eventType types.Event
 		}
 	}
 	h.t.Errorf("Expected to find event %s for label %s", eventType, labelName)
+}
+
+// labelRefusalStore answers the one ID lookup the propagate path makes before it refuses.
+type labelRefusalStore struct{ storage.DoltStorage }
+
+func (labelRefusalStore) SearchIssues(context.Context, string, types.IssueFilter) ([]*types.Issue, error) {
+	return []*types.Issue{{ID: "bd-1"}}, nil
+}
+
+// TestProvidesLabelRefusalOmitsShipHint: both paths refuse a provides: label
+// without pointing at bd ship, a command this fork deleted.
+func TestProvidesLabelRefusalOmitsShipHint(t *testing.T) {
+	oldStore, oldCtx := store, rootCtx
+	store, rootCtx = labelRefusalStore{}, context.Background()
+	t.Cleanup(func() { store, rootCtx = oldStore, oldCtx })
+	runs := map[string]func() error{
+		"single label": func() error {
+			return labelPropagateCmd.RunE(labelPropagateCmd, []string{"bd-1", "provides:x"})
+		},
+		"multi label loop": func() error {
+			return runLabelAdd(context.Background(), []string{"bd-1", "provides:x"})
+		},
+	}
+	for name, run := range runs {
+		t.Run(name, func(t *testing.T) {
+			var err error
+			out := captureStderr(t, func() { err = run() })
+			if err == nil {
+				t.Fatal("provides: label was accepted, want refusal")
+			}
+			if !strings.Contains(out, "reserved for cross-project capabilities") || strings.Contains(out, "bd ship") {
+				t.Errorf("refusal should name the reserved label and not bd ship, got: %q", out)
+			}
+		})
+	}
 }
