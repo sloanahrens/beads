@@ -362,7 +362,7 @@ var labelPropagateCmd = &cobra.Command{
 		}
 
 		if strings.HasPrefix(label, "provides:") {
-			return HandleErrorRespectJSON("'provides:' labels are reserved for cross-project capabilities. Hint: use 'bd ship %s' instead", strings.TrimPrefix(label, "provides:"))
+			return HandleErrorRespectJSON("'provides:' labels are reserved for cross-project capabilities and cannot be added with bd label.")
 		}
 
 		children, err := store.SearchIssues(ctx, "", types.IssueFilter{ParentID: &parentID})
@@ -445,7 +445,7 @@ func runLabelAdd(ctx context.Context, args []string) error {
 	// of the two answers rather than a new rule.
 	for _, label := range labels {
 		if strings.HasPrefix(label, "provides:") {
-			return HandleErrorRespectJSON("'provides:' labels are reserved for cross-project capabilities. Hint: use 'bd ship %s' instead", strings.TrimPrefix(label, "provides:"))
+			return HandleErrorRespectJSON("'provides:' labels are reserved for cross-project capabilities and cannot be added with bd label.")
 		}
 	}
 	// splitLabelArg already trims and drops empties, so this route never stored
