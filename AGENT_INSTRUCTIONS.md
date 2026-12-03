@@ -124,17 +124,9 @@ bd hooks install
 
 **Merge conflicts**: Rare with hash IDs. Dolt uses cell-level 3-way merge for conflict resolution.
 
-## Git Workflow: PR by Default
+## Git Workflow: Landing in Gas Town
 
-Crew workers use a PR-based workflow. Beads is a dependency of a downstream consumer, so we
-defer to the standard PR flow to keep changes reviewable.
-
-- Work on a feature branch, push the branch, open a PR against `main`
-- `gh pr create` is the normal path to land work
-- Direct push to main is reserved for releases (tag + release commit) and
-  narrow operational fixes; prefer a PR when unsure
-- When handling external contributor PRs, use fix-merge: checkout the PR
-  branch locally, fix/rebase onto main, merge via PR, then close the PR
+This repository is Gas Town's fork of upstream beads (see [engdocs/fork-upstream-sync.md](engdocs/fork-upstream-sync.md)). Polecats and crew work on a branch, finish with `gt done`, and the landing worker merges onto `main` after the gate runs; nobody pushes `main`. The pull-request rules below are upstream's, for contributor PRs on GitHub.
 
 ### Maintainer PR Guidelines
 
@@ -180,8 +172,7 @@ gate for PR handling.
 ## Landing the Plane
 
 See [AGENTS.md](AGENTS.md#landing-the-plane-session-completion) for the
-canonical session-completion protocol (quality gates, mandatory `git push`,
-cleanup, and next-session hand-off).
+session-completion protocol (quality gates, `gt done`, next-session hand-off).
 
 ## Agent Session Workflow
 
@@ -246,12 +237,7 @@ bd dolt push
 # Now safe to end session
 ```
 
-This installs:
-
-- **pre-commit** — Commits pending Dolt changes
-- **post-merge** — Runs chained hooks and a legacy JSONL import fallback only when no Dolt remote is configured
-
-**Note:** Hooks are embedded in the bd binary and work for all bd users (not just source repo users).
+`bd hooks install` installs the managed hooks (`pre-commit`, `post-merge`, `pre-push`, `post-checkout`, `prepare-commit-msg`); the hook logic lives in the bd binary.
 
 ## Common Development Tasks
 
@@ -369,7 +355,7 @@ case types.StatusClosed:
 3. Implement with Cobra framework
 4. Add `--json` flag for agent use
 5. Add tests in `cmd/bd/*_test.go`
-6. Document in README.md
+6. Write the command help text; `docs/cli-reference/` is generated from it, so do not edit those pages by hand
 
 ### Adding Storage Features
 
@@ -412,51 +398,7 @@ For testing commands, test design, and PR-readiness gates, use
 
 ## Version Management
 
-**IMPORTANT**: When the user asks to "bump the version" or mentions a new version number (e.g., "bump to 0.9.3"), use the version bump script:
-
-```bash
-# Preview changes (shows diff, doesn't commit)
-./scripts/bump-version.sh 0.9.3
-
-# Auto-commit the version bump
-./scripts/bump-version.sh 0.9.3 --commit
-git push origin main
-```
-
-**What it does:**
-
-- Updates ALL version files (CLI, plugin, MCP server, docs) in one command
-- Validates semantic versioning format
-- Shows diff preview
-- Verifies all versions match after update
-- Creates standardized commit message
-
-**User will typically say:**
-
-- "Bump to 0.9.3"
-- "Update version to 1.0.0"
-- "Rev the project to 0.9.4"
-- "Increment the version"
-
-**You should:**
-
-1. Run `./scripts/bump-version.sh <version> --commit`
-2. Push to GitHub
-3. Confirm all versions updated correctly
-
-**Files updated automatically:**
-
-- `cmd/bd/version.go` - CLI version
-- `plugins/beads/.claude-plugin/plugin.json` - Claude plugin version
-- `plugins/beads/.codex-plugin/plugin.json` - Codex plugin version
-- `.claude-plugin/marketplace.json` - Claude marketplace version
-- `integrations/beads-mcp/pyproject.toml` - MCP server version
-- `README.md` - Documentation version
-- `PLUGIN.md` - Version requirements
-
-**Why this matters:** We had version mismatches (bd-66) when only `version.go` was updated. This script prevents that by updating all components atomically.
-
-See `scripts/README.md` for more details.
+`scripts/bump-version.sh` is deprecated and exits with an error. To cut a release, use the release molecule (`bd mol wisp beads-release --var version=X.Y.Z`, from `.beads/formulas/beads-release.formula.toml`). For a local-only bump, `./scripts/update-versions.sh X.Y.Z` updates every version file the script lists (`cmd/bd/version.go`, the plugin manifests, `.claude-plugin/marketplace.json`, `integrations/beads-mcp/pyproject.toml`, `npm-package/package.json`, `default.nix` and more) together, so they cannot drift apart.
 
 ## Release Process (Maintainers)
 
@@ -501,12 +443,12 @@ gh issue view 201
 
 - Check existing issues: `bd list`
 - Look at recent commits: `git log --oneline -20`
-- Read the docs: README.md, ADVANCED.md, docs/reference/configuration.md
+- Read the docs: README.md, docs/reference/advanced.md, docs/reference/configuration.md
 - Create an issue if unsure: `bd create "Question: ..." -t task -p 2`
 
 ## Important Files
 
-- **README.md** - Main documentation (keep this updated!)
-- **ADVANCED.md** - Advanced features (rename, merge, compaction)
+- **README.md** - Main documentation
+- **docs/reference/advanced.md** - Advanced features
 - **CONTRIBUTING.md** - Contribution guidelines
 - **SECURITY.md** - Security policy
