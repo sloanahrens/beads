@@ -111,25 +111,6 @@ bd dep tree issue-id --max-depth=3      # Limit depth
 bd dep tree issue-id --format=mermaid   # Mermaid.js output
 ```
 
-### Dependency Graph
-
-```bash
-bd graph issue-id                       # Single issue DAG
-bd graph --all                          # All open issues
-
-# Output formats
-bd graph --compact issue-id             # One line per issue
-bd graph --box issue-id                 # ASCII boxes with layers
-bd graph --dot issue-id | dot -Tsvg > graph.svg   # Graphviz
-bd graph --html issue-id > graph.html   # Interactive D3.js
-```
-
-The graph organizes issues into layers:
-- **Layer 0**: No dependencies (can start immediately)
-- **Layer 1**: Depends on layer 0
-- **Higher layers**: Depend on lower layers
-- **Same layer**: Can run in parallel
-
 ### Dependency List
 
 ```bash
@@ -169,7 +150,7 @@ and external systems (which track code, CI, or time).
 
 ### The Problem Gates Solve
 
-When you use Dolt (server or embedded), issue state is decoupled from
+When you use Dolt, issue state is decoupled from
 code state. Closing a beads issue means "work is done" but the code
 may still be on a feature branch, waiting for PR review:
 

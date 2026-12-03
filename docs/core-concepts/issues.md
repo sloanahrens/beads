@@ -165,15 +165,15 @@ bd list --status in_progress
 
 # By priority
 bd list --priority 1
-bd list --priority 0,1  # Multiple
+bd list --priority-min 0 --priority-max 1  # A range
 
 # By type
 bd list --type bug
-bd list --type feature,task
+bd list --type feature
 
 # By label
 bd list --label-any urgent,critical
-bd list --label-all backend,security
+bd list --label backend --label security   # AND
 
 # Combined filters
 bd list --status open --priority 1 --type bug --json
