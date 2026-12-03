@@ -79,14 +79,14 @@ bd purge --force
 # Preview what would be deleted
 bd purge --dry-run
 
-# Only delete ephemeral messages older than 7 days
+# Only delete ephemeral beads closed more than 7 days ago
 bd purge --older-than 7d --force
 ```
 
-Ephemeral messages are:
-- Excluded from `bd ready` by default
-- Not synced to remotes (transient)
-- Eligible for bulk deletion when closed
+Ephemeral issues are left out of `bd ready` unless you pass
+`--include-ephemeral`, and `bd purge` deletes them once closed (pinned beads are
+skipped). `bd purge --older-than` takes a duration such as `7d` and matches
+beads closed before that.
 
 ## Identity
 
@@ -95,9 +95,12 @@ The actor identity (used for `sender` on messages) is resolved in order:
 1. `--actor` flag on the command
 2. `BEADS_ACTOR` environment variable
 3. `BD_ACTOR` environment variable (deprecated alias)
-4. `git config user.name`
-5. `$USER` environment variable
-6. `"unknown"`
+4. The variable named by `BEADS_ACTOR_FROM_ENV`, with `BEADS_ACTOR_PREFIX` prepended
+5. `git config user.name`
+6. `$USER` environment variable
+7. `"unknown"`
+
+The code is `getActorWithGit` in `cmd/bd/main.go`.
 
 ## Beads Event Hooks
 
@@ -111,7 +114,10 @@ Scripts in `.beads/hooks/` run after certain events:
 
 Hooks receive event data as JSON on stdin. This enables orchestrator integration (e.g., notifying services of new messages) without beads knowing about the orchestrator.
 
-Creates with initial labels preserve the legacy hook sequence: `on_create` receives the issue snapshot before labels, followed by one or more `on_update` events with cumulative label snapshots. The labels are already persisted before those hooks run, so hook scripts that need the create-time sequence should rely on the JSON payload instead of re-reading the issue from the store during the hook.
+A create with initial labels fires `on_create` with the issue snapshot taken
+before the labels, then one or more `on_update` events with cumulative label
+snapshots. The labels are already stored when the hooks run, so a hook that needs
+the create-time sequence should read the JSON payload, not the store.
 
 Batch creates with initial dependencies emit `on_update` for each persisted
 dependency after the create-time hooks. Each payload carries a cumulative
