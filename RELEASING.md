@@ -28,17 +28,7 @@ A beads release involves multiple distribution channels:
 
 ### The Easy Way (Recommended)
 
-For routine releases, use the fully automated release script:
-
-```bash
-./scripts/release.sh 0.22.0
-```
-
-This handles version bump, tests, git tag, Homebrew update, and local
-installation in one shot. See [scripts/README.md](scripts/README.md#releasesh--the-easy-button)
-for details. The rest of this document is the manual / step-by-step process,
-useful for understanding what `release.sh` does and for handling edge cases
-(hotfixes, rollbacks, manual PyPI/npm publishes).
+`./scripts/release.sh 0.22.0` is a gateway to the `beads-release` molecule (formula `.beads/formulas/beads-release.formula.toml`; `bd formula show beads-release`). It creates the release wisp and prints how to run it; `--dry-run` previews. The molecule covers preflight, the version bumps, the git push, a CI gate, verification of the GitHub, npm and PyPI releases, and the local install. You can also create it directly: `bd mol wisp beads-release --var version=X.Y.Z`. The rest of this document is the manual, step-by-step process, useful for understanding what the molecule does and for hotfixes, rollbacks and manual PyPI or npm publishes.
 
 ## Prerequisites
 
@@ -96,7 +86,7 @@ Before starting a release:
 
 ### Update CHANGELOG.md
 
-**IMPORTANT: Do this FIRST before running bump-version script.**
+**IMPORTANT: Do this FIRST, before bumping versions.**
 
 Add release notes to CHANGELOG.md:
 
@@ -127,89 +117,32 @@ git push origin main
 
 ### Update Version and Create Release Tag
 
-Use the version bump script to update all version references and create the release tag:
+`scripts/bump-version.sh` is deprecated and exits with an error. Use `scripts/update-versions.sh`, which updates every version file and runs no git commands:
 
 ```bash
-# Dry run - shows what will change
-./scripts/bump-version.sh 0.22.0
-
-# Full release with all local installations
-./scripts/bump-version.sh 0.22.0 --commit --tag --push --all
+./scripts/update-versions.sh 0.22.0   # bump every version file
+./scripts/check-versions.sh           # verify they agree
 ```
 
-**Available flags:**
+It updates `cmd/bd/version.go`, the plugin metadata, `integrations/beads-mcp/*` (and `uv.lock` when it can), `npm-package/package.json`, `README.md` and `default.nix`; read the script for the full list.
 
-| Flag | Description |
-|------|-------------|
-| `--commit` | Create a git commit with version changes |
-| `--tag` | Create annotated git tag (requires --commit) |
-| `--push` | Push commit and tag to origin (requires --tag) |
-| `--install` | Build and install bd to `~/go/bin` AND `~/.local/bin` |
-| `--mcp-local` | Install beads-mcp from local source via uv/pip |
-| `--upgrade-mcp` | Upgrade beads-mcp from PyPI (after PyPI publish) |
-| `--restart-servers` | Restart all Dolt servers to pick up new version |
-| `--all` | Shorthand for `--install --mcp-local --restart-servers` |
+Commit, tag and push yourself:
 
-This updates:
-- `cmd/bd/version.go` - CLI version constant
-- `integrations/beads-mcp/pyproject.toml` - MCP server version
-- `integrations/beads-mcp/src/beads_mcp/__init__.py` - MCP Python version
-- `plugins/beads/.claude-plugin/plugin.json` - Claude plugin version
-- `plugins/beads/.codex-plugin/plugin.json` - Codex plugin version
-- `.claude-plugin/marketplace.json` - Claude marketplace version
-- `npm-package/package.json` - npm package version
-- `cmd/bd/templates/hooks/*` - Git hook versions
-- `README.md` - Documentation version
-- `PLUGIN.md` - Version requirements
-- `CHANGELOG.md` - Creates release entry from [Unreleased]
+```bash
+git add -A && git commit -m "chore: release v0.22.0"
+git tag -a v0.22.0 -m "Release v0.22.0"
+git push origin main
+git push origin v0.22.0
+```
 
-The `--commit --tag --push` flags will:
-1. Create a git commit with all version changes
-2. Create an annotated tag `v0.22.0`
-3. Push both commit and tag to origin
-
-This triggers GitHub Actions to build release artifacts automatically.
+Pushing the tag triggers GitHub Actions to build the release artifacts. The release workflow is intentionally gated to `refs/tags/v*`: a manual dispatch from a branch skips the publishing jobs, and manual reruns must select the release tag.
 
 The tag workflow re-runs release-critical package gates before publishing:
 
-- `make ci-package-mcp` builds and validates the MCP package, then the PyPI job
-  publishes the validated `dist/*` artifact from that gate.
+- `make ci-package-mcp` builds and validates the MCP package, then the PyPI job publishes the validated `dist/*` artifact from that gate.
 - `make ci-package-npm` validates the npm wrapper package before npm publish.
-  publishes GitHub release assets.
 
-The npm publish job also waits for the macOS release assets, because the npm
-`postinstall` script downloads platform-specific archives from the GitHub
-release.
-
-**Recommended workflow:**
-
-```bash
-# 1. Update CHANGELOG.md and cmd/bd/info.go with release notes (manual step)
-
-# 2. Bump version and install everything locally
-./scripts/bump-version.sh 0.22.0 --commit --all
-
-# 3. Test locally, then tag and push
-git tag -a v0.22.0 -m "Release v0.22.0"
-git push origin main
-git push origin v0.22.0
-```
-
-The release workflow is intentionally gated to `refs/tags/v*`. A manual
-workflow dispatch from a branch will skip publishing jobs; manual reruns must
-select the release tag.
-
-**Alternative (step-by-step):**
-
-```bash
-# Just commit
-./scripts/bump-version.sh 0.22.0 --commit
-
-# Then manually tag and push
-git tag -a v0.22.0 -m "Release v0.22.0"
-git push origin main
-git push origin v0.22.0
-```
+The npm publish job also waits for the macOS release assets, because the npm `postinstall` script downloads platform-specific archives from the GitHub release.
 
 ## 2. GitHub Release
 
@@ -238,20 +171,7 @@ This will:
 
 ### Manual Release (Alternative)
 
-If goreleaser doesn't work:
-
-```bash
-# Build for all platforms
-./scripts/build-all-platforms.sh
-
-# Create GitHub release
-gh release create v0.22.0 \
-  --title "v0.22.0" \
-  --notes-file CHANGELOG.md \
-  dist/*.tar.gz \
-  dist/*.zip \
-  dist/checksums.txt
-```
+If goreleaser does not work, build the binaries yourself (`make build` per platform; darwin builds come from the macOS CI job) and upload them with `gh release create v0.22.0 --title "v0.22.0" dist/*`, with archives named `beads_<version>_<os>_<arch>.tar.gz` (`.zip` on Windows) and a `checksums.txt`.
 
 ### Verify GitHub Release
 
@@ -416,7 +336,7 @@ npm org ls beads
 # Navigate to npm package
 cd npm-package
 
-# Version should already be updated by bump-version.sh
+# Version should already be updated by update-versions.sh
 cat package.json | grep version
 
 # Run all tests
@@ -611,7 +531,7 @@ git checkout -b hotfix/v0.22.1 v0.22.0
 # ... edit files ...
 
 # Bump version to 0.22.1
-./scripts/bump-version.sh 0.22.1 --commit
+./scripts/update-versions.sh 0.22.1 && git commit -am "chore: release v0.22.1"
 
 # Tag and release
 git tag -a v0.22.1 -m "Hotfix release v0.22.1"
@@ -715,26 +635,9 @@ After a successful release:
 
 1. **Upgrade local beads-mcp installation** to the new version:
    ```bash
-   # Option 1: Use the bump-version.sh script (recommended during version bump)
-   ./scripts/bump-version.sh <version> --upgrade-mcp
-
-   # Option 2: Manual upgrade via pip (if installed globally)
-   pip install --upgrade beads-mcp
-
-   # Option 3: Manual upgrade via uv tool (if installed as a tool)
-   uv tool upgrade beads-mcp
-
-   # Verify the new version
-   pip show beads-mcp | grep Version
-
-   # Restart Claude Code or MCP session to pick up the new version
-   # The MCP server will load the newly installed version
-   ```
-
-   **Note:** The `--upgrade-mcp` flag can be combined with other flags:
-   ```bash
-   # Update versions, commit, install bd binary, and upgrade beads-mcp all at once
-   ./scripts/bump-version.sh 0.24.3 --commit --install --upgrade-mcp
+   pip install --upgrade beads-mcp      # if installed globally
+   uv tool upgrade beads-mcp            # if installed as a tool
+   pip show beads-mcp | grep Version    # verify; restart Claude Code or the MCP session
    ```
 
 2. **Verify the upgraded CLI**:
