@@ -12,6 +12,12 @@
 
 **Docs:** https://beads.gascity.com/
 
+**This repository is a fork of upstream beads**
+([github.com/gastownhall/beads](https://github.com/gastownhall/beads)), which
+Gas Town runs pinned to its own commit. It has removed parts of upstream, so
+upstream documentation and badges may describe features this fork lacks. See
+[Fork and Upstream Sync](engdocs/fork-upstream-sync.md).
+
 Beads provides a persistent, structured memory for coding agents. It replaces messy markdown plans with a dependency-aware graph, allowing agents to handle long-horizon tasks without losing context.
 
 ```mermaid
