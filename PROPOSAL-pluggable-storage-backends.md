@@ -9,16 +9,14 @@ architecture, and a two-reviewer adversarial verification pass. All file:line ci
 against `worktree-beads-new`.
 
 > **Superseded scope:** This proposal is retained as the design record for the
-> storage interface, shared issue core, SQLite adapter, and differential
-> conformance work that grew from it. Those pieces remain. The direct
+> storage interface, shared issue core and differential conformance work that
+> grew from it (the interface and `backend/conformance` remain). The direct
 > PostgreSQL and MySQL adapters were rolled back before entering a tagged
-> release because supporting additional general-purpose server databases adds
-> substantial dialect, credential, schema-lifecycle, migration, CI, and
-> operational complexity. Our goal is to keep Beads as simple as possible and
-> consume as few resources as possible. The supported paths are now embedded
-> Dolt, Dolt server, and SQLite; Dolt server's use of the MySQL wire protocol is
-> unchanged. See [Storage Backends](docs/architecture/storage-backends.md) for
-> the current design.
+> release, because supporting additional general-purpose server databases adds
+> substantial dialect, credential, schema-lifecycle, migration, CI and
+> operational complexity; Beads stays as simple as possible. The only backend is
+> Dolt in server mode (embedded Dolt was removed). See
+> [Dolt Backend](docs/architecture/dolt.md) for the current design.
 
 Everything below this notice is retained as historical design material, not as
 current backend support or migration guidance.
