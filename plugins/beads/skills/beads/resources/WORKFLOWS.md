@@ -298,7 +298,7 @@ Actions:
 ```
 Resume Workflow:
 - [ ] Run bd ready to see available work
-- [ ] Run bd stats for project overview
+- [ ] Run bd status for project overview
 - [ ] List recent closed issues for context
 - [ ] Show details on issue to work on
 - [ ] Review design notes and acceptance criteria

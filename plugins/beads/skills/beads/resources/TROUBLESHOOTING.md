@@ -335,7 +335,7 @@ for item in "${items[@]}"; do
 done
 
 # Query results
-bd stats
+bd status
 ```
 
 ---

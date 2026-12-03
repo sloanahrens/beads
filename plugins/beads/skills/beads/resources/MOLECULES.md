@@ -10,10 +10,10 @@ bd v0.34.0 introduces a chemistry-inspired workflow system:
 |-------|------|---------|---------|----------|
 | **Solid** | Proto | `.beads/` | Yes | Reusable template (epic with `template` label) |
 | **Liquid** | Mol | `.beads/` | Yes | Persistent instance (real issues from template) |
-| **Vapor** | Wisp | `.beads-wisp/` | No | Ephemeral instance (operational work, no audit trail) |
+| **Vapor** | Wisp | `.beads/` (ephemeral rows) | No | Ephemeral instance (operational work, no audit trail) |
 
 **Phase transitions:**
-- `spawn` / `pour`: Solid (proto) → Liquid (mol)
+- `pour`: Solid (proto) → Liquid (mol)
 - `wisp create`: Solid (proto) → Vapor (wisp)
 - `squash`: Vapor (wisp) → Digest (permanent summary)
 - `burn`: Vapor (wisp) → Nothing (deleted, no trace)
@@ -73,40 +73,25 @@ bd mol show mol-release --json  # Machine-readable
 
 ## Spawning Molecules
 
-### Basic Spawn (Creates Wisp by Default)
+### Pour or Wisp
 
 ```bash
-bd mol spawn mol-patrol                    # Creates wisp (ephemeral)
-bd mol spawn mol-feature --pour            # Creates mol (persistent)
-bd mol spawn mol-release --var version=2.0 # With variable substitution
+bd mol pour mol-feature --var name=auth    # Persistent mol
+bd mol wisp mol-patrol                     # Ephemeral wisp
+bd mol wisp mol-release --var version=2.0  # With variable substitution
 ```
 
-**Chemistry shortcuts:**
-```bash
-bd mol pour mol-feature                    # Shortcut for spawn --pour
-bd mol wisp mol-patrol                     # Explicit wisp creation
-```
+There is no `bd mol spawn` or `bd mol run` in this fork: pick `pour` (persistent)
+or `wisp` (ephemeral) explicitly. Assign and pin the root yourself
+(`bd update <id> --claim`).
 
-### Spawn with Immediate Execution
-
-```bash
-bd mol run mol-release --var version=2.0
-```
-
-`bd mol run` does three things:
-1. Spawns the molecule (persistent)
-2. Assigns root issue to caller
-3. Pins root issue for session recovery
-
-**Use `mol run` when:** Starting durable work that should survive crashes. The pin ensures `bd ready` shows the work after restart.
-
-### Spawn with Attachments
+### Pour with Attachments
 
 Attach additional protos in a single command:
 
 ```bash
-bd mol spawn mol-feature --attach mol-testing --var name=auth
-# Spawns mol-feature, then spawns mol-testing and bonds them
+bd mol pour mol-feature --attach mol-testing --var name=auth
+# Pours mol-feature, then spawns mol-testing and bonds them
 ```
 
 **Attach types:**
@@ -115,7 +100,7 @@ bd mol spawn mol-feature --attach mol-testing --var name=auth
 - `conditional` - Attached runs only if primary fails
 
 ```bash
-bd mol spawn mol-deploy --attach mol-rollback --attach-type conditional
+bd mol pour mol-deploy --attach mol-rollback --attach-type conditional
 ```
 
 ---
@@ -141,14 +126,14 @@ bd mol bond A B --type conditional # Conditional: B runs if A fails
 
 ### Phase Control in Bonds
 
-By default, spawned protos inherit target's phase. Override with flags:
+By default, spawned protos inherit target's phase. Override with `--pour` or `--ephemeral`:
 
 ```bash
 # Found bug during wisp patrol? Persist it:
 bd mol bond mol-critical-bug wisp-patrol --pour
 
 # Need ephemeral diagnostic on persistent feature?
-bd mol bond mol-temp-check bd-feature --wisp
+bd mol bond mol-temp-check bd-feature --ephemeral
 ```
 
 ### Custom Compound Names
@@ -165,8 +150,7 @@ bd mol bond mol-feature mol-deploy --as "Feature with Deploy"
 
 ```bash
 bd mol wisp mol-patrol                       # From proto
-bd mol spawn mol-patrol                      # Same (spawn defaults to wisp)
-bd mol spawn mol-check --var target=db       # With variables
+bd mol wisp mol-check --var target=db        # With variables
 ```
 
 ### Listing Wisps
@@ -236,36 +220,16 @@ bd mol distill bd-abc --var feature_name=auth-refactor --var version=1.0.0
 
 ### Concept
 
-Projects can depend on capabilities shipped by other projects:
+A project can depend on a capability that another project provides:
 
 ```bash
-# Project A ships a capability
-bd ship auth-api                # Marks capability as available
-
-# Project B depends on it
 bd dep add bd-123 external:project-a:auth-api
 ```
 
-### Shipping Capabilities
-
-```bash
-bd ship <capability>            # Ship capability (requires closed issue)
-bd ship <capability> --force    # Ship even if issue not closed
-bd ship <capability> --dry-run  # Preview
-```
-
-**How it works:**
-1. Find issue with `export:<capability>` label
-2. Validate issue is closed
-3. Add `provides:<capability>` label
-
-### Depending on External Capabilities
-
-```bash
-bd dep add <issue> external:<project>:<capability>
-```
-
-The dependency is satisfied when the external project has a closed issue with `provides:<capability>` label.
+The dependency is satisfied when the external project has a closed issue
+labelled `provides:<capability>`. This fork has no `bd ship` (removed in
+be-xu2.6.1) and `bd label add` refuses `provides:` labels, so it documents no
+supported way to publish a capability.
 
 **`bd ready` respects external deps:** Issues blocked by unsatisfied external dependencies won't appear in ready list.
 
@@ -284,7 +248,7 @@ bd create "Archive stale work" --type task
 # Link as children...
 
 # Use each week
-bd mol spawn mol-weekly-review --pour
+bd mol pour mol-weekly-review
 ```
 
 ### Pattern: Ephemeral Patrol Cycle
@@ -302,7 +266,7 @@ bd mol squash wisp-abc123 --summary "Patrol complete: 3 issues found, 2 resolved
 ### Pattern: Feature with Rollback
 
 ```bash
-bd mol spawn mol-deploy --attach mol-rollback --attach-type conditional
+bd mol pour mol-deploy --attach mol-rollback --attach-type conditional
 # If deploy fails, rollback automatically becomes unblocked
 ```
 
@@ -311,7 +275,7 @@ bd mol spawn mol-deploy --attach mol-rollback --attach-type conditional
 ```bash
 # After completing a good workflow organically
 bd mol distill bd-release-epic --as "Release Process" --var version=X.Y.Z
-# Now team can: bd mol spawn mol-release-process --var version=2.0.0
+# Now team can: bd mol pour mol-release-process --var version=2.0.0
 ```
 
 ---
@@ -322,19 +286,15 @@ bd mol distill bd-release-epic --as "Release Process" --var version=X.Y.Z
 |---------|---------|
 | `bd formula list` | List available formulas/protos |
 | `bd mol show <id>` | Show proto/mol structure |
-| `bd mol spawn <proto>` | Create wisp from proto (default) |
-| `bd mol spawn <proto> --pour` | Create persistent mol from proto |
-| `bd mol run <proto>` | Spawn + assign + pin (durable execution) |
+| `bd mol pour <proto>` | Create persistent mol from proto |
 | `bd mol bond <A> <B>` | Combine protos or molecules |
 | `bd mol distill <epic>` | Extract proto from ad-hoc work |
 | `bd mol squash <mol>` | Compress wisp children to digest |
 | `bd mol burn <wisp>` | Delete wisp without trace |
-| `bd mol pour <proto>` | Shortcut for `spawn --pour` |
 | `bd mol wisp <proto>` | Create ephemeral wisp |
 | `bd mol wisp list` | List all wisps |
 | `bd mol wisp gc` | Garbage collect orphaned wisps |
 | `bd mol wisp gc --closed` | Purge all closed wisps (preview; use --force to delete) |
-| `bd ship <capability>` | Publish capability for cross-project deps |
 
 ---
 
@@ -349,9 +309,9 @@ bd mol distill bd-release-epic --as "Release Process" --var version=X.Y.Z
 - Check proto for `{{key}}` placeholders with `bd mol show`
 
 **"Wisp commands fail"**
-- Wisps stored in `.beads-wisp/` (separate from `.beads/`)
+- Wisps are ephemeral issues in the same database (`bd mol wisp list`)
 - Check `bd mol wisp list` for active wisps
 
 **"External dependency not satisfied"**
 - Target project must have closed issue with `provides:<capability>` label
-- Use `bd ship <capability>` in target project first
+- Check the target project has a closed issue labelled `provides:<capability>`
