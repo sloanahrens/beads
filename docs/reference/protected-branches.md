@@ -110,11 +110,7 @@ bd doctor --fix
 
 ### Stale Hooks Mention Legacy Sync Commands
 
-Refresh generated hooks:
-
-```bash
-bd hooks install
-```
+Run `bd hooks install` to refresh them.
 
 ## See Also
 

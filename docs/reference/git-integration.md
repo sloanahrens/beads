@@ -252,14 +252,6 @@ Best for teams on protected branches and review-before-merge policies. See
 [Multi-Repo Migration](/multi-agent/multi-repo-migration) for multi-repo
 patterns.
 
-### Duplicate Detection
-
-After merging branches:
-
-```bash
-bd duplicates --auto-merge
-```
-
 ## Branchless Workflows (Jujutsu / jj)
 
 Beads works with branchless VCS tools like

@@ -1,6 +1,6 @@
 ---
 title: Advanced Features
-description: Advanced bd operations for renaming issues and prefixes, merging duplicates, compaction, database redirects, and performance tuning.
+description: Advanced bd operations for renaming issues and prefixes, superseding issues, reclaiming space, database redirects, and performance tuning.
 ---
 
 Advanced beads functionality.
@@ -35,69 +35,31 @@ must start with a letter, and must end with a hyphen. If a corrupted database
 contains issues with multiple prefixes, `bd rename-prefix <prefix> --repair`
 consolidates them. See [bd rename-prefix](/cli-reference/rename-prefix).
 
-## Duplicate Detection and Merge
+## Superseding an Issue
 
-Find issues with identical content (title, description, design, acceptance
-criteria) and consolidate them:
-
-```bash
-bd duplicates              # Report duplicate groups with suggested actions
-bd duplicates --dry-run    # Preview what --auto-merge would do
-bd duplicates --auto-merge # Merge every duplicate group
-```
-
-Issues are grouped by content hash, and only when their statuses match (open
-with open, closed with closed). The merge target is the most-referenced issue
-in each group, falling back to the smallest ID. For each group, `--auto-merge`:
-
-- Re-parents children of the duplicates onto the target
-- Closes the duplicates with reason `Duplicate of <target>`
-- Links each duplicate to the target with a `related` dependency
-
-To mark a single known duplicate manually:
+Close an issue as replaced by a newer one:
 
 ```bash
-bd duplicate bd-42 --of bd-41  # Close bd-42 as a duplicate of bd-41
+bd supersede bd-old --with bd-new
 ```
 
-Closing is permanent, but Dolt version history preserves the original state.
-Verify results with `bd show bd-41` and `bd dep tree bd-41`.
+See [bd supersede](/cli-reference/supersede). This fork has no `bd duplicates`
+or `bd duplicate` command.
 
-## Database Compaction
+## Reclaiming Space
 
-Reduce database size by compacting old issues:
+Three commands, from least to most destructive:
 
 ```bash
-# View compaction statistics
-bd admin compact --stats
-
-# Preview candidates (30+ days closed)
-bd admin compact --analyze --json
-
-# Apply agent-generated summary
-bd admin compact --apply --id bd-42 --summary summary.txt
-
-# Immediate deletion (CAUTION!)
-bd admin cleanup --force
+bd gc            # Dolt garbage collection; deletes no issues, keeps history
+bd purge         # Delete closed ephemeral beads (add --force to apply)
+bd flatten       # Squash all Dolt history into one commit; irreversible
 ```
 
-**When to compact:**
-- Database > 10MB with old closed issues
-- After major milestones
-- Before archiving project phase
-
-## Restore from History
-
-Recover the pre-compaction content of a compacted issue:
-
-```bash
-bd restore bd-42          # Display the archived original content
-bd restore bd-42 --apply  # Write the original content back into the issue
-```
-
-If no archived snapshot exists, `bd restore` falls back to a best-effort
-reconstruction from Dolt version history, which can only be displayed, not
-applied.
+See [bd gc](/cli-reference/gc), [bd purge](/cli-reference/purge) and
+[bd flatten](/cli-reference/flatten). The `bd admin` family, `bd compact` and a
+per-issue `bd restore` do not exist in this fork; text that mentions them
+describes upstream.
 
 ## Database Inspection
 
@@ -177,12 +139,10 @@ bd show bd-a1b2 --json
 bd sql "SELECT event_type, actor, created_at FROM events WHERE issue_id = 'bd-a1b2' ORDER BY created_at DESC LIMIT 20"
 ```
 
-Events:
-- `issue.created`
-- `issue.updated`
-- `issue.closed`
-- `dependency.added`
-- `sync.completed`
+The `event_type` values are `created`, `updated`, `claimed`, `status_changed`,
+`commented`, `closed`, `reopened`, `dependency_added`, `dependency_removed`,
+`label_added`, `label_removed`, `compacted` and `lease_reclaimed`
+(`internal/types/types.go`, `EventType`).
 
 ## Batch Operations
 
@@ -246,16 +206,11 @@ It never caches or stores issue data itself.
 ### Large Databases
 
 ```bash
-# Summarize old closed issues (see Database Compaction above)
-bd admin compact --stats
-
-# Reclaim disk space with Dolt garbage collection
-bd admin compact --dolt
-
-# Squash Dolt commits older than 30 days (preview first)
-bd compact --dry-run
-bd compact --force
+bd purge --older-than 7d --force   # Drop old closed ephemeral beads
+bd gc                              # Reclaim disk space with Dolt GC
 ```
+
+For a very large history, `bd flatten` squashes it (see Reclaiming Space).
 
 ### Many Concurrent Agents
 

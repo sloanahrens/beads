@@ -16,8 +16,8 @@ rather than teach concepts (that's [How Beads Works](/core-concepts/index)).
   worktrees sharing one repository.
 - [Protected Branches](/reference/protected-branches) — sync-branch mode for
   repos where direct pushes to main are blocked.
-- [Advanced Features](/reference/advanced) — rename, merge, compaction, and
-  other power-user operations.
+- [Advanced Features](/reference/advanced) — rename, supersede, space
+  reclaim, and other power-user operations.
 - [JSON Output Schema Contract](/reference/json-schema) — the stability
   contract behind every `--json` flag.
 - [Events Journal](/reference/events-journal) — the durable, replayable record

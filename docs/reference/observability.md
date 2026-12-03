@@ -146,13 +146,14 @@ present, the storage decorator is not in the chain — check
 
 `status` values: `open`, `in_progress`, `closed`, `deferred`.
 
-### AI (`bd_ai_*`)
-
-| Metric | Type | Attributes | Description |
-|--------|------|------------|-------------|
-| `bd_ai_input_tokens_total` | Counter | `bd_ai_model` | Anthropic input tokens |
-| `bd_ai_output_tokens_total` | Counter | `bd_ai_model` | Anthropic output tokens |
-| `bd_ai_request_duration_ms` | Histogram | `bd_ai_model` | API call latency |
+The Dolt store also registers these OpenTelemetry instruments
+(`internal/storage/dolt/store.go`; the exporter may add unit or `_total`
+suffixes to the names): `bd.db.circuit_trips`, `bd.db.circuit_rejected`,
+`bd.db.serialization_errors`, `bd.db.conn_acquire_ms`, `bd.db.pool_wait_count`,
+`bd.db.pool_wait_ms`, `bd.db.ignored_tx_fresh_pool`, `bd.write_retries_total`,
+`bd.claim_verify_lost_total`, `bd.claim_verify_recovered_total`, and the pool
+gauges `bd.db.pool_open`, `bd.db.pool_in_use`, `bd.db.pool_idle` and
+`bd.db.pool_max_open`. This fork has no AI metrics or Anthropic spans.
 
 ---
 
@@ -165,10 +166,7 @@ Spans are only exported when `OTEL_TRACES_EXPORTER=console` — there is no trac
 | `bd.command.<name>` | CLI | Total duration of the command |
 | `dolt.exec` / `dolt.query` / `dolt.query_row` | SQL | Each SQL operation |
 | `dolt.commit` / `dolt.push` / `dolt.pull` / `dolt.merge` | Dolt VC | Version control procedures |
-| `ephemeral.count` / `ephemeral.nuke` | SQLite | Ephemeral store operations |
 | `hook.exec` | Hooks | Hook execution (root span, fire-and-forget) |
-| `tracker.sync` / `tracker.pull` / `tracker.push` | Sync | Tracker sync phases |
-| `anthropic.messages.new` | AI | Claude API calls |
 
 ### Notable attributes
 
@@ -205,10 +203,7 @@ cmd/bd/main.go
       └─ OTEL_EXPORTER_OTLP_METRICS_ENDPOINT → MeterProvider HTTP → VictoriaMetrics
 
 internal/storage/dolt/        → bd_db_* metrics + dolt.* spans
-internal/storage/ephemeral/   → ephemeral.* spans
 internal/hooks/               → hook.exec span
-internal/tracker/             → tracker.* spans
-internal/compact/             → bd_ai_* metrics + anthropic.* spans
 internal/telemetry/storage.go → bd_storage_* metrics (SDK wrapper)
 ```
 

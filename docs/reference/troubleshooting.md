@@ -181,7 +181,7 @@ will not run Dolt's data-loss repair mode automatically.
 mv .beads/dolt .beads/dolt.corrupt.$(date +%Y%m%dT%H%M%S)
 bd bootstrap --dry-run
 bd bootstrap --yes
-bd stats
+bd status
 ```
 
 If the remote may be stale, keep the corrupt directory for forensics and
@@ -218,10 +218,10 @@ children first with `bd children <parent-id>`.
 
 ### Old data returns after reset
 
-`bd admin reset --force` only removes **local** beads data. Old issues can
-return from configured Dolt remotes or from other machines that push after
-you reset. For a complete clean slate, reset every clone (or clear the
-remote's beads data) before re-running `bd init`.
+Deleting `.beads/dolt` or `.beads/embeddeddolt` only removes **local** beads data.
+Old issues can return from configured Dolt remotes or from other machines that
+push after you reset. For a complete clean slate, reset every clone (or clear
+the remote's beads data) before re-running `bd init`.
 
 If you previously used the removed legacy sync-branch feature, also delete
 its branch and worktrees — see
@@ -618,17 +618,15 @@ ready work. See [Dependencies](/core-concepts/dependencies).
 
 ```bash
 # Check database stats
-bd stats
+bd status
 
 # Check on-disk size
 du -sh .beads/embeddeddolt   # embedded mode (default)
 du -sh .beads/dolt           # server mode
 
-# Preview compaction candidates
-bd admin compact --dry-run --all
-
-# Compact if large
-bd admin compact --analyze
+# Reclaim space: Dolt GC keeps history; flatten squashes it (irreversible)
+bd gc --dry-run
+bd gc
 ```
 
 Consider splitting very large projects into multiple databases:
@@ -641,8 +639,8 @@ cd ~/project/component2 && bd init --prefix comp2
 ### High memory usage
 
 ```bash
-# Run Dolt garbage collection to compact storage
-bd admin compact --dolt
+# Run Dolt garbage collection to reclaim storage
+bd gc
 ```
 
 If this or `bd flatten` stops with `Error 1105 (HY000): context canceled`,
@@ -651,7 +649,7 @@ below.
 
 ### Storage reclaim fails with "context canceled"
 
-`bd flatten` and the Dolt-history compaction in `bd admin compact` finish by
+`bd flatten` finishes by
 hard-resetting `main` onto a temporary branch; the merge-settle path behind
 `bd dolt pull` falls back to a hard reset when it abandons a merge. On Dolt
 2.3.x a few percent of freshly created databases come up with
@@ -682,7 +680,7 @@ Agents may not realize an issue already exists. Prevention strategies:
 
 - Have agents search first: `bd list --json | grep "title"`
 - Label auto-created issues: `bd create "..." -l auto-generated`
-- Consolidate duplicates: `bd duplicate <dup-id> --of <canonical-id>` closes
+- Consolidate duplicates: `bd supersede <dup-id> --with <canonical-id>` closes
   the duplicate with a reference to the canonical issue
 
 ### Agent gets confused by complex dependencies

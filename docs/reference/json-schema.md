@@ -136,7 +136,7 @@ required fields as list items, plus:
   present, including a legacy `0`
 - `dependencies` (object[]): Full dependency records
 - `comments` (object[]): Comment thread — present only with `--include-comments`;
-  the default response returns `comment_count` only (count-only, be-ijck6q)
+  the default response returns `comment_count` only (count only)
 - `comments_omitted` (boolean, optional): `true` only when `comment_count` is
   nonzero and `comments` was left out of the response (no `--include-comments`).
   Absent when comments were included or when there are none to omit (ga-clgh)
