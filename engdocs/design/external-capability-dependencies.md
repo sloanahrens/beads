@@ -14,8 +14,8 @@ could refresh the derived column.
 
 ## Decision
 
-Resolve explicit external references at both storage and server-UOW policy
-seams. This keeps direct, routed, and proxied-server commands on one policy.
+Resolve explicit external references in one decorator over the store
+(`internal/storage/externaldeps`), so every command shares one policy.
 
 The decorator:
 
@@ -27,9 +27,7 @@ The decorator:
   closed issue labeled `provides:<capability>`;
 - treats malformed references, missing configuration, unavailable projects,
   and failed foreign reads as unsatisfied;
-- emits one stderr warning per unavailable foreign project per command. Foreign
-  projects in proxied-server mode are currently unsupported by the read-only
-  opener and therefore remain blocking;
+- emits one stderr warning per unavailable foreign project per command;
 - filters ready and claim candidates, augments blocked output, and appends
   synthetic external leaves to dependency trees;
 - rejects `parent-child` external edges: hierarchy has no foreign lifecycle
@@ -51,13 +49,13 @@ before ordering, pagination, and claim selection.
 Resolution cannot be atomic across two independent project databases. The
 decorator resolves a foreign snapshot, then passes the exclusions into the
 existing atomic local `ClaimReadyIssue` operation. A concurrent foreign change
-may therefore take effect on the next query, matching the historical SQLite
-behavior without weakening local ready-selection or claim safety.
+may therefore take effect on the next query, as before the move to Dolt,
+without weakening local ready-selection or claim safety.
 
 ## Verification
 
 Regression tests cover unsatisfied and shipped capabilities, fail-closed
 resolution (including foreign read failure), non-blocking edges, paginated
 ready work, claim selection, blocked output, dependency-tree synthesis,
-checked-close and batch guards, and direct/proxied decorator wiring. Existing
+checked-close and batch guards, and the decorator wiring. Existing
 storage and CLI suites remain the compatibility gate.
