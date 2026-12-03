@@ -173,14 +173,11 @@ guards; a slice that runs only its contract has not run them.
 
 ## What it costs
 
-`bd count` behind `Counter`, end to end: 6 new production files (leaf, builder,
-store body, uow body, hook wrapper, telemetry wrapper) plus the store accessor;
-3 edited (`storage.go`, `cmd/bd/count.go` and its sibling front door); about 4
-new test files (contract plus wirings) and a builder unit test; 5 edited test
-files (two decorator enumerations, the layering pin, the command's own, any
-other implementer's stub); one `.golangci.yml` edit. Most of it is mechanical
-once the leaf contract is written. The time goes into the leaf doc comment and
-the conformance cases, because they decide what the role MEANS.
+`bd count` behind `Counter`, end to end: about 7 new production files (leaf,
+builder, store body, uow body, hook and telemetry wrappers, store accessor), 3
+edited, about 5 new test files, 5 edited test files and one `.golangci.yml`
+edit. Most is mechanical; the time goes into the leaf doc comment and the
+conformance cases, because they decide what the role MEANS.
 
 ## Other namespaces
 
@@ -293,12 +290,6 @@ unit of work reach it through the domain repository.
   leaf** (`GraphCounter` shipped with no command). The sentence that makes an
   absence legible becomes a lie the day the door lands, so update the leaf then:
   a facade-only leaf carries a claim with an expiry date.
-- **A JSON value in a wire type.** `encoding/json` sets a `*json.RawMessage` to
-  nil on a present `null`, so a generated client cannot tell `{"current":null}`
-  from an absent member. `x-go-type-skip-optional-pointer: true` (plus
-  `nullable: true`) makes it a bare `json.RawMessage` without changing the wire;
-  add a test that decodes a present null into the generated struct. There is no
-  HTTP surface in this tree today, so this applies only if one returns.
 
 ## Retiring a test against a contract
 
