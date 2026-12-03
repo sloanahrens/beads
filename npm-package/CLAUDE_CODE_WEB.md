@@ -127,7 +127,7 @@ Use `--json` flags for programmatic parsing.
 2. **npm install**: Downloads the @beads/bd package from npm registry
 3. **postinstall**: Package automatically downloads the native binary for your platform
 4. **CLI Wrapper**: `bd` command is a Node.js wrapper that invokes the native binary
-5. **bd init**: Sets up the .beads directory and imports existing issues from git
+5. **bd init**: Sets up the .beads directory; `bd init --from-jsonl` loads a committed `.beads/issues.jsonl` export
 
 ## Performance
 
@@ -237,7 +237,7 @@ If it's consistently slow, consider:
 
 This npm package wraps the **native** bd binary rather than using WebAssembly because:
 
-- ✅ **Full SQLite support**: No custom VFS or compatibility issues
+- ✅ **Embedded Dolt works unchanged**: no WASM storage limits
 - ✅ **All features work**: 100% feature parity with standalone bd
 - ✅ **Better performance**: Native speed vs WASM overhead
 - ✅ **Simpler maintenance**: Single binary build, no WASM-specific code
