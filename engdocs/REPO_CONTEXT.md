@@ -1,255 +1,79 @@
 # Repository Context
 
-This document explains how beads resolves repository context when commands run from
-different directories than where `.beads/` lives.
+How bd finds the repository that owns `.beads/` when a command runs from
+somewhere else. The code is `internal/beads/context.go`.
 
 ## Problem
 
-Git commands must run in the correct repository, but users may invoke `bd` from:
-
-- A different repository (using `BEADS_DIR` environment variable)
-- A git worktree (separate working directory, shared `.beads/`)
-- A subdirectory within the repository
-
-Without centralized handling, each command must implement its own path resolution,
-leading to bugs when assumptions don't match reality.
-
-## Solution: RepoContext API
-
-The `RepoContext` API provides a single source of truth for repository resolution:
+Git must run in the right repository, but `bd` may be invoked from another
+repository (`BEADS_DIR`), from a git worktree (separate working directory,
+shared `.beads/`), or from a subdirectory. Resolving that per command led to
+bugs, so `RepoContext` is the single source of truth.
 
 ```go
-import "github.com/steveyegge/beads/internal/beads"
-
 rc, err := beads.GetRepoContext()
 if err != nil {
     return err
 }
-
-// Run git in beads repository (not CWD)
-cmd := rc.GitCmd(ctx, "status")
-output, err := cmd.Output()
+cmd := rc.GitCmd(ctx, "status") // runs in the beads repository, not the CWD
 ```
 
-## When to Use Each Method
+## API
 
-| Method | Use Case | Example |
-|--------|----------|---------|
-| `GitCmd()` | Git commands for beads operations | `git add .beads/`, `git push` |
-| `GitCmdCWD()` | Git commands for user's working repo | `git status` (show user's changes) |
-| `RelPath()` | Convert absolute path to repo-relative | Display paths in output |
+| Item | Use |
+|---|---|
+| `GitCmd(ctx, args...)` | Git for beads operations: `cmd.Dir` is `RepoRoot` |
+| `GitCmdCWD(ctx, args...)` | Git for the user's working repo (their status, their uncommitted changes) |
+| `GitOutput(ctx, args...)` | `GitCmd` with captured stdout |
+| `RelPath(abs)` | Absolute path to repo-relative, for display |
+| `Role()`, `IsContributor()`, `IsMaintainer()`, `RequireRole()` | `beads.role` from git config; a `BEADS_DIR` redirect implies contributor and never maintainer; `RequireRole` errors when none is configured |
+| `Validate()` | Errors when `BeadsDir` or `RepoRoot` no longer exists |
 
-### GitCmd() vs GitCmdCWD()
-
-The distinction matters when `BEADS_DIR` points to a different repository:
-
-```go
-rc, _ := beads.GetRepoContext()
-
-// GitCmd: runs in the beads repository
-// Use for: committing .beads/, pushing/pulling beads data
-cmd := rc.GitCmd(ctx, "add", ".beads/issues.jsonl")
-
-// GitCmdCWD: runs in user's current repository
-// Use for: checking user's uncommitted changes, status display
-cmd := rc.GitCmdCWD(ctx, "status", "--porcelain")
-```
+| Field | Meaning |
+|---|---|
+| `BeadsDir` | The actual `.beads/` directory, after following redirects |
+| `RepoRoot` | Repository root containing `BeadsDir` |
+| `CWDRepoRoot` | Repository root containing the user's CWD (may differ) |
+| `IsRedirected` | `BEADS_DIR` points to a different repository than the CWD |
+| `IsWorktree` | The CWD is in a git worktree |
 
 ## Scenarios
 
-### Normal Repository
-
-CWD is inside the repository containing `.beads/`:
-
-```
-/project/
-├── .beads/
-├── src/
-└── README.md
-
-$ cd /project/src
-$ bd dolt push
-# GitCmd() runs in /project (correct)
-```
-
-### BEADS_DIR Redirect
-
-User is in one repository but managing beads in another:
-
-```
-$ cd /repo-a          # Has uncommitted changes
-$ export BEADS_DIR=/repo-b/.beads
-$ bd dolt push
-# GitCmd() runs in /repo-b (correct, not /repo-a)
-```
-
-This pattern is common for:
-- Fork contribution tracking (your tracker in separate repo)
-- Shared team databases
-- Monorepo setups
-
-### Git Worktree
-
-User is in a worktree but `.beads/` lives in main repository:
-
-```
-/project/                    # Main repo
-├── .beads/
-├── .worktrees/
-│   └── feature-branch/      # Worktree (CWD)
-└── src/
-
-$ cd /project/.worktrees/feature-branch
-$ bd dolt push
-# GitCmd() runs in /project (main repo, where .beads lives)
-```
-
-### Combined: Worktree + Redirect
-
-Both worktree and BEADS_DIR can be active simultaneously:
-
-```
-$ cd /repo-a/.worktrees/branch-x
-$ export BEADS_DIR=/repo-b/.beads
-$ bd dolt push
-# GitCmd() runs in /repo-b (BEADS_DIR takes precedence)
-```
-
-## RepoContext Fields
-
-| Field | Description |
-|-------|-------------|
-| `BeadsDir` | Actual `.beads/` directory (after following redirects) |
-| `RepoRoot` | Repository root containing `BeadsDir` |
-| `CWDRepoRoot` | Repository root containing user's CWD (may differ) |
-| `IsRedirected` | True if BEADS_DIR points to different repo than CWD |
-| `IsWorktree` | True if CWD is in a git worktree |
+| Where you run | `GitCmd()` runs in |
+|---|---|
+| Inside the repository, any subdirectory | the repository root |
+| Repo A with `BEADS_DIR=/repo-b/.beads` (fork tracking, shared team database) | repo B |
+| A worktree of the repository | the main repository, where `.beads/` lives |
+| A worktree plus `BEADS_DIR` | the `BEADS_DIR` repository (it takes precedence) |
 
 ## Security
 
-### Git Hooks Disabled
+- **Hooks and templates off.** `GitCmd` runs `git -c core.hooksPath=` with
+  `GIT_TEMPLATE_DIR=` empty, and pins `GIT_DIR` and `GIT_WORK_TREE` to the beads
+  repository, so a hostile `BEADS_DIR` repository cannot run its hooks or
+  templates and a worktree cannot redirect git elsewhere.
+- **Path boundary.** `GetRepoContext` rejects a `BEADS_DIR` under system
+  directories (`/etc`, `/usr`, `/var`, `/root`, `/System`, `/Library`, `/bin`,
+  `/sbin`, `/opt`, `/private`) and under another user's home. The OS temp
+  directory (for example `/var/folders` on macOS) is allowed for tests, after
+  resolving symlinks. See `isPathInSafeBoundary`.
 
-`GitCmd()` disables git hooks and templates to prevent code execution in
-potentially malicious repositories:
+## Caching
 
-```go
-cmd.Env = append(os.Environ(),
-    "GIT_HOOKS_PATH=",   // Disable hooks
-    "GIT_TEMPLATE_DIR=", // Disable templates
-)
-```
+`GetRepoContext()` caches its result with `sync.Once`: the CWD and `BEADS_DIR`
+do not change during one command. `GetRepoContextForWorkspace(path)` resolves
+fresh for an explicit workspace path, ignores `BEADS_DIR`, and resets the git
+caches; use it where several workspaces or changing worktrees are in play.
+Tests that depend on resolution call `beads.ResetCaches()` (and
+`git.ResetCaches()`) in cleanup.
 
-This protects against scenarios where `BEADS_DIR` points to an untrusted
-repository that contains malicious `.git/hooks/` scripts.
+## Rules for code
 
-### Path Boundary Validation
+Replace direct `exec.Command("git", ...)` and hand-rolled path resolution with
+`rc.GitCmd()` or `rc.GitCmdCWD()`.
 
-`GetRepoContext()` validates that `BEADS_DIR` does not point to sensitive
-system directories:
+## See also
 
-- `/etc`, `/usr`, `/var`, `/root` (Unix system directories)
-- `/System`, `/Library` (macOS system directories)
-- Other users' home directories
-
-Temporary directories (e.g., `/var/folders` on macOS) are explicitly allowed
-for test environments.
-
-## Server Mode Handling
-
-### CLI vs Server Context
-
-For CLI commands, `GetRepoContext()` caches the result via `sync.Once` because:
-- CWD doesn't change during command execution
-- BEADS_DIR doesn't change during command execution
-- Repeated filesystem access would be wasteful
-
-For the Dolt server (long-running process), this caching is inappropriate:
-- User may create new worktrees
-- BEADS_DIR may change via direnv
-- Multiple workspaces may be active simultaneously
-
-### Workspace-Specific API
-
-The server uses `GetRepoContextForWorkspace()` for fresh resolution:
-
-```go
-// For server mode: fresh resolution per-operation (no caching)
-rc, err := beads.GetRepoContextForWorkspace(workspacePath)
-
-// Validation hook for detecting stale contexts
-if err := rc.Validate(); err != nil {
-    // Context is stale, need fresh resolution
-}
-```
-
-This function:
-- Does NOT cache results
-- Does NOT respect BEADS_DIR (workspace path is explicit)
-- Resolves worktree relationships correctly
-- Validates that paths still exist
-
-## Migration Guide
-
-### Before (scattered resolution)
-
-```go
-func doGitOperation(ctx context.Context) error {
-    // Each function resolved paths differently
-    beadsDir := beads.FindBeadsDir()
-    redirectInfo := beads.GetRedirectInfo()
-    var repoRoot string
-    if redirectInfo.IsRedirected {
-        repoRoot = filepath.Dir(beadsDir)
-    } else {
-        repoRoot = getRepoRootForWorktree(ctx)
-    }
-    cmd := exec.CommandContext(ctx, "git", "-C", repoRoot, "status")
-    // ...
-}
-```
-
-### After (centralized)
-
-```go
-func doGitOperation(ctx context.Context) error {
-    rc, err := beads.GetRepoContext()
-    if err != nil {
-        return err
-    }
-    cmd := rc.GitCmd(ctx, "status")
-    // ...
-}
-```
-
-### Key Changes for Contributors
-
-1. **Replace direct exec.Command**: Use `rc.GitCmd()` or `rc.GitCmdCWD()`
-2. **Remove manual path resolution**: RepoContext handles all scenarios
-3. **Clear caches in tests**: Call `beads.ResetCaches()` in test cleanup
-
-## Testing
-
-Tests use `beads.ResetCaches()` to clear cached context between test cases:
-
-```go
-func TestSomething(t *testing.T) {
-    t.Cleanup(func() {
-        beads.ResetCaches()
-        git.ResetCaches()
-    })
-    // Test code...
-}
-```
-
-## Related Documentation
-
-- [WORKTREES.md](../docs/reference/worktrees.md) - Git worktree integration
-- [ROUTING.md](../docs/multi-agent/routing.md) - Multi-repository routing
-- [CONFIG.md](../docs/reference/configuration.md) - BEADS_DIR and environment variables
-
-## Implementation Notes
-
-- Result is cached via `sync.Once` for CLI efficiency
-- CWD and BEADS_DIR don't change during command execution
-- Uses `cmd.Dir` pattern (not `-C` flag) for Go-idiomatic execution
-- Security mitigations implemented for git hooks and path traversal
+- [Worktrees](../docs/reference/worktrees.md)
+- [Routing](../docs/multi-agent/routing.md)
+- [Configuration](../docs/reference/configuration.md) (`BEADS_DIR`)

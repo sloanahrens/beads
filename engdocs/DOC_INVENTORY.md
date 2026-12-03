@@ -106,7 +106,6 @@ Follow-up automation should replace marker-only checks with generated or
 | `RELEASING.md` | Consolidated pointer | Old duplicate staged; canonical process is root `RELEASING.md`. |
 | `REPO_CONTEXT.md` | Keep | Architecture/behaviour doc for repo context. |
 | `ROUTING.md` | Keep | Multi-repo auto-routing design. |
-| `RULES_AUDIT_DESIGN.md` | Keep | Design doc for rules audit. |
 | `SETUP.md` | Keep with freshness | Setup reference; marker tied to setup commands and recipes. |
 | `staged-for-removal/MANIFEST.md` | Keep | Staged removal process and per-file rationale. |
 | `superpowers/plans/2026-05-03-unclaim-command.md` | Removed | PR-passenger planning artifact from a contributor's personal multi-agent rig, same class as the artifacts removed in commit 187ba85f3 (#4632); no readers in this repo, content stays in git history. |

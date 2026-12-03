@@ -1,146 +1,73 @@
 # Hash ID Collision Mathematics
 
-This document explains the collision probability calculations for beads' adaptive hash-based IDs and the thresholds used for automatic length scaling.
+The collision probability behind beads' adaptive hash IDs and the thresholds
+that pick an ID length. Configuration and usage are in
+[adaptive IDs](../docs/core-concepts/adaptive-ids.md) and the
+[configuration reference](../docs/reference/configuration.md).
 
-## Birthday Paradox Formula
+## Formula
 
-The collision probability for hash IDs is calculated using the birthday paradox:
+Birthday paradox: `P(collision) ≈ 1 - e^(-n²/2N)`, with `n` the number of
+issues and `N = 36^length` the ID space (`[a-z0-9]`). The implementation is
+`ComputeAdaptiveLength` in `internal/storage/domain/adaptive.go` (a copy in
+`internal/storage/issueops/helpers.go` must agree): it returns the shortest
+length from `MinLength` to `MaxLength` whose probability is at or below
+`MaxCollisionProbability`, or `MaxLength` if none is.
 
-```
-P(collision) ≈ 1 - e^(-n²/2N)
-```
+Defaults: `max_collision_prob` 0.25, `min_hash_length` 3, `max_hash_length` 8
+(all settable with `bd config set`).
 
-Where:
-- **n** = number of issues in database
-- **N** = total possible IDs = 36^length (lowercase alphanumeric: `[a-z0-9]`)
+## Probability by database size
 
-## Collision Probability Table
+| Issues | 3-char | 4-char | 5-char | 6-char | 7-char | 8-char |
+|---|---|---|---|---|---|---|
+| 50 | 2.64% | 0.07% | 0.00% | 0.00% | 0.00% | 0.00% |
+| 100 | 10.16% | 0.30% | 0.01% | 0.00% | 0.00% | 0.00% |
+| 200 | 34.86% | 1.18% | 0.03% | 0.00% | 0.00% | 0.00% |
+| 500 | 93.14% | 7.17% | 0.21% | 0.01% | 0.00% | 0.00% |
+| 1,000 | 100% | 25.75% | 0.82% | 0.02% | 0.00% | 0.00% |
+| 2,000 | 100% | 69.60% | 3.25% | 0.09% | 0.00% | 0.00% |
+| 5,000 | 100% | 99.94% | 18.68% | 0.57% | 0.02% | 0.00% |
+| 10,000 | 100% | 100% | 56.26% | 2.27% | 0.06% | 0.00% |
 
-| DB Size | 4-char | 5-char | 6-char | 7-char | 8-char |
-|---------|--------|--------|--------|--------|--------|
-| 50      | 0.07%  | 0.00%  | 0.00%  | 0.00%  | 0.00%  |
-| 100     | 0.30%  | 0.01%  | 0.00%  | 0.00%  | 0.00%  |
-| 200     | 1.18%  | 0.03%  | 0.00%  | 0.00%  | 0.00%  |
-| 500     | 7.17%  | 0.21%  | 0.01%  | 0.00%  | 0.00%  |
-| 1,000   | 25.75% | 0.82%  | 0.02%  | 0.00%  | 0.00%  |
-| 2,000   | 69.60% | 3.25%  | 0.09%  | 0.00%  | 0.00%  |
-| 5,000   | 99.94% | 18.68% | 0.57%  | 0.02%  | 0.00%  |
-| 10,000  | 100%   | 56.26% | 2.27%  | 0.06%  | 0.00%  |
+The expected number of colliding pairs is `n²/2N`; for example 5,000 issues in
+4-char IDs give about 7 collisions, each retried automatically (below).
 
-### Key Insights
+## Length thresholds
 
-- **4-char IDs** are safe up to ~500 issues (7% collision risk)
-- **5-char IDs** are safe up to ~1,500 issues (2% collision risk)
-- **6-char IDs** are safe up to ~10,000 issues (2% collision risk)
-- **7-char IDs** support 100,000+ issues with negligible collision risk
-- **8-char IDs** support millions of issues
+The largest database each length serves before the next length is chosen,
+`n = sqrt(-2N ln(1-p))`:
 
-## Expected Number of Collisions
+| Threshold `p` | 3-char | 4-char | 5-char | 6-char | 7-char | 8-char |
+|---|---|---|---|---|---|---|
+| 10% | 99 | 594 | 3,569 | 21,417 | 128,502 | 771,016 |
+| 25% (default) | 163 | 983 | 5,898 | 35,389 | 212,339 | 1,274,035 |
+| 50% | 254 | 1,525 | 9,155 | 54,933 | 329,599 | 1,977,596 |
 
-This shows the average number of actual hash collisions you'll encounter:
+At the default, a database up to 163 issues gets 3-char IDs, up to 983 gets 4,
+and so on; past the 8-char limit the length stays 8. Even at 25% probability the
+expected number of collisions stays low, and a collision only costs a retry.
 
-| DB Size | 4-char | 5-char | 6-char | 7-char | 8-char |
-|---------|--------|--------|--------|--------|--------|
-| 100     | 0.00   | 0.00   | 0.00   | 0.00   | 0.00   |
-| 500     | 0.07   | 0.00   | 0.00   | 0.00   | 0.00   |
-| 1,000   | 0.30   | 0.01   | 0.00   | 0.00   | 0.00   |
-| 2,000   | 1.19   | 0.03   | 0.00   | 0.00   | 0.00   |
-| 5,000   | 7.44   | 0.21   | 0.01   | 0.00   | 0.00   |
-| 10,000  | 29.77  | 0.83   | 0.02   | 0.00   | 0.00   |
+## Collision resolution
 
-**Example:** With 5,000 issues using 4-char IDs, you'll likely see ~7 hash collisions (automatically retried with +1 nonce).
+When a generated ID already exists, creation tries nonces 0 to 9 at the adaptive
+length, then at each longer length up to 8 (10 attempts per length, so at most
+`10 × (9 - length)` attempts), and fails only after all of them. If the length
+lookup itself fails, creation starts at 6 characters. The nonce is part of the
+hash input (`idgen.GenerateHashID`); the code is `generateIssueIDAvoiding` in
+`internal/storage/issueops/helpers.go`. Counter mode (`issue_id_mode=counter`) assigns sequential IDs to the `issues`
+table and skips hashing there; wisps still use hashed IDs.
 
-## Adaptive Scaling Strategy
+## ID space
 
-Beads automatically increases ID length when the collision probability exceeds **25%** (configurable via `max_collision_prob`).
+| Length | IDs |
+|---|---|
+| 3 | 46,656 |
+| 4 | 1,679,616 |
+| 5 | 60,466,176 |
+| 6 | 2,176,782,336 |
+| 7 | 78,364,164,096 |
+| 8 | 2,821,109,907,456 |
 
-### Default Thresholds (25% max collision)
-
-| Database Size | ID Length | Collision Probability at Max |
-|---------------|-----------|------------------------------|
-| 0-500         | 4 chars   | 7.17% at 500 issues          |
-| 501-1,500     | 5 chars   | 1.84% at 1,500 issues        |
-| 1,501-5,000   | 5 chars   | 18.68% at 5,000 issues       |
-| 5,001-15,000  | 6 chars   | 5.04% at 15,000 issues       |
-| 15,001+       | continues scaling as needed   |
-
-### Why 25%?
-
-The 25% threshold balances:
-- **Readability:** Keep IDs short for small databases
-- **Safety:** Avoid frequent collision retries
-- **Scalability:** Grow gracefully as database expands
-
-Even at 25% collision *probability*, the *expected number* of actual collisions is low (< 1 collision per 1,000 issues created).
-
-## Alternative Thresholds
-
-You can customize the threshold with `bd config set max_collision_prob <value>`:
-
-### Conservative (10% threshold)
-
-| DB Size | ID Length |
-|---------|-----------|
-| 0-200   | 4 chars   |
-| 201-1,000 | 5 chars |
-| 1,001-5,000 | 6 chars |
-| 5,001+ | continues scaling |
-
-### Aggressive (50% threshold)
-
-| DB Size | ID Length |
-|---------|-----------|
-| 0-500   | 4 chars   |
-| 501-2,000 | 5 chars |
-| 2,001-10,000 | 6 chars |
-| 10,001+ | continues scaling |
-
-## Collision Resolution
-
-When a hash collision occurs (same ID generated twice), beads automatically:
-
-1. Tries base length with different nonce (10 attempts)
-2. Tries base+1 length with different nonce (10 attempts)
-3. Tries base+2 length with different nonce (10 attempts)
-
-**Total: 30 attempts** before failing (astronomically unlikely).
-
-Example with 4-char base:
-- `bd-a3f2` (nonce 0) - collision!
-- `bd-a3f2` (nonce 1) - collision again!
-- `bd-b7d4` (nonce 2) - success! ✓
-
-## Mathematical Properties
-
-### ID Space Size
-
-| Length | Possible IDs | Notation |
-|--------|--------------|----------|
-| 3 chars | 46,656      | 36³      |
-| 4 chars | 1,679,616   | 36⁴ ≈ 1.7M |
-| 5 chars | 60,466,176  | 36⁵ ≈ 60M  |
-| 6 chars | 2,176,782,336 | 36⁶ ≈ 2.2B |
-| 7 chars | 78,364,164,096 | 36⁷ ≈ 78B |
-| 8 chars | 2,821,109,907,456 | 36⁸ ≈ 2.8T |
-
-### Why Alphanumeric?
-
-Using `[a-z0-9]` (36 characters) instead of hex (16 characters):
-- **4-char alphanumeric** ≈ **6-char hex** in capacity
-- More readable: `bd-a3f2` vs `bd-a3f2e1`
-- Easier to type and communicate
-
-## Verification
-
-Run the collision calculator yourself:
-
-```bash
-go run scripts/collision-calculator.go
-```
-
-This generates the tables above and shows adaptive scaling strategy for any threshold.
-
-## Related Documentation
-
-- [ADAPTIVE_IDS.md](../docs/core-concepts/adaptive-ids.md) - Configuration and usage guide
-- [CONFIG.md](../docs/reference/configuration.md) - All configuration options
+Base 36 beats hex for the same readability: a 4-char alphanumeric ID holds about
+as much as a 6-char hex one.
