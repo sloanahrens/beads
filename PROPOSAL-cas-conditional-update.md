@@ -1,6 +1,6 @@
 # PROPOSAL: general conditional (compare-and-set) update for `bd`
 
-**Status:** design, ready for implementation as a beads PR
+**Status:** implemented. `bd update` takes `--if-assignee`, `--if-status` and `--if-acceptance` guards (`cmd/bd/update.go`); the text below is the original design.
 **Author:** design handoff (wyvern hostile-review epic wy-mdi5h)
 **Repo:** `github.com/steveyegge/beads` (`~/src/beads`, branch `main` @ `3a6dcff96`)
 **Motivating incidents:** wyvern wheelhouse review findings wy-mdi5h.3, .6, .7, .4 (TOCTOU park/restore/take/bulldog); upstream lineage bd-zccb9, #4727, wy-ejph3, wy-x543k.
