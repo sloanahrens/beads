@@ -1,145 +1,49 @@
-# Key-Value Store for Beads
+# Key-Value Store (`bd kv`)
 
-> Design document for `bd kv` commands
-> Status: Draft - pending Dolt team review
-> Date: 2026-01-21
-
-## Overview
-
-Add a simple key-value store to beads for persisting lightweight metadata that doesn't fit the issue model. This enables storing things like:
-
-- Feature flags (`bd kv set debug_mode true`)
-- Project configuration (`bd kv set entry_point src/main.ts`)
-- Workflow state across sessions (`bd kv set current_sprint 42`)
-- Agent memory that survives context cycling
+A small store for lightweight metadata that does not fit the issue model:
+feature flags, project settings, workflow state across sessions. Code:
+`cmd/bd/kv.go`, key rules in `internal/storage/kvkeys`.
 
 ## Commands
 
 ```
-bd kv set <key> <value>   # Set a key-value pair
-bd kv get <key>           # Get a value (exit 1 if not found)
-bd kv delete <key>        # Delete a key
-bd kv list [prefix]       # List all pairs (optionally filtered by prefix)
-```
-
-All commands support `--json` for machine-readable output.
-
-### Examples
-
-```bash
-# Store project metadata
-bd kv set primary_language go
-bd kv set entry_point cmd/bd/main.go
-
-# Retrieve values
-bd kv get primary_language
-# Output: go
-
-# List all pairs
+bd kv set <key> <value>
+bd kv get <key>
+bd kv clear <key>
 bd kv list
-# Output:
-# primary_language = go
-# entry_point = cmd/bd/main.go
-
-# List with prefix filter
-bd kv list entry
-# Output:
-# entry_point = cmd/bd/main.go
-
-# JSON output
-bd kv list --json
-# Output: [{"key":"primary_language","value":"go","set_at":"2026-01-21T10:30:00Z","set_by":"beads/crew/collins"},...]
-
-# Delete a key
-bd kv delete primary_language
 ```
 
-## Schema
+All support `--json`. They need direct database access.
 
-### Dolt Table: `kv`
+## How it is stored
 
-```sql
-CREATE TABLE kv (
-    `key` VARCHAR(255) PRIMARY KEY,
-    value TEXT NOT NULL,
-    set_at DATETIME NOT NULL,
-    set_by VARCHAR(255) NOT NULL
-);
-```
+There is no `kv` table. A key is a row in the existing **config** table with the
+prefix `kv.` (`kvkeys.Prefix`), so `bd kv set entry_point x` stores
+`kv.entry_point`, and `bd kv list` filters the config rows by that prefix. It
+therefore syncs and merges as part of the database, with no separate JSONL file
+and no per-key attribution.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `key` | VARCHAR(255) | Primary key, the lookup key |
-| `value` | TEXT | The stored value (always string) |
-| `set_at` | DATETIME | When the value was set (UTC) |
-| `set_by` | VARCHAR(255) | Actor who set it (e.g., "beads/crew/collins", "human") |
+Key validation (`validateKVKey`) refuses an empty or whitespace key, a key that
+starts with `kv.` (it would nest), a key under `kv.memory.` (owned by `bd
+remember` and `bd forget`; the merge resolver auto-resolves `kv.memory.*`
+conflicts with `--theirs`, so a generic value there could be silently
+overridden), and keys whose first segment is a reserved internal prefix (`sync.`,
+`conflict.`, `federation.`, `jira.`, `linear.`, `export.`, `import.`).
 
-### Design Decisions
+## Why not the alternatives
 
-**Why not use the config table?**
-- Config is for beads internal settings (sync mode, integrations, etc.)
-- Mixing user data with internal config creates namespace collisions
-- Separate table is cleaner and avoids future conflicts
+- **Separate table:** was the original 2026-01 draft (with `set_at`, `set_by`, a
+  `.beads/kv.jsonl` export and RPC operations). The shipped version reuses the
+  config table and its sync, so none of those exist.
+- **Issues:** too heavy (title, status, priority) and a different lifecycle; they
+  would also pollute `bd list`.
+- **Plain config keys:** user data would collide with internal settings, which is
+  why the `kv.` prefix and the reserved-prefix list exist.
 
-**Why not make KV pairs into issues/beads?**
-- KV is meant to be lightweight - issues have significant overhead (id, title, description, status, priority, type, etc.)
-- Different lifecycle - KV is "set and forget", issues are "open → work → close"
-- Would pollute `bd list` with non-work entries
+## Not built
 
-**Why track `set_at` and `set_by`?**
-- Attribution: know who set a value and when
-- Debugging: trace when configuration changed
-- Future: enables conflict resolution in multi-writer scenarios
+Local-only keys, expiry, namespaces and typed values were listed as future
+possibilities in the draft; none exist.
 
-## Sync Behavior
-
-KV data syncs via the standard beads-sync mechanism:
-
-1. **Export**: On push, KV table exports to `.beads/kv.jsonl`
-2. **Import**: On pull, `.beads/kv.jsonl` imports back to KV table
-3. **Merge**: Last-write-wins based on `set_at` timestamp
-
-### JSONL Format
-
-`.beads/kv.jsonl` - one JSON object per line:
-
-```jsonl
-{"key":"primary_language","value":"go","set_at":"2026-01-21T10:30:00Z","set_by":"beads/crew/collins"}
-{"key":"entry_point","value":"cmd/bd/main.go","set_at":"2026-01-21T10:31:00Z","set_by":"human"}
-```
-
-This format is:
-- Human-readable and diffable in git
-- Streaming-friendly (append without rewriting)
-- Consistent with `issues.jsonl` pattern
-
-## RPC Operations
-
-For server mode, add these operations to the RPC protocol:
-
-| Operation | Args | Response |
-|-----------|------|----------|
-| `kv_set` | `{key, value}` | `{success: bool}` |
-| `kv_get` | `{key}` | `{value: string, found: bool}` |
-| `kv_delete` | `{key}` | `{success: bool}` |
-| `kv_list` | `{prefix?: string}` | `{items: [{key, value, set_at, set_by}]}` |
-
-## Future Considerations
-
-These are NOT in scope for v1, but the design accommodates them:
-
-1. **Local-only keys**: Convention could be `_local.` prefix for keys that don't sync
-2. **TTL/expiration**: Could add `expires_at` column later
-3. **Namespaces**: Could add `namespace` column for scoping
-4. **Value types**: Currently string-only; could add `--type=json` flag later
-
-## Credit
-
-This feature is inspired by PR #1164 from Piyush Jha (@Hackinet). The original PR proposed `bd set/get/clear` as top-level commands; this design groups them under `bd kv` for cleaner namespacing.
-
-## Questions for Dolt Team
-
-1. Any concerns with the schema design?
-2. Preferred approach for the DATETIME column - store as ISO string or native datetime?
-3. Any Dolt-specific considerations for the sync/merge behavior?
-4. Should we use Dolt's conflict resolution features, or handle last-write-wins in application code?
+The design came from PR #1164, which proposed top-level `bd set/get/clear`; the
+commands were grouped under `bd kv` instead.
