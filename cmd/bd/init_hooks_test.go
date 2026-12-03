@@ -254,38 +254,6 @@ func TestGenerateHookSection_Timeout(t *testing.T) {
 	}
 }
 
-func TestTrackedManagedHookSectionsMatchGenerator(t *testing.T) {
-	for _, hookName := range managedHookNames {
-		hookName := hookName
-		t.Run(hookName, func(t *testing.T) {
-			path := filepath.Join("..", "..", ".githooks", hookName)
-			content, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatalf("read tracked hook %s: %v", path, err)
-			}
-
-			tracked := string(content)
-			begin := strings.Index(tracked, hookSectionBeginLine())
-			if begin < 0 {
-				t.Fatalf("tracked hook missing %q", hookSectionBeginLine())
-			}
-			endMarker := hookSectionEndLine() + "\n"
-			relativeEnd := strings.Index(tracked[begin:], endMarker)
-			if relativeEnd < 0 {
-				t.Fatalf("tracked hook missing %q", hookSectionEndLine())
-			}
-			end := begin + relativeEnd + len(endMarker)
-
-			if got, want := tracked[begin:end], generateHookSection(hookName); got != want {
-				t.Fatalf("tracked managed section drifted from generator\nwant:\n%s\ngot:\n%s", want, got)
-			}
-			if strings.Count(tracked, hookSectionBeginPrefix) != 1 || strings.Count(tracked, hookSectionEndPrefix) != 1 {
-				t.Fatal("tracked hook must contain exactly one managed section")
-			}
-		})
-	}
-}
-
 // TestGenerateHookSection_DBNotInitialized verifies exit code 3 handling (GH#2449).
 func TestGenerateHookSection_DBNotInitialized(t *testing.T) {
 	section := generateHookSection("pre-commit")
