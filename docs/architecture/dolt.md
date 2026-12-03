@@ -1,29 +1,22 @@
 ---
 title: Dolt Backend for Beads
-description: "How beads uses Dolt for versioned issue storage: embedded vs server mode, remotes, sync, and backups"
+description: "How beads uses Dolt for versioned issue storage: server mode, remotes, sync, and backups"
 ---
 
-Beads uses Dolt as its storage backend. Dolt provides a version-controlled SQL database with cell-level merge, native branching, and two deployment modes.
+Beads uses Dolt as its only storage backend: a version-controlled SQL database with cell-level merge and native branching. `bd` talks to a `dolt sql-server`; embedded (in-process) Dolt was removed, so server mode is the only mode.
 
 ## Why Dolt?
 
-- **Native version control** — cell-level diffs and merges, not line-based
-- **Multi-writer support** — server mode enables concurrent agents
-- **Built-in history** — every write creates a Dolt commit
-- **Native branching** — Dolt branches independent of git branches
-- **Single-binary option** — embedded mode for solo users (no server needed)
+- **Native version control**: cell-level diffs and merges, not line-based
+- **Multi-writer**: the server accepts concurrent agents
+- **Built-in history**: every write creates a Dolt commit
+- **Native branching**: Dolt branches are independent of git branches
 
 ## Getting Started
 
-### Install Dolt (Server Mode Only)
+### Install Dolt
 
-Embedded mode includes everything in the `bd` binary; no separate Dolt install
-is needed. Install the standalone `dolt` CLI only when you want to run server
-mode or work directly with the database via `dolt sql`.
-
-Install a specific version. Do not install `releases/latest` — see
-[Which Dolt version to install](#which-dolt-version-to-install) for the
-version to use and why the pin exists.
+The standalone `dolt` CLI runs the server and lets you work on the database with `dolt sql`. Install a specific version, not `releases/latest`; see [Which Dolt version to install](#which-dolt-version-to-install) for the version and why it is pinned.
 
 ```bash
 DOLT_VERSION=2.2.0   # see "Which Dolt version to install" below
@@ -47,11 +40,6 @@ against the pin below.
 Beads pins Dolt to **2.2.0**. CI installs that same pin with
 `scripts/ci/install-dolt.sh`, which records the per-version measurements and
 the criterion for raising it; raise the pin here and in that script together.
-
-This pin is about the standalone `dolt` CLI, which only server and
-proxied-server mode use. Embedded mode is unaffected either way: it links the
-Dolt engine into `bd` at the version in `go.mod`, currently the commit tagged
-v2.2.0 upstream, no matter which `dolt` CLI is on your PATH.
 
 Dolt 2.3.0 (released 2026-08-13) regressed `CALL DOLT_RESET('--hard')`. A few
 percent of freshly created databases come up with that procedure unusable —
@@ -109,92 +97,28 @@ database after a restart, with a healthy database on the same server as the
 control. A restart re-rolls the dice for every database, though, so the
 durable fix is to move to the pinned version.
 
-This matters because `bd flatten` and the Dolt-history compaction in
-`bd admin compact` both finish by hard-resetting `main` onto a temporary
+This matters because `bd flatten` finishes by hard-resetting `main` onto a temporary
 branch, and the merge-settle path behind `bd dolt pull` falls back to a hard
 reset when it has to abandon a merge. See
-[Maintenance](#maintenance--bd-prune-and-bd-purge).
+[Maintenance](#maintenance).
 
 ### New Project
 
 ```bash
-# Embedded mode (single writer, no server — default for standalone)
-bd init
-
-# Server mode (multi-writer, e.g. orchestrator)
-gt dolt start           # Start the Dolt server
-bd init --server        # Initialize with server mode
+bd init                  # server mode; --server is accepted for compatibility
 ```
 
-### Migrate from SQLite (Legacy)
+`bd` starts the server on demand and `bd dolt start`, `bd dolt stop` and `bd dolt status` manage it by hand. To use a server you run yourself, pass `--server-host`, `--server-port` and `--server-user` to `bd init`, or set the `BEADS_DOLT_SERVER_*` variables below.
 
-If upgrading from an older version that used SQLite:
-
-> **Note:** The `bd migrate --to-dolt` command was removed in v0.58.0.
-> For pre-0.50 installations with JSONL data, use the migration script:
->
-> ```bash
-> scripts/migrate-jsonl-to-dolt.sh
-> ```
->
-> See [Troubleshooting](/reference/troubleshooting#circuit-breaker-server-appears-down-failing-fast) if you encounter connection errors after migration.
-
-Migration creates backups automatically. Your original SQLite database is preserved as `beads.backup-pre-dolt-*.db`.
-
-## Modes of Operation
-
-```mermaid
-flowchart LR
-    subgraph embedded["Embedded mode (default) — bd init"]
-        bd1["bd process<br/>Dolt runs in-process"] --> d1[(".beads/embeddeddolt/<br/>single writer, file-locked")]
-    end
-    subgraph server["Server mode — bd init --server"]
-        bd2["bd (agent 1)"] --> srv["dolt sql-server"]
-        bd3["bd (agent 2)"] --> srv
-        srv --> d2[(".beads/dolt/<br/>concurrent writers")]
-    end
-```
-
-### Embedded Mode (Solo / Standalone)
-
-In-process Dolt engine — no separate server needed. This is the default for
-standalone Beads users. The `bd` binary includes everything; just `bd init` and go.
-
-- Single-writer (one process at a time)
-- Data lives in `.beads/embeddeddolt/` alongside your code
-- Push to GitHub with `bd dolt push` — code and issues in one repo
-- Zero ops: no server, no ports, no PID files
-
-### Server Mode (Multi-Writer / Orchestrator)
-
-Connects to a running `dolt sql-server` for multi-client access.
-
-```bash
-# Start the server (orchestrator)
-gt dolt start
-
-# Or manually
-cd ~/.dolt-data/beads && dolt sql-server --port 3307
-```
-
-```bash
-# Initialize in server mode
-bd init --server
-
-# Or switch via environment variable
-export BEADS_DOLT_SERVER_MODE=1
-```
+## Connecting to a Server
 
 ```yaml
-# .beads/config.yaml (server mode settings)
+# .beads/config.yaml
 dolt:
-  mode: server
   host: 127.0.0.1
   port: 3307
   user: root
 ```
-
-Configure the connection with flags or environment variables:
 
 | Flag | Env Var | Default |
 |------|---------|---------|
@@ -204,139 +128,35 @@ Configure the connection with flags or environment variables:
 | `--server-user` | `BEADS_DOLT_SERVER_USER` | `root` |
 | | `BEADS_DOLT_PASSWORD` | (none) |
 
-**Unix domain sockets:** Use `--server-socket` to connect via a Unix socket
-instead of TCP. This avoids port conflicts between concurrent projects and is
-useful in sandboxed environments (e.g., Claude Code) where file-level access
-control is simpler than network allowlists. The Dolt server must be started
-with `dolt sql-server --socket <path>`. Auto-start is not supported in socket
-mode.
+**Unix domain sockets:** `--server-socket` connects through a Unix socket instead of TCP. This avoids port conflicts between concurrent projects and suits sandboxed environments. The Dolt server must be started with `dolt sql-server --socket <path>`. Auto-start is not supported in socket mode.
 
-Switch to server mode when you need:
-- Multiple agents writing simultaneously
-- Orchestrator multi-rig setups
-- Federation with remote peers
+## Maintenance
 
-## Maintenance — `bd prune` and `bd purge`
-
-`bd prune` permanently deletes closed non-ephemeral beads to reclaim storage
-and shrink auto-exports. `bd purge` does the same for ephemeral beads (wisps,
-transient molecules). Both require `--force` to execute.
+`bd purge` permanently deletes closed ephemeral beads (wisps, transient molecules) to reclaim storage; it needs `--force` to execute and skips pinned beads.
 
 ```bash
-bd prune --older-than 30d              # Preview closed beads >30d old
-bd prune --older-than 30d --force      # Delete them
-bd prune --older-than 90d --dry-run    # Detailed preview with stats
-bd purge --force                       # Delete all closed ephemeral beads
+bd purge                       # Preview
+bd purge --older-than 7d --force
+bd purge --dry-run             # Detailed preview with stats
 ```
 
-**Reference-aware protection:** `bd prune` automatically skips closed beads
-whose ID appears in the description, notes, or comments of any open or
-in-progress bead. This prevents accidental deletion of ADR, decision, and
-verification beads that downstream work still cites. Use
-`--ignore-references` to override when cleaning up known-stale references:
+After deleting many rows, `bd flatten` squashes all Dolt history into one commit and runs Dolt GC so old chunks are reclaimed. It is destructive: history is gone afterwards.
+
+**On Dolt 2.3.x, `bd flatten` can fail partway.** It builds a temporary branch and then hard-resets `main` onto it; on an affected database that returns `Error 1105 (HY000): context canceled` and `bd flatten` stops at that step. An abandoned merge in `bd dolt pull` is likewise left without its rollback. See [Which Dolt version to install](#which-dolt-version-to-install) for the check and the fix.
+
+## Backups
+
+`bd backup` makes a full Dolt backup that keeps commit history; restoring it recreates the database.
 
 ```bash
-bd prune --older-than 90d --ignore-references --force
+bd backup init /path/to/backup-dir   # filesystem path or DoltHub URL
+bd backup sync                       # push the database to the destination
+bd backup status                     # configuration and last sync time
+bd backup restore --force [path]     # overwrite the database from a backup
+bd backup remove                     # unregister the destination
 ```
 
-`bd purge` is unaffected — ephemeral beads' references are themselves
-transient. For full Dolt storage reclaim after deleting many rows, follow
-with `bd flatten`.
-
-**On Dolt 2.3.x, storage-reclaim operations can fail partway.** `bd flatten`
-and the Dolt-history compaction in `bd admin compact` both build a temporary
-branch and then hard-reset `main` onto it, and the merge-settle path behind
-`bd dolt pull` falls back to a hard reset when it abandons a merge. On an
-affected database that hard reset returns `Error 1105 (HY000): context
-canceled`: `bd flatten` and `bd admin compact` stop at that step, and an
-abandoned merge is left without its rollback. See
-[Which Dolt version to install](#which-dolt-version-to-install) for the check
-and the fix.
-
-## Migrating Between Backends
-
-You can migrate data between embedded mode and server mode using `bd backup`.
-Both directions preserve full Dolt commit history.
-
-`bd export` is not a substitute for this flow. JSONL exports contain issue
-records from the issues table for migration and interoperability; they do not
-capture Dolt branches, full commit history, working-set state, or non-issue
-tables. Use `bd backup` or a manual Dolt backup when you need a restorable
-database backup.
-
-### Server → Embedded
-
-1. **Create a backup from the server-mode project:**
-
-   ```bash
-   # In the server-mode project directory
-   bd backup init /path/to/backup-dir
-   bd backup sync
-   ```
-
-2. **Create a new embedded-mode project and restore:**
-
-   ```bash
-   mkdir new-project && cd new-project
-   bd init                  # creates an embedded-mode project by default
-   bd backup restore --force /path/to/backup-dir
-   ```
-
-   `--force` overwrites the freshly-initialized database with the backup
-   contents. The restore automatically:
-   - Updates `metadata.json` to match the restored project identity
-   - Registers the backup directory for future `bd backup sync`
-   - Backfills the embedded migration tracker (`schema_migrations`)
-
-3. **Verify:**
-
-   ```bash
-   bd list
-   bd backup status
-   ```
-
-### Embedded → Server
-
-1. **Create a backup from the embedded-mode project:**
-
-   ```bash
-   # In the embedded-mode project directory
-   bd backup init /path/to/backup-dir
-   bd backup sync
-   ```
-
-2. **Create a new server-mode project and restore:**
-
-   ```bash
-   mkdir new-project && cd new-project
-   bd init --server         # creates a server-mode project
-   bd backup restore --force /path/to/backup-dir
-   ```
-
-3. **Verify:**
-
-   ```bash
-   bd list
-   bd backup status
-   ```
-
-### Backup Commands Reference
-
-| Command | Description |
-|---------|-------------|
-| `bd backup init <path>` | Register a backup destination (filesystem or DoltHub URL) |
-| `bd backup sync` | Push database to the configured backup destination |
-| `bd backup restore [path]` | Restore from a backup directory (`--force` to overwrite) |
-| `bd backup remove` | Unregister the backup destination |
-| `bd backup status` | Show backup configuration and last sync time |
-
-### Notes
-
-- Data locations differ between modes: `.beads/embeddeddolt/` (embedded) vs `.beads/dolt/` (server)
-- The backup directory is a full Dolt backup, not an `issues.jsonl` export — it can be on a local drive, NAS, or DoltHub
-- You can also migrate via Dolt remotes (`bd dolt push` / `bd dolt pull`) if both projects share a remote
-
-The sections below are the canonical backend migration reference.
+`bd export` is not a substitute: JSONL holds issue records only, not Dolt branches, commit history, working-set state or non-issue tables. A restore updates `metadata.json` to the restored project identity and registers the backup directory for future `bd backup sync`. To move a project to a new machine, restore into a fresh `bd init`, or use a shared Dolt remote with `bd dolt push` and `bd dolt pull`.
 
 ## Federation (Peer-to-Peer Sync)
 
@@ -434,100 +254,55 @@ bd list              # Should show issues
 bd vc status         # Should show the current branch, no uncommitted changes
 ```
 
+
 ## Troubleshooting
 
-### Server Not Running
+### Server not running
 
-**Symptom:** Connection refused errors when using server mode.
+**Symptom:** `dial tcp 127.0.0.1:3307: connect: connection refused`.
 
-```
-failed to create database: dial tcp 127.0.0.1:3307: connect: connection refused
-```
-
-**Fix:**
 ```bash
-gt dolt start        # Orchestrator command
-# Or
-gt dolt status       # Check if running
+bd dolt status       # is it running?
+bd dolt start
 ```
 
-### Bootstrap Not Running
+### Fresh clone shows nothing
 
-**Symptom:** `bd list` shows nothing on fresh clone.
+Run `bd bootstrap` (`--dry-run` shows the plan). It is non-destructive: it never deletes existing issues, and it reports status when a database already exists.
 
-**Check:**
+### Database corruption
+
 ```bash
-ls .beads/dolt/            # Should NOT exist (pre-bootstrap)
-BD_DEBUG=1 bd list         # See bootstrap output
+bd doctor                  # basic checks
+bd doctor --deep           # full graph integrity validation
+bd doctor --server         # server connectivity, version, schema
+bd doctor --fix            # repair what is fixable (back up first)
 ```
 
-**Force bootstrap:**
-```bash
-rm -rf .beads/dolt         # Remove broken state
-bd list                    # Re-triggers bootstrap
-```
+If the database cannot be repaired, restore from a backup (`bd backup restore`) or pull from a Dolt remote. Do not delete `.beads/dolt/` by hand: it is the only copy of any change you have not pushed or backed up.
 
-### Database Corruption
-
-**Symptom:** Queries fail, inconsistent data.
-
-**Diagnosis:**
-```bash
-bd doctor                  # Basic checks
-bd doctor --deep           # Full validation
-bd doctor --server         # Server mode checks (if applicable)
-```
-
-**Recovery options:**
-
-1. **Repair what's fixable:**
-   ```bash
-   bd doctor --fix
-   ```
-
-2. **Rebuild from remote:**
-   ```bash
-   rm -rf .beads/dolt
-   bd list                  # Re-triggers bootstrap
-   ```
-
-### Already Committed `.beads/dolt/` to Git
-
-If you accidentally committed a Dolt data directory:
+### Already committed `.beads/dolt/` to git
 
 1. Update gitignore: `bd doctor --fix`
-2. Remove it from git tracking: `git rm --cached -r .beads/dolt/` (or `.beads/embeddeddolt/`)
-3. Commit the removal: `git commit -m "fix: remove accidentally committed dolt data"`
-4. To purge from history, use [BFG Repo-Cleaner](https://rtyley.github.io/bfg-repo-cleaner/) or `git filter-repo`
-
-### Lock Contention (Embedded Mode)
-
-**Symptom:** "database is locked" errors.
-
-Embedded mode is single-writer (enforced via file lock). If you need concurrent
-access, switch to server mode. See [Migrating Between Backends](#migrating-between-backends).
+2. Remove it from tracking: `git rm --cached -r .beads/dolt/`
+3. Commit the removal.
+4. To purge it from history, use [BFG Repo-Cleaner](https://rtyley.github.io/bfg-repo-cleaner/) or `git filter-repo`.
 
 ## Configuration Reference
 
 ```yaml
 # .beads/config.yaml
-
-# Dolt settings
 dolt:
-  # Auto-commit Dolt history after writes (default: on for embedded, off for server)
-  auto-commit: on        # on | off
+  # Auto-commit Dolt history after writes (default: on)
+  auto-commit: on        # on | off | batch
 
-  # Storage mode (default: embedded)
-  mode: embedded         # embedded | server
-  # Server mode settings (only used when mode: server)
   host: 127.0.0.1
   port: 3307
   user: root
   # Password: env var or credentials file (see below)
 
-  # Shared server mode (GH#2377): all projects share a single Dolt server
-  # at ~/.beads/shared-server/. Each project uses its own database (prefix-based).
-  # Eliminates port conflicts and reduces resource usage on multi-project machines.
+  # Shared server: all projects share one Dolt server at ~/.beads/shared-server/,
+  # each with its own database (prefix-based).
   shared-server: false   # true | false
 ```
 
@@ -535,9 +310,9 @@ dolt:
 
 | Variable | Purpose |
 |----------|---------|
-| `BEADS_DOLT_PASSWORD` | Server mode password (highest priority) |
+| `BEADS_DOLT_PASSWORD` | Server password (highest priority) |
 | `BEADS_CREDENTIALS_FILE` | Path to credentials file (overrides default location) |
-| `BEADS_DOLT_SERVER_MODE` | Enable server mode (set to "1") |
+| `BEADS_DOLT_SERVER_MODE` | Treat `bd init` / `bd bootstrap` as server mode (set to "1"; already the default) |
 | `BEADS_DOLT_SERVER_HOST` | Server host (default: 127.0.0.1) |
 | `BEADS_DOLT_SERVER_PORT` | Server port (default: 3307, or 3308 in shared mode) |
 | `BEADS_DOLT_SERVER_TLS` | Enable TLS (set to "1" or "true") |
@@ -545,7 +320,6 @@ dolt:
 | `BEADS_DOLT_SHARED_SERVER` | Enable shared server mode (set to "1" or "true") |
 | `DOLT_REMOTE_USER` | Clone/push/pull auth user |
 | `DOLT_REMOTE_PASSWORD` | Clone/push/pull auth password |
-| `BD_DOLT_AUTO_COMMIT` | Override auto-commit setting |
 
 ### Credentials File
 
@@ -590,96 +364,28 @@ readable by group or others (mirrors ssh behavior). Set permissions with:
 chmod 600 ~/.config/beads/credentials
 ```
 
+
 ## Dolt Version Control
 
-Dolt maintains its own version history, separate from Git:
+Dolt keeps its own history, separate from git:
 
 ```bash
-# View an issue's version history across Dolt commits
-bd history bd-42
-
-# Show current branch and uncommitted changes
-bd vc status
-
-# Create manual checkpoint
-bd vc commit -m "Checkpoint before refactor"
+bd history bd-42                      # an issue's history across Dolt commits
+bd vc status                          # current branch and uncommitted changes
+bd vc commit -m "Checkpoint"          # manual checkpoint
 ```
 
-### Auto-Commit Behavior
+### Auto-commit
 
-In **embedded mode** (standalone default), each `bd` write command creates a Dolt commit:
-
-```bash
-bd create "New issue"    # Creates issue + Dolt commit
-```
-
-In **server mode** (orchestrator), auto-commit defaults to OFF because the server
-manages its own transaction lifecycle. Firing `DOLT_COMMIT` after every write
-under concurrent load causes 'database is read only' errors.
-
-Override for batch operations (embedded) or explicit commits (server):
+By default each `bd` write creates a Dolt commit (`on`). `--dolt-auto-commit off` (or `dolt.auto-commit` in `config.yaml`) stops that; `batch` defers commits until `bd dolt commit` or `bd vc commit`.
 
 ```bash
-bd --dolt-auto-commit off create "Issue 1"
-bd --dolt-auto-commit off create "Issue 2"
+bd --dolt-auto-commit batch create "Issue 1"
+bd --dolt-auto-commit batch create "Issue 2"
 bd vc commit -m "Batch: created issues"
 ```
 
-## Server Management (Orchestrator)
-
-The orchestrator provides integrated Dolt server management:
-
-```bash
-gt dolt start            # Start server (background)
-gt dolt stop             # Stop server
-gt dolt status           # Show server status
-gt dolt logs             # View server logs
-gt dolt sql              # Open SQL shell
-```
-
-Server runs on port 3307 (avoids MySQL conflict on 3306).
-
-### Standalone-to-managed-city handoff
-
-When an existing standalone project is later added to a managed city or
-orchestrator, avoid letting two Dolt servers become sources of truth for the
-same beads database name. A common split-brain symptom is that `.beads/dolt-server.port`
-points at the old standalone server while the shell environment points `bd` at
-the managed server with `BEADS_DOLT_PORT` or `BEADS_DOLT_SERVER_PORT`.
-
-Check before migrating:
-
-```bash
-bd doctor
-bd dolt status
-```
-
-`bd doctor` warns when the runtime managed port differs from the local port
-file. The warning is intentionally diagnostic only; do not delete the local port
-file until the standalone store has been exported and imported into the managed
-server.
-
-Safe manual handoff:
-
-```bash
-# From the standalone project, without managed-city port overrides:
-unset BEADS_DOLT_PORT BEADS_DOLT_SERVER_PORT
-bd backup
-bd export > /tmp/beads-standalone.jsonl
-bd dolt stop
-
-# Then enter the managed-city environment and import into its Dolt server:
-bd import /tmp/beads-standalone.jsonl
-bd doctor
-```
-
-After `bd doctor` shows one healthy store and the imported issue count is
-correct, archive the old local Dolt data directory instead of deleting it
-immediately. Keep the backup until the managed city has been pushed or otherwise
-snapshotted.
-
 ### Shared Server Mode
-
 On machines with multiple beads projects, each project normally starts its own Dolt server.
 Shared server mode runs a single Dolt server at `~/.beads/shared-server/` that serves all projects:
 
@@ -695,7 +401,7 @@ bd init --prefix myproject --shared-server
 ```
 
 **Benefits:**
-- No port conflicts between projects (single server on port 3308, avoids orchestrator on 3307)
+- No port conflicts between projects (one server on port 3308 instead of 3307)
 - Reduced resource usage (one process instead of many)
 - Automatic database isolation (each project uses its own database name)
 
@@ -704,7 +410,7 @@ bd init --prefix myproject --shared-server
 - Dolt data directory: `~/.beads/shared-server/dolt/`
 - Each project's database is stored as a subdirectory (e.g., `~/.beads/shared-server/dolt/myproject/`)
 - The file lock mechanism ensures safe concurrent access from multiple projects
-- Default port is 3308 (not 3307) to avoid conflict with the orchestrator. Override with `BEADS_DOLT_SERVER_PORT` or `dolt.port` in config.yaml
+- Default port is 3308 (not 3307) so it does not collide with a per-project server on 3307. Override with `BEADS_DOLT_SERVER_PORT` or `dolt.port` in config.yaml
 
 **Important:** Each project on a shared server **must have a unique prefix** (database name).
 Two projects with the same prefix share the same database — if this happens accidentally,
@@ -719,31 +425,9 @@ bd dolt status
 bd dolt show
 ```
 
-### Data Location (Orchestrator)
-
-```
-<town-root>/.dolt-data/
-├── hq/                  # Town beads (hq-*)
-├── my-project/          # Project rig (mp-*)
-├── beads/               # Beads rig (bd-*)
-└── other-project/       # Other rig (op-*)
-```
-
 ### Central Dolt Server (macOS LaunchAgent)
 
-If you do not use the orchestrator but still want a single persistent Dolt
-server for multiple projects on macOS, run a custom `LaunchAgent` instead of
-spawning per-project embedded instances.
-
-#### Why Not `brew services start dolt`?
-
-After installing Dolt with `brew install dolt`, the natural next step is
-`brew services start dolt`. However, the Homebrew formula runs
-`dolt sql-server` without the `--config` flag, and Dolt does not auto-discover
-`config.yaml` from its working directory. The config file must be passed
-explicitly with `--config <file>`.
-
-#### Setup with a Custom LaunchAgent
+To keep one persistent Dolt server for several projects on macOS, run a custom `LaunchAgent` rather than `brew services start dolt`: the Homebrew formula runs `dolt sql-server` without `--config`, and Dolt does not auto-discover `config.yaml` from its working directory.
 
 Install Dolt and initialize its data directory. Check the installed version
 against [the pin](#which-dolt-version-to-install) — Homebrew's formula is not
@@ -813,7 +497,6 @@ mysql -h 127.0.0.1 -P 3307 -u root -e "SELECT 1"
 Point beads at the central server:
 
 ```bash
-export BEADS_DOLT_SERVER_MODE=1
 export BEADS_DOLT_SERVER_PORT=3307
 ```
 
@@ -833,61 +516,21 @@ tail -f /opt/homebrew/var/log/dolt.log
 
 ## Advanced Dolt Usage
 
-The `dolt` CLI lets you operate directly on the database for power-user
-workflows. The data directory depends on your mode: `.beads/embeddeddolt/`
-(embedded) or `.beads/dolt/` (server).
-
-### Branching
+The `dolt` CLI can operate on the database directly (data directory `.beads/dolt/`):
 
 ```bash
-cd .beads/dolt   # or .beads/embeddeddolt for embedded mode
-dolt branch feature-x
-dolt checkout feature-x
-```
-
-### Time Travel
-
-```bash
-dolt log
-dolt checkout <commit-hash>
-dolt sql -q "SELECT * FROM issues"
-```
-
-### Diff and Blame
-
-```bash
-dolt diff main feature-x
+cd .beads/dolt
+dolt branch feature-x && dolt checkout feature-x   # branching
+dolt log                                           # time travel
+dolt diff main feature-x                           # diff
 dolt blame issues
 ```
 
-## Migration Cleanup
-
-After successful migration from SQLite, you may have backup files:
-
-```
-.beads/beads.backup-pre-dolt-20260122-213600.db
-.beads/sqlite.backup-pre-dolt-20260123-192812.db
-```
-
-These are safe to delete once you've verified Dolt is working:
-
-```bash
-# Verify Dolt works
-bd list
-bd doctor
-
-# Then clean up (after appropriate waiting period)
-rm .beads/*.backup-*.db
-```
-
-**Recommendation:** Keep backups for at least a week before deleting.
-
 ## See Also
 
-- [Sync Concepts](/core-concepts/sync-concepts) - The conceptual model behind cross-machine sync (Dolt source of truth, wire format, anti-patterns)
-- [Sync Setup Guide](/getting-started/sync-setup) - Setting up sync across multiple computers
-- [Federation Setup Guide](/multi-agent/federation) - Peer-to-peer federation setup
-- [Configuration](/reference/configuration) - Full configuration reference
-- [Dependencies and Gates](/core-concepts/dependencies) - Dependencies and gates
-- [Git Integration](/reference/git-integration) - Git worktrees and protected branches
-- [Troubleshooting](/reference/troubleshooting) - General troubleshooting
+- [Sync Concepts](/core-concepts/sync-concepts) - the model behind cross-machine sync
+- [Sync Setup Guide](/getting-started/sync-setup) - sync across multiple computers
+- [Federation Setup Guide](/multi-agent/federation) - peer-to-peer federation
+- [Configuration](/reference/configuration) - full configuration reference
+- [Git Integration](/reference/git-integration) - git worktrees and protected branches
+- [Troubleshooting](/reference/troubleshooting) - general troubleshooting
