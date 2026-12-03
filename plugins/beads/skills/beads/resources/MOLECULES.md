@@ -81,9 +81,8 @@ bd mol wisp mol-patrol                     # Ephemeral wisp
 bd mol wisp mol-release --var version=2.0  # With variable substitution
 ```
 
-There is no `bd mol spawn` or `bd mol run` in this fork: pick `pour` (persistent)
-or `wisp` (ephemeral) explicitly. Assign and pin the root yourself
-(`bd update <id> --claim`).
+Pick `pour` (persistent) or `wisp` (ephemeral) explicitly. Assign and pin the
+root yourself (`bd update <id> --claim`).
 
 ### Pour with Attachments
 
@@ -227,9 +226,9 @@ bd dep add bd-123 external:project-a:auth-api
 ```
 
 The dependency is satisfied when the external project has a closed issue
-labelled `provides:<capability>`. This fork has no `bd ship` (removed in
-be-xu2.6.1) and `bd label add` refuses `provides:` labels, so it documents no
-supported way to publish a capability.
+labelled `provides:<capability>`. No supported command publishes a
+`provides:` capability, and `bd label add` refuses `provides:` labels, so this
+page documents no way to publish one.
 
 **`bd ready` respects external deps:** Issues blocked by unsatisfied external dependencies won't appear in ready list.
 
