@@ -1,7 +1,13 @@
 # Proposal: fix `bd dolt pull` "cannot merge with uncommitted changes" wedge
 
-**Status:** for review (diagnosis + patch). Authored 2026-06-14 from a live repro in
-the Wyvern beads DB (server mode, git-protocol remote on Bitbucket).
+**Status:** implemented (commit 387959695, GH#4412). The pre-pull commit now stages
+the clone's own `kv.*` config rows through `commitBeforePull`
+(`internal/storage/dolt/store.go`), called from `pullFromRemote`, `PullFrom` and the
+federation sync path in `federation.go`. It refuses to auto-commit any other dirty
+config key. Convergent `kv.memory.*` merge conflicts are auto-resolved. Tests:
+`internal/storage/dolt/pull_config_wedge_test.go`. The text below is the original
+diagnosis; its line numbers are from 2026-06-14 and no longer match the code.
+Authored 2026-06-14 from a live repro in a server-mode beads DB with a git-protocol remote.
 
 ## Symptom
 
