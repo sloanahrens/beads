@@ -15,6 +15,10 @@ run here; Forgejo runs the gate instead.
 4. The branch is merged through a pull request against the protected `main`
    branch, and the gate must be green before the merge is allowed.
 
+After a landing, `.forgejo/workflows/post-land.yml` runs `make gate` again on
+`main` as the status context `post-land / check (push)`, so the town can read
+`main` as green or red.
+
 ## Mirrors and publishing
 
 GitHub `main` is a read-only mirror of the Forgejo `main`; push changes to
