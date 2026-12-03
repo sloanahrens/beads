@@ -5,7 +5,7 @@ Reviewed: 2026-07-07 (paths updated 2026-07-10 for the Mintlify port: user docs 
 CI cleanup entry added: 2026-05-28
 
 Scope: every Markdown file under `docs/`, including `adr/`, `design/`,
-`design/otel/`, and the staged-for-removal bin.
+`design/otel/`.
 
 Evidence bar: retained factual claims must be backed by current CLI behaviour,
 current tests, or code that is used by the product. Reference-shaped docs either
@@ -20,7 +20,6 @@ freshness source.
 | Behaviour/reference | `CLI_REFERENCE.md`, `CONFIG.md`, `SETUP.md`, `JSON_SCHEMA.md`, `RECOVERY.md`, `ERROR_HANDLING.md`, `TROUBLESHOOTING.md` | CLI/config/runtime contracts live here and need generation or freshness review. |
 | User-facing workflow | `INSTALLING.md`, `QUICKSTART.md`, `FAQ.md`, `SYNC_SETUP.md`, integration guides, `WORKTREES.md`, `UNINSTALLING.md` | Task-oriented user docs live here; avoid duplicating implementation tables unless linked to reference docs. |
 | Maintainer/operator | root `RELEASING.md`, `RELEASE-STABILITY-GATE.md`, `LINTING.md`, `PERFORMANCE_TESTING.md`, `CI_TEST_SURFACE_AUDIT.md`, `CI_CLEANUP_PLAN.md` | Maintainer process docs stay active only when tied to current scripts/checks. |
-| Historical/staged | `staged-for-removal/` | Resolved audits, stale duplicates, and unsupported snapshots are preserved here until deleted or rescued. |
 
 ## Reference Freshness
 
@@ -74,7 +73,6 @@ Follow-up automation should replace marker-only checks with generated or
 | `design/otel/otel-architecture.md` | Keep | Architecture/design doc for telemetry; reference tables should defer to data model. |
 | `design/otel/otel-data-model.md` | Keep with freshness | Reference schema; reviewed against telemetry and emission code. |
 | `DOC_INVENTORY.md` | Keep | This disposition and seam inventory. |
-| `DOLT-BACKEND.md` | Consolidated pointer | Old duplicate staged; stable path points to canonical `DOLT.md`. |
 | `DOLT.md` | Keep/canonical | Canonical Dolt backend guide. |
 | `ERROR_HANDLING.md` | Keep with freshness | Pattern guide with code-linked examples; marker added. |
 | `EXCLUSIVE_LOCK.md` | Keep | Behaviour/design doc for lock protocol. |
@@ -100,30 +98,20 @@ Follow-up automation should replace marker-only checks with generated or
 | `PROJECT_CHARTER.md` | Keep | Canonical product scope and boundary policy. |
 | `PROTECTED_BRANCHES.md` | Keep | User-facing protected-branch workflow. |
 | `QUICKSTART.md` | Keep pointer | Short pointer to website quickstart; low drift. |
-| `README_TESTING.md` | Compatibility pointer | Points to the sole canonical testing guide, `TESTING.md`. |
 | `RECOVERY.md` | Keep with freshness | Runtime recovery playbooks; marker tied to init safety constants/tests. |
 | `RELATED_PROJECTS.md` | Keep | Curated list of adjacent, non-integration projects; companion to `COMMUNITY_TOOLS.md`. |
 | `RELEASE-STABILITY-GATE.md` | Keep | Maintainer release gate policy. |
-| `RELEASING.md` | Consolidated pointer | Old duplicate staged; canonical process is root `RELEASING.md`. |
 | `REPO_CONTEXT.md` | Keep | Architecture/behaviour doc for repo context. |
 | `ROUTING.md` | Keep | Multi-repo auto-routing design. |
 | `RULES_AUDIT_DESIGN.md` | Keep | Design doc for rules audit. |
 | `SETUP.md` | Keep with freshness | Setup reference; marker tied to setup commands and recipes. |
-| `staged-for-removal/MANIFEST.md` | Keep | Staged removal process and per-file rationale. |
 | `superpowers/plans/2026-05-03-unclaim-command.md` | Removed | PR-passenger planning artifact from a contributor's personal multi-agent rig, same class as the artifacts removed in commit 187ba85f3 (#4632); no readers in this repo, content stays in git history. |
 | `superpowers/specs/2026-05-03-unclaim-command-design.md` | Removed | PR-passenger design-spec artifact paired with the plans file above; same removal rationale, content stays in git history. |
 | `SYNC_CONCEPTS.md` | Keep/canonical | Sanctioned website-mirror source for the sync conceptual model (Dolt source of truth, wire format, JSONL export, anti-patterns); listed in `deploy-docs.yml` and linked from `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `DOLT.md`, `GIT_INTEGRATION.md`, and `FAQ.md`. |
 | `SYNC_SETUP.md` | Revise | Links now point at canonical `DOLT.md`. |
 | `TESTING.md` | Keep/canonical | Sole authority for test commands, test design, and PR-readiness guidance. |
-| `TESTING_PHILOSOPHY.md` | Compatibility pointer | Points to the sole canonical testing guide, `TESTING.md`. |
 | `TODO.md` | Keep | Behaviour/user guide for `bd todo`. |
 | `TROUBLESHOOTING.md` | Keep | User-facing recovery guide; debug/env tables need freshness review when edited. |
 | `UI_PHILOSOPHY.md` | Keep | Design philosophy. |
 | `UNINSTALLING.md` | Keep | User-facing uninstall guide. |
 | `WORKTREES.md` | Keep | User-facing worktree guide. |
-
-## Staged Docs
-
-Every staged file is recorded in
-[`staged-for-removal/MANIFEST.md`](staged-for-removal/MANIFEST.md) with original
-path, reason, missing evidence, and rescue criteria.
