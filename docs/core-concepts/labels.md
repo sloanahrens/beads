@@ -89,9 +89,7 @@ with `--quiet`.
 
 To find labels already stored this way in an existing database, run `bd doctor`
 and look at the `Label Whitespace` check. It reports and never fails the run, so
-a database with legacy damage still exits 0. Note that `bd doctor` is not yet
-supported in embedded mode (GH#3794 enables embedded checks one at a time), so
-this check currently reaches classic and server-mode databases only.
+a database with legacy damage still exits 0.
 
 **Import and batch ingest are deliberately left alone.** They do not normalize,
 do not warn, and this is intended rather than an oversight: an import must round

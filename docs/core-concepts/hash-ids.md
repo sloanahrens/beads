@@ -3,14 +3,7 @@ title: Hash-based IDs
 description: Why beads uses collision-resistant hash IDs like bd-a1b2 so agents and branches never clash
 ---
 
-Understanding beads' collision-resistant ID system.
-
-## The Problem
-
-Traditional sequential IDs (`#1`, `#2`, `#3`) break when:
-- Multiple agents create issues simultaneously
-- Different branches have independent numbering
-- Forks diverge and later merge
+Sequential IDs (`#1`, `#2`) collide when several agents create issues at once, when branches number independently, and when forks diverge and merge. Beads derives IDs from content instead, so creators need no coordination and merges never renumber work.
 
 ```mermaid
 flowchart TD
@@ -24,115 +17,42 @@ flowchart TD
     end
 ```
 
-## The Solution
+## How an ID is made
 
-Beads uses hash-based IDs:
-
-```
-bd-a1b2c3    # Short hash
-bd-f14c      # Even shorter
-bd-a3f8e9.1  # Hierarchical (child of bd-a3f8e9)
-```
-
-**Properties:**
-- Globally unique (content-based hash)
-- No coordination needed between creators
-- Merge-friendly across branches
-- Predictable length (configurable)
-
-## How Hashes Work
-
-IDs are generated from:
-- Issue title
-- Creation timestamp
-- Random salt
+An ID is `<prefix>-<hash>`, where the hash is a base36 string (`0-9a-z`) taken from a SHA-256 over the issue's title, description, creator, creation time (nanoseconds) and a collision nonce. The hash length is chosen from the database size (see [Adaptive ID Length](/core-concepts/adaptive-ids)): short in a small database, longer as it grows.
 
 ```bash
-# Create issue - ID assigned automatically
 bd create "Fix authentication bug"
 # Returns: bd-7x2f
-
-# The ID is deterministic for same content+timestamp
 ```
 
 ## Hierarchical IDs
 
-For epics and subtasks:
+Children of an epic get the parent's ID plus a counter:
 
 ```bash
-# Parent epic
-bd create "Auth System" -t epic
-# Returns: bd-a3f8e9
-
-# Children auto-increment
-bd create "Design UI" --parent bd-a3f8e9    # bd-a3f8e9.1
-bd create "Backend" --parent bd-a3f8e9      # bd-a3f8e9.2
-bd create "Tests" --parent bd-a3f8e9        # bd-a3f8e9.3
+bd create "Auth System" -t epic                # bd-a3f8e9
+bd create "Design UI" --parent bd-a3f8e9       # bd-a3f8e9.1
+bd create "Backend"   --parent bd-a3f8e9       # bd-a3f8e9.2
 ```
 
-Benefits:
-- Clear parent-child relationship
-- No namespace collision (parent hash is unique)
-- Up to 3 levels of nesting
+The parent hash is unique, so child IDs cannot collide. Nesting is limited to 3 levels by default (`hierarchy.max-depth`).
 
-## ID Configuration
+## The prefix
 
-Configure ID prefix and length:
+`bd init --prefix myproject` sets the prefix (default: the directory name); `bd rename-prefix` changes it later. The hash length is not a setting you pick per project; tune it with the adaptive-length keys in [Adaptive ID Length](/core-concepts/adaptive-ids).
 
-```bash
-# Set prefix (default: bd)
-bd config set id.prefix myproject
+## Collisions
 
-# Set hash length (default: 4)
-bd config set id.hash_length 6
-
-# New issues use new format
-bd create "Test"
-# Returns: myproject-a1b2c3
-```
-
-## Collision Handling
-
-While rare, collisions are handled automatically:
-
-1. On import, if hash collision detected
-2. Beads appends disambiguator
-3. Both issues preserved
-
-```bash
-# Check for collisions
-bd info --schema --json | jq '.collision_count'
-```
+Before an ID is used, beads checks that it is free. If it is taken, it tries nine more nonces at the same length, then the next length, up to 8 characters, and fails only if every candidate is taken.
 
 ## Working with IDs
 
 ```bash
-# Partial ID matching
-bd show a1b2     # Finds bd-a1b2...
-bd show auth     # Fuzzy match by title
-
-# Full ID required for ambiguous cases
-bd show bd-a1b2c3d4
-
-# List with full IDs
-bd list --full-ids
+bd show a1b2           # a unique partial ID resolves to bd-a1b2...
+bd show bd-a1b2c3d4    # use the full ID when a partial one is ambiguous
 ```
 
-## Migration from Sequential IDs
+Use `--json` in scripts to read the full ID, and reference the ID in commit messages (`Fixed bd-a1b2`).
 
-If migrating from a system with sequential IDs:
-
-```bash
-# Bootstrap from a JSONL export (preserves original IDs in metadata)
-bd init --from-jsonl old-issues.jsonl
-
-# View original ID
-bd show bd-new --json | jq '.original_id'
-```
-
-## Best Practices
-
-1. **Use short references** - `bd-a1b2` is usually unique enough
-2. **Use `--json` for scripts** - Parse full ID programmatically
-3. **Reference by hash in commits** - `Fixed bd-a1b2` in commit messages
-4. **Let hierarchies form naturally** - Create epics, add children as needed
+Projects that prefer sequential numbers can switch to counter mode with `bd config set issue_id_mode counter`; see [Configuration](/reference/configuration).

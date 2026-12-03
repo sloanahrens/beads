@@ -26,8 +26,8 @@ workable next.
 ## Beads and dependencies
 
 A **bead** is one tracked unit of work: a hash ID (`bd-a1b2`), a title, a
-type (`bug`, `task`, `feature`, `epic`, `chore`, and friends — see
-`bd types`), a priority (`0` critical → `4` backlog),
+type (`bug`, `task`, `feature`, `epic`, `chore`, `decision`, `message`,
+`molecule`, `gate`, `spike`, `story`, `milestone`), a priority (`0` critical → `4` backlog),
 and a status moving `open` → `in_progress` → `closed`. "Bead" and "issue"
 name the same thing; the CLI says issue, the product says bead.
 
@@ -115,12 +115,12 @@ flowchart LR
 Beads stores everything in [Dolt](https://github.com/dolthub/dolt), a
 version-controlled SQL database. Every write auto-commits to Dolt history;
 sync is native push/pull, piggybacking on your existing git remote under a
-separate ref — no server to run.
+separate ref. `bd` starts the local Dolt server on demand.
 
 ```mermaid
 flowchart LR
     subgraph you["your machine"]
-        db[("Dolt DB<br/>.beads/embeddeddolt/")]
+        db[("Dolt DB<br/>.beads/dolt/")]
     end
     subgraph remote["git remote (origin)"]
         ref[("refs/dolt/data")]
@@ -139,17 +139,9 @@ is not the database, not the sync protocol, and not a backup. The full model
 **federation** — peer-to-peer sharing across repos and organizations — is in
 [Federation](/multi-agent/federation).
 
-## Storage modes
+## Storage
 
-| Mode | Command | Data lives at | Writers |
-|------|---------|---------------|---------|
-| **Embedded** (default) | `bd init` | `.beads/embeddeddolt/` | one (file-locked) |
-| **Server** | `bd init --server` | `.beads/dolt/` | many concurrent |
-
-Embedded runs Dolt in-process and is right for almost everyone; server mode
-connects to an external `dolt sql-server` for multi-writer setups — see the
-[Dolt backend](/architecture/dolt) and the
-[architecture overview](/architecture/index).
+Beads runs against a `dolt sql-server` (server mode is the only mode; embedded Dolt was removed). Data lives at `.beads/dolt/`, and many agents can write at once. See the [Dolt backend](/architecture/dolt) and the [architecture overview](/architecture/index).
 
 ## Where to go next
 

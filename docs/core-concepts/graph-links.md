@@ -82,15 +82,14 @@ bd dep relate bd-api bd-tests
 
 ### duplicates - Deduplication
 
-Marks an issue as a duplicate of a canonical issue. The duplicate is automatically closed.
+Marks an issue as a duplicate of a canonical issue.
 
 **Created by:**
-- `bd duplicate <id> --of <canonical>`
+- `bd dep add <duplicate-id> <canonical-id> --type duplicates` (the edge runs from the duplicate to the canonical issue)
 
 **Use cases:**
 - Consolidating duplicate bug reports
 - Merging similar feature requests
-- Database deduplication at scale
 
 **Example:**
 
@@ -99,20 +98,14 @@ Marks an issue as a duplicate of a canonical issue. The duplicate is automatical
 bd show bd-bug1  # "Login fails on Safari"
 bd show bd-bug2  # "Safari login broken"
 
-# Mark bug2 as duplicate of bug1
-bd duplicate bd-bug2 --of bd-bug1
-# Result: bd-bug2 is closed with duplicate_of: bd-bug1
-
-# View shows the relationship
-bd show bd-bug2
-# Status: closed
-# Duplicate of: bd-bug1
+# Mark bug2 as duplicate of bug1, then close it
+bd dep add bd-bug2 bd-bug1 --type duplicates
+bd close bd-bug2 --reason "Duplicate of bd-bug1"
 ```
 
 **Behavior:**
-- Duplicate issue is automatically closed
-- Original (canonical) issue remains open
-- `duplicate_of` field stores the canonical ID
+- The link is a `duplicates` dependency edge; it does not close anything by itself
+- The canonical issue is unaffected
 
 ### supersedes - Version Chains
 
@@ -140,7 +133,7 @@ bd create --title "Design Doc v2" --type task
 
 # Mark v1 as superseded
 bd supersede bd-doc1 --with bd-doc2
-# Result: bd-doc1 closed with superseded_by: bd-doc2
+# Result: bd-doc1 is closed and linked to bd-doc2 by a supersedes edge
 
 # View shows the chain
 bd show bd-doc1
@@ -151,18 +144,11 @@ bd show bd-doc1
 **Behavior:**
 - Old issue is automatically closed
 - New issue remains in its current state
-- `superseded_by` field stores the replacement ID
+- The link is a `supersedes` dependency edge from the old issue to its replacement
 
-## Schema Fields
+## Storage
 
-These fields are added to issues:
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `replies-to` | string | ID of parent message (threading) |
-| `relates-to` | []string | IDs of related issues (bidirectional) |
-| `duplicate_of` | string | ID of canonical issue |
-| `superseded_by` | string | ID of replacement issue |
+Graph links are rows in the `dependencies` table with a type (`relates-to`, `replies-to`, `duplicates`, `supersedes`), not fields on the issue. List them with `bd dep list <id>`.
 
 ## Querying Links
 
@@ -195,21 +181,7 @@ Follows `replies-to` chain to show conversation history.
 
 ### JSON Output
 
-```bash
-bd show <id> --json
-```
-
-Returns all fields including graph links:
-
-```json
-{
-  "id": "bd-auth",
-  "title": "Implement authentication",
-  "relates-to": ["bd-security", "bd-users", "bd-sessions"],
-  "duplicate_of": "",
-  "superseded_by": ""
-}
-```
+`bd show <id> --json` returns the issue with its dependencies, graph links included.
 
 ## Comparison with Dependencies
 
@@ -219,8 +191,8 @@ Returns all fields including graph links:
 | `parent_id` | No | Yes | One-way |
 | `relates-to` | No | No | Bidirectional |
 | `replies-to` | No | No | One-way |
-| `duplicate_of` | No | No | One-way |
-| `superseded_by` | No | No | One-way |
+| `duplicates` | No | No | One-way |
+| `supersedes` | No | No | One-way |
 
 ## Use Cases
 
@@ -240,11 +212,11 @@ Consolidate duplicate reports:
 
 ```bash
 # Find potential duplicates
-bd duplicates
+bd search "login fails"
 
-# Merge duplicates
-bd duplicate bd-bug42 --of bd-bug17
-bd duplicate bd-bug58 --of bd-bug17
+# Link duplicates to the canonical issue and close them
+bd dep add bd-bug42 bd-bug17 --type duplicates
+bd dep add bd-bug58 bd-bug17 --type duplicates
 ```
 
 ### Version History
