@@ -81,8 +81,7 @@ change the default. Two modes are supported
 2. Dropping `gms_pure_go` from a build target; the post-build check catches it,
    but do not do it.
 3. Installing `libicu-dev` in a release or CI test workflow.
-4. Treating CGO as ICU. Not verified: which code still needs CGO now that the
-   embedded Dolt backend is gone (be-xu2.2); `.buildflags` and the installation
-   page still describe an embedded mode.
+4. Treating CGO as ICU: `CGO_ENABLED=1` with `gms_pure_go` is the shipped
+   configuration and links no ICU.
 
 See also [CONTRIBUTING.md](../CONTRIBUTING.md).
