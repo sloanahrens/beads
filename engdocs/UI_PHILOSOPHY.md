@@ -1,6 +1,6 @@
 # UI/UX Philosophy
 
-Beads CLI follows Tufte-inspired design principles for terminal output, using semantic color tokens with adaptive light/dark mode support via Lipgloss.
+Beads CLI follows Tufte-inspired design principles for terminal output, using semantic color tokens with adaptive light/dark mode support via Lipgloss v2 (`charm.land/lipgloss/v2`).
 
 ## Core Principles
 
@@ -22,16 +22,15 @@ Use meaning-based tokens, not raw colors:
 | `Fail` | Error, blocked, critical | Errors, blocked items, failures |
 | `Accent` | Navigation, emphasis | Headers, links, key information |
 | `Muted` | De-emphasized, secondary | Defaults, closed items, metadata |
-| `Command` | Interactive elements | Command names, flags |
+| `Command` | Interactive elements (a style, `RenderCommand`; not a color variable) | Command names, flags |
 
 ### 3. Perceptual Optimization (Light/Dark Modes)
-Lipgloss `AdaptiveColor` ensures optimal contrast in both terminal modes:
+Each color is a light/dark pair chosen once the terminal background is known
+(`lipgloss.LightDark`, in `initColors`), so contrast holds in both modes:
 
 ```go
-ColorPass = lipgloss.AdaptiveColor{
-    Light: "#86b300", // Darker green for light backgrounds
-    Dark:  "#c2d94c", // Brighter green for dark backgrounds
-}
+ld := lipgloss.LightDark(isDark)
+ColorPass = ld(lipgloss.Color("#86b300"), lipgloss.Color("#c2d94c")) // light, dark
 ```
 
 **Why this matters**:
@@ -57,8 +56,8 @@ Let whitespace and position do most of the work:
 | Warnings | Warn (yellow) | Draws attention without alarm |
 | Errors | Fail (red) | Demands immediate attention |
 | Closed/done items | Muted | Visually recedes, "done" |
-| High priority (P0/P1) | Semantic color | Only urgent items deserve color |
-| Normal priority (P2+) | Plain | Most items don't need highlighting |
+| High priority (P0, P1, P2) | Priority color | Only the top priorities deserve color |
+| Low priority (P3, P4) | Plain | Most items don't need highlighting |
 
 ### When NOT to Color
 
@@ -71,14 +70,11 @@ Let whitespace and position do most of the work:
 
 All colors use the [Ayu theme](https://github.com/ayu-theme/ayu-colors) for consistency:
 
-```go
-// Semantic colors with light/dark adaptation
-ColorPass   = AdaptiveColor{Light: "#86b300", Dark: "#c2d94c"}  // Green
-ColorWarn   = AdaptiveColor{Light: "#f2ae49", Dark: "#ffb454"}  // Yellow
-ColorFail   = AdaptiveColor{Light: "#f07171", Dark: "#f07178"}  // Red
-ColorAccent = AdaptiveColor{Light: "#399ee6", Dark: "#59c2ff"}  // Blue
-ColorMuted  = AdaptiveColor{Light: "#828c99", Dark: "#6c7680"}  // Gray
-```
+The values (light, dark) are in `initColors` in `internal/ui/styles.go`: pass
+`#86b300`/`#c2d94c` (green), warn `#f2ae49`/`#ffb454` (yellow), fail
+`#f07171`/`#f07178` (red), accent `#399ee6`/`#59c2ff` (blue), muted
+`#828c99`/`#6c7680` (gray). Status, priority (P0 to P2), issue-type and ID
+colors follow the same scheme.
 
 ## Implementation
 
@@ -94,6 +90,9 @@ ui.RenderMuted("...")  // Secondary info
 ui.RenderBold("name")  // Emphasis
 ui.RenderCommand("bd") // Command reference
 ```
+
+The file also has composite renderers (`RenderStatus`, `RenderPriority`,
+`RenderType`, `RenderID`, `RenderIssueCompact`).
 
 ## Help Text Styling
 
