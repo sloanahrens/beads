@@ -4,6 +4,12 @@
 
 Proposed
 
+**State in this fork (checked 2026-12-02):** the `provenance_events` table
+exists (migration `0063_create_provenance_events`), but the `bd provenance`
+verb was deleted in `1b777150e` (be-xu2.6.4) after the verb-usage count found
+one use in 31 days (see `design/bd-verb-usage-2026-10.md`). Nothing records or
+reads the table through the CLI today.
+
 ## Date
 
 2026-06-19
