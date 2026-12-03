@@ -1,177 +1,88 @@
 # ICU Regex Policy
 
-## The Rule
+## The rule
 
-**`bd` never ships with an ICU runtime dependency. All release binaries use
-Go's stdlib `regexp` via the `gms_pure_go` build tag.**
+**`bd` never ships with an ICU runtime dependency. Every binary built for users
+uses Go's stdlib `regexp` through the `gms_pure_go` build tag.** Do not remove,
+conditionally skip or override `gms_pure_go` in a build target, release
+workflow or install script.
 
-This is non-negotiable. Do not remove, conditionally skip, or override
-`gms_pure_go` in any build target, release workflow, or install script.
+## Why
 
-## Background
-
-ICU (International Components for Unicode) is a C library that provides
-MySQL-compatible regex via `go-icu-regex`. It enters our dependency tree
-through `go-mysql-server` (the embedded Dolt SQL engine). `bd` does not
-use SQL `REGEXP` functions, so ICU provides zero functional value while
-creating significant portability problems:
+`go-mysql-server`, the SQL engine pulled in through Dolt, uses ICU for
+MySQL-compatible `REGEXP` by default. `bd` never uses SQL `REGEXP`, so ICU adds
+nothing and breaks portability:
 
 | Platform | Problem without `gms_pure_go` |
-|----------|-------------------------------|
-| Linux | Binaries dynamically link a specific `libicui18n.so.NN` version; crash on distros with a different ICU version |
-| macOS | ICU is keg-only in Homebrew; `go install` fails without manual `CGO_CFLAGS`/`CGO_LDFLAGS` |
-| Windows | ICU C headers (`unicode/uregex.h`) not available; `go install` and CGO builds fail |
-| `go install` | The module cannot make plain `go install pkg@latest` use `-tags gms_pure_go` automatically |
+|---|---|
+| Linux | The binary links one `libicui18n.so.NN` and crashes on distros with another |
+| macOS | ICU is keg-only in Homebrew; `go install` fails without `CGO_CFLAGS`/`CGO_LDFLAGS` |
+| Windows | The ICU headers are missing, so CGO builds fail |
 
-## How It Works
+`-tags gms_pure_go` makes `go-mysql-server` use Go's `regexp`. CGO and ICU are
+independent: `CGO_ENABLED=1` with the tag is what releases ship (no ICU);
+without the tag ICU is linked (test-only, see below); `CGO_ENABLED=0` builds a
+server-mode-only binary through the nocgo stubs (the release config has one such
+target).
 
-```
-go-mysql-server
-  ├── (default)      → go-icu-regex → links libicu (BAD)
-  └── gms_pure_go    → Go stdlib regexp (GOOD)
-```
+Trade-off: Go's RE2 syntax lacks backreferences and lookaround, which matters
+only if a feature ever needs SQL `REGEXP`; revisit this policy then.
 
-The `gms_pure_go` build tag tells `go-mysql-server` to use Go's `regexp`
-package instead of `go-icu-regex`. This eliminates the ICU shared-library
-dependency at the binary level.
+## Where the tag must be set
 
-**CGO stays enabled.** CGO is required for the embedded Dolt database
-(file locking, SQL engine). CGO and ICU are independent concerns:
+Every path that builds or tests code: `Makefile` (`BUILD_TAGS := gms_pure_go`),
+`.goreleaser.yml`, `scripts/install.sh`, `install.ps1`, and the workflows
+(`pr.yml`, `pr-risk.yml`, `main.yml`, `release.yml`, `nightly.yml`,
+`cross-version-smoke.yml`, `regression.yml`).
 
-- `CGO_ENABLED=1` + `gms_pure_go` = Dolt works, no ICU (what we ship)
-- `CGO_ENABLED=1` without `gms_pure_go` = Dolt works, ICU linked (test-only)
-- `CGO_ENABLED=0` = no Dolt backend at all
+For a shell script the canonical way is to source `.buildflags`: it defaults
+`CGO_ENABLED=1` (a caller's explicit `CGO_ENABLED=0` wins) and puts
+`-tags=gms_pure_go` in `GOFLAGS`, so later bare `go` calls comply. Makefile
+targets pass `-tags "$(BUILD_TAGS)"`; workflow YAML passes `-tags gms_pure_go`.
 
-## Where `gms_pure_go` Must Be Set
+## Enforcement
 
-Every build path that produces a binary for users must include `-tags gms_pure_go`:
+- **Source time:** `scripts/check-build-tags.sh` (the `Check build-tag policy`
+  job, and `make ci-pr-policy`) fails when a tracked script, workflow, git hook
+  or the Makefile has a `go build|test|run|generate|install` that carries no
+  `gms_pure_go` tag, is not in a file that sources `.buildflags`, does not use a
+  variable holding the tag, and is not a third-party `go install X@version`.
+  A file that tests the ICU path opts out with `# build-tags: allow-bare` in
+  its first five lines; `scripts/test-cgo.sh` and `scripts/test-icu-path.sh`
+  are exempt by name.
+- **Build time:** `scripts/verify-cgo.sh`, a GoReleaser post-hook, fails the
+  release if the binary links `libicu` (`readelf -d` and `ldd` on Linux,
+  `otool -L` on macOS).
 
-| Location | File |
-|----------|------|
-| Local builds | `Makefile` (`BUILD_TAGS := gms_pure_go`) |
-| Release builds | `.goreleaser.yml` (all build targets) |
-| Install script | `scripts/install.sh` |
-| Windows installer | `install.ps1` |
-| PR CI | `.github/workflows/pr.yml`, `.github/workflows/pr-risk.yml` |
-| Main CI test matrix | `.github/workflows/main.yml` (Linux, macOS, Windows) |
-| macOS release | `.github/workflows/release.yml` |
-| Migration tests | `.github/workflows/migration-test.yml` |
-| Nightly tests | `.github/workflows/nightly.yml` |
-| Cross-version smoke | `.github/workflows/cross-version-smoke.yml` |
-| Regression tests | `.github/workflows/regression.yml` |
+## The one place the tag is omitted
 
-### Canonical pattern: source `.buildflags`
+`scripts/test-icu-path.sh` (`make test-icu-path`) deliberately builds without
+the tag so a maintainer can exercise the ICU path on demand; it is not part of
+normal validation. `scripts/test-cgo.sh` is a deprecated shim that forwards to
+it. Only that script needs `libicu-dev`; release and CI builds must not depend on
+ICU being installed.
 
-The preferred way for a shell script to comply is to source `.buildflags`
-at the top. That sets `CGO_ENABLED=1` **and** puts `-tags=gms_pure_go`
-into `GOFLAGS`, so every subsequent bare `go` invocation in the script
-picks it up automatically:
+## `go install`
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-# shellcheck source=../.buildflags
-source "$REPO_ROOT/.buildflags"
+A `replace` directive in `go.mod` is ignored by `go install pkg@version`, so a
+fork of `go-mysql-server` cannot fix `go install`, and upstream declined to
+change the default. Two modes are supported
+([installation](../docs/getting-started/installation.md)):
 
-go build -o bd ./cmd/bd     # -tags=gms_pure_go applied via GOFLAGS
-```
+1. `CGO_ENABLED=0 go install .../cmd/bd@latest`: server-mode-only binary, no C
+   compiler, needs an external `dolt sql-server`.
+2. `CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install ...`: needs a C compiler,
+   not libicu.
 
-Makefile targets use `-tags "$(BUILD_TAGS)"` directly, since make already
-defines `BUILD_TAGS := gms_pure_go` at the top of the file. Workflow YAML
-passes the tag inline (`-tags gms_pure_go`).
+## Mistakes to avoid
 
-### Source-time guard: `scripts/check-build-tags.sh`
+1. Adding ICU flags to `.buildflags` or the Makefile; the tag makes them
+   unnecessary.
+2. Dropping `gms_pure_go` from a build target; the post-build check catches it,
+   but do not do it.
+3. Installing `libicu-dev` in a release or CI test workflow.
+4. Treating CGO as ICU. Not verified: which code still needs CGO now that the
+   embedded Dolt backend is gone (be-xu2.2); `.buildflags` and the installation
+   page still describe an embedded mode.
 
-CI runs `scripts/check-build-tags.sh` on every PR (see the `Check build-tag
-policy` job in `.github/workflows/pr.yml`). It fails if any tracked shell script,
-CI workflow, git hook, or the Makefile contains a
-`go build|test|run|generate|install` invocation that:
-
-- does not carry `-tags=...gms_pure_go`, AND
-- is not in a file that sources `.buildflags`, AND
-- does not reference a file-level variable (e.g. `$(BUILD_TAGS)`) whose
-  value contains `gms_pure_go`, AND
-- is not a third-party tool install (`go install X@version` / `go run X@version`).
-
-This is the source-time companion to `scripts/verify-cgo.sh` (runtime).
-Between the two, an ICU regression cannot reach a release binary.
-
-To intentionally opt a file out (e.g. because it tests the ICU path),
-add `# build-tags: allow-bare` within the first five lines of the file.
-`scripts/test-cgo.sh` and `scripts/test-icu-path.sh` are exempt by name.
-
-## Where `gms_pure_go` Is Intentionally Omitted
-
-`scripts/test-icu-path.sh` omits `gms_pure_go` as an explicit, opt-in local
-developer tool for exercising the ICU code path in `go-mysql-server` on
-demand. CI no longer does this: upstream confirmed
-(dolthub/go-mysql-server#3506) that `-tags=gms_pure_go` is the sanctioned
-escape hatch, so we test the configuration we ship.
-
-The older name `scripts/test-cgo.sh` is retained only as a deprecated shim
-that warns and forwards to `scripts/test-icu-path.sh`.
-
-## Post-Build Verification
-
-Release builds are verified to be ICU-free:
-
-- **Linux**: `readelf -d` and `ldd` check for `libicu` (must not appear)
-- **macOS**: `otool -L` check for `libicu` (must not appear)
-- **Script**: `scripts/verify-cgo.sh` runs these checks as a goreleaser post-hook
-
-If ICU linkage is detected, the release build fails.
-
-## The Upstream Fork (historical)
-
-Beads used to carry a `replace github.com/dolthub/go-mysql-server => github.com/maphew/go-mysql-server ...` directive in `go.mod`, added in PR #3112 to try to make `go install` work on Windows without ICU headers. It was removed in PR #3306 (see GH#3303) after empirical testing confirmed that **`replace` directives are not honored by `go install pkg@version`** — the mechanism never worked for its stated purpose, and having the directive actively broke `go install` on every platform with a confusing error.
-
-Upstream PR (closed, declined): https://github.com/dolthub/go-mysql-server/pull/3504
-Upstream issue (closed, declined): https://github.com/dolthub/go-mysql-server/issues/3506
-
-The dolthub maintainers have made clear the upstream default will not flip: *"We want our software to work as intended with the default settings. If users want to circumvent certain features with build tags or other build-time or run-time configuration, that's fine. Changing the default is not aligned with what we are actually trying to do."*
-
-### How `go install` is handled now
-
-Two supported modes, documented in [INSTALLING.md](../docs/getting-started/installation.md):
-
-1. **`CGO_ENABLED=0 go install github.com/steveyegge/beads/cmd/bd@latest`** produces a **server-mode-only** binary. Works on any Go-capable box with no C compiler. Users must run an external `dolt sql-server` and use `bd init --server`.
-
-2. **`CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install ...`** produces an embedded-capable binary. Requires a C compiler but NOT libicu.
-
-No fork, no replace directive, no upstream patch required. The tradeoff is that `go install` users who want embedded mode have to pass an explicit `GOFLAGS`; those who don't care can use the shorter nocgo form.
-
-## Common Mistakes to Avoid
-
-1. **Adding ICU flags to `.buildflags` or `Makefile`** -- these were removed
-   in PR #3066. The `gms_pure_go` tag makes them unnecessary.
-
-2. **Removing `gms_pure_go` from a build target** -- this re-introduces
-   ICU linkage. The post-build checks will catch it, but don't do it.
-
-3. **Installing `libicu-dev` in release or CI test workflows** -- only
-   needed for local, on-demand developer testing via
-   `scripts/test-icu-path.sh`.
-   Neither release builds nor the CI test matrix link ICU; both must not
-   depend on ICU being installed.
-
-4. **Confusing CGO with ICU** -- CGO is required for embedded Dolt mode
-   (NBS chunk compression via `gozstd`). ICU is independent. `CGO_ENABLED=1`
-   does not imply ICU linkage as long as `-tags gms_pure_go` is present.
-   beads also supports `CGO_ENABLED=0` builds via nocgo stubs: the binary
-   runs in server-mode only (no embedded Dolt backend), which is the
-   blessed `go install` path for users without a C toolchain.
-
-## Trade-offs
-
-- Go's `regexp` uses RE2 syntax, which is slightly less MySQL-compatible
-  than ICU regex (no backreferences, no lookahead/lookbehind)
-- `bd` does not use SQL `REGEXP` functions, so this has zero practical impact
-- If a future feature needs SQL `REGEXP`, revisit this policy then
-
-## See Also
-
-- [INSTALLING.md](../docs/getting-started/installation.md) -- user-facing build dependency docs
-- [DOLT.md](../docs/architecture/dolt.md) -- embedded Dolt architecture
-- [CONTRIBUTING.md](../CONTRIBUTING.md) -- contributor guidelines
+See also [CONTRIBUTING.md](../CONTRIBUTING.md).
