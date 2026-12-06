@@ -1169,7 +1169,6 @@ jobs:
           $sentinelHash = (Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash
 
           & $git -C $fixtureRepo init --quiet
-          & $git -C $fixtureRepo config core.hooksPath .githooks
           if ($LASTEXITCODE -ne 0) {
             throw 'Could not initialize the isolated install fixture repository'
           }
