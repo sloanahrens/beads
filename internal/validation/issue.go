@@ -221,6 +221,41 @@ func AssigneeNotStolen(actor, newAssignee string, poolAliases func() []string, f
 	}
 }
 
+// HookedSeatNotChanged refuses a crew actor's assignee or status change on a
+// bead a polecat seat has hooked (be-kch2). The hook is the work that seat is
+// running: re-slinging it to another identity or moving its status lets the
+// run finish with its result dropped unread, because bd accepts the write.
+// newAssignee and newStatus are the values the write would set; nil means the
+// field is not changed.
+//
+// Every clause is load-bearing:
+//   - not force — --force is the override once the seat is stopped.
+//   - Status == hooked — only a hooked bead is fenced.
+//   - Assignee contains "/polecats/" — a bead held by a crew member is not.
+//   - actor contains "/crew/" — daemon, polecat and unattributed actors are
+//     never refused.
+//   - the call changes the assignee to another identity (ActorMatches) or the
+//     status to another value — a re-assert of the same values passes.
+//
+// bd cannot tell whether the holding seat is alive, so the refusal names the
+// seat and leaves the choice to the operator.
+func HookedSeatNotChanged(actor string, newAssignee *string, newStatus *types.Status, force bool) IssueValidator {
+	return func(id string, issue *types.Issue) error {
+		if issue == nil || force || issue.Status != types.StatusHooked {
+			return nil
+		}
+		if !strings.Contains(issue.Assignee, "/polecats/") || !strings.Contains(actor, "/crew/") {
+			return nil
+		}
+		changesAssignee := newAssignee != nil && !ActorMatches(issue.Assignee, *newAssignee)
+		changesStatus := newStatus != nil && *newStatus != issue.Status
+		if !changesAssignee && !changesStatus {
+			return nil
+		}
+		return fmt.Errorf("cannot change hooked issue %s: hooked by polecat seat %q; let its run finish, or use --force after the seat is stopped", id, issue.Assignee)
+	}
+}
+
 // NotClosed validates that an issue is not already closed.
 func NotClosed() IssueValidator {
 	return func(id string, issue *types.Issue) error {
