@@ -450,6 +450,53 @@ func TestAssigneeNotStolen(t *testing.T) {
 	}
 }
 
+func TestHookedSeatNotChanged(t *testing.T) {
+	str := func(s string) *string { return &s }
+	st := func(s types.Status) *types.Status { return &s }
+	const seat = "beads/polecats/abacus"
+	hooked := func(assignee string) *types.Issue {
+		return &types.Issue{ID: "bd-test", Assignee: assignee, Status: types.StatusHooked}
+	}
+
+	tests := []struct {
+		name        string
+		issue       *types.Issue
+		actor       string
+		newAssignee *string
+		newStatus   *types.Status
+		force       bool
+		wantErr     bool
+	}{
+		{"crew assignee change on hooked polecat bead refused", hooked(seat), "beads/crew/seagull", str("beads/crew/seagull"), nil, false, true},
+		{"crew status change on hooked polecat bead refused", hooked(seat), "beads/crew/seagull", nil, st(types.StatusOpen), false, true},
+		{"daemon actor assignee change allowed", hooked(seat), "beads/daemon", str("beads/crew/seagull"), nil, false, false},
+		{"polecat actor assignee change allowed", hooked(seat), "beads/polecats/fox", str("beads/crew/seagull"), nil, false, false},
+		{"empty actor assignee change allowed", hooked(seat), "", str("beads/crew/seagull"), nil, false, false},
+		{"force assignee change allowed", hooked(seat), "beads/crew/seagull", str("beads/crew/seagull"), nil, true, false},
+		{"not hooked status change allowed", &types.Issue{ID: "bd-test", Assignee: seat, Status: types.StatusInProgress}, "beads/crew/seagull", nil, st(types.StatusOpen), false, false},
+		{"hooked bead held by crew member allowed", hooked("beads/crew/bob"), "beads/crew/seagull", str("beads/crew/seagull"), nil, false, false},
+		{"re-assert of same assignee and status allowed", hooked(seat), "beads/crew/seagull", str(seat), st(types.StatusHooked), false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := HookedSeatNotChanged(tt.actor, tt.newAssignee, tt.newStatus, tt.force)("bd-test", tt.issue)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("HookedSeatNotChanged() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil {
+				// The refusal names the bead and the holding seat, and offers
+				// both ways on: let the run finish, or --force after the stop.
+				for _, frag := range []string{"bd-test", seat, "let its run finish", "--force"} {
+					if !strings.Contains(err.Error(), frag) {
+						t.Errorf("HookedSeatNotChanged() error %q should contain %q", err.Error(), frag)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestNotClosed(t *testing.T) {
 	tests := []struct {
 		name    string
