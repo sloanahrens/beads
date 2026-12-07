@@ -48,6 +48,26 @@ func validateIssueReassignable(id string, issue *types.Issue, actor, newAssignee
 	return validation.AssigneeNotStolen(actor, newAssignee, poolAliases, force)(id, issue)
 }
 
+// validateIssueHookedSeat refuses a crew session's assignee or status change on
+// a bead a polecat seat has hooked (be-99xn). Only the "assignee" and "status"
+// keys of updates are fenced. guarded (--if-assignee, --if-status or --claim)
+// names the holder, so the fence stands aside for gt's release helpers.
+func validateIssueHookedSeat(id string, issue *types.Issue, actor string, updates map[string]interface{}, guarded, force bool) error {
+	if guarded {
+		return nil
+	}
+	var newAssignee *string
+	if v, ok := updates["assignee"].(string); ok {
+		newAssignee = &v
+	}
+	var newStatus *types.Status
+	if v, ok := updates["status"].(string); ok {
+		s := types.Status(v)
+		newStatus = &s
+	}
+	return validation.HookedSeatNotChanged(actor, newAssignee, newStatus, force)(id, issue)
+}
+
 // storeClaimPoolAliases returns a lazy claim.pools reader against a direct
 // store, for the reassign fence's pool-alias carve-out. Config read errors
 // yield no aliases — the fence fails closed (refuses) rather than allowing a

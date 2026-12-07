@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/steveyegge/beads/internal/types"
@@ -76,5 +78,53 @@ func TestValidateIssueClosable(t *testing.T) {
 	// closing beads nobody claimed).
 	if err := validateIssueClosable("bd-5", &types.Issue{Assignee: ""}, "alice", false); err != nil {
 		t.Fatalf("expected unassigned close to succeed, got %v", err)
+	}
+}
+
+// hookedSeatStore adds the custom-status read a --status update makes.
+type hookedSeatStore struct{ *descriptionGuardStore }
+
+func (hookedSeatStore) GetCustomStatuses(context.Context) ([]string, error) { return nil, nil }
+
+// TestHookedSeatUpdateCallSite runs updateCmd.RunE on a polecat's hooked bead as
+// a crew actor: one row per guard flag, and one for --force.
+func TestHookedSeatUpdateCallSite(t *testing.T) {
+	tests := []struct {
+		name    string
+		flags   map[string]string
+		refused bool
+	}{
+		{"assignee-only refused", map[string]string{"assignee": "beads/crew/seagull"}, true},
+		{"status-only refused", map[string]string{"status": "open"}, true},
+		{"--if-assignee passes", map[string]string{"assignee": "beads/crew/seagull", "if-assignee": "beads/polecats/abacus"}, false},
+		{"--if-status passes", map[string]string{"status": "open", "if-status": "hooked"}, false},
+		{"--claim passes", map[string]string{"assignee": "beads/crew/seagull", "claim": "true"}, false},
+		{"--force passes", map[string]string{"assignee": "beads/crew/seagull", "force": "true"}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			lifecycle := newDescriptionUpdateEnv(t)
+			lifecycle.issue.Status = types.StatusHooked
+			lifecycle.issue.Assignee = "beads/polecats/abacus"
+			store = hookedSeatStore{&descriptionGuardStore{issue: lifecycle.issue}}
+			actor = "beads/crew/seagull"
+			setUpdateFlags(t, tc.flags)
+
+			var runErr error
+			stderr := captureStderr(t, func() {
+				runErr = updateCmd.RunE(updateCmd, []string{"test-desc"})
+			})
+			refused := strings.Contains(stderr, "hooked by polecat seat")
+			if refused != tc.refused || (!refused && runErr != nil) {
+				t.Fatalf("refused = %v, want %v; err = %v\nstderr:\n%s", refused, tc.refused, runErr, stderr)
+			}
+			wantWrites := 1
+			if tc.refused {
+				wantWrites = 0
+			}
+			if n := len(lifecycle.requests); n != wantWrites {
+				t.Fatalf("performed %d mutation(s), want %d", n, wantWrites)
+			}
+		})
 	}
 }
