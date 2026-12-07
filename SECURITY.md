@@ -2,9 +2,11 @@
 
 ## Reporting Security Issues
 
-If you discover a security vulnerability in bd, please report it responsibly:
+If you discover a security vulnerability in bd, report it privately to the operator by running `gt escalate -s HIGH`. Do not open a public issue.
 
-**Email**: security@steveyegge.com (or open a private security advisory on GitHub)
+This route works only for someone with town access, because `gt escalate` is a town command. The operator can revisit it if outside reporters matter.
+
+A report about upstream beads code goes to upstream's security advisory page at github.com/gastownhall/beads (Security tab).
 
 Please include:
 - Description of the vulnerability
@@ -12,7 +14,7 @@ Please include:
 - Potential impact
 - Suggested fix (if any)
 
-We will respond within 48 hours and work with you to address the issue.
+We will respond as soon as the operator sees the escalation.
 
 ## Malicious "fix" attachments in issues, PRs, and discussions
 
