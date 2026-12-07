@@ -503,6 +503,16 @@ pointless).`,
 				}
 			}
 
+			// be-99xn: a crew session must not move a hooked polecat bead's
+			// assignee or status; the guard flags and --claim stand it aside.
+			if err := validateIssueHookedSeat(id, issue, actor, updates,
+				ifAssignee != nil || ifStatus != nil || claimFlag, forceFlag); err != nil {
+				fmt.Fprintf(os.Stderr, "%s\n", err)
+				recordFailure(id, kindRefused, err.Error())
+				closeIfUnmutated(result)
+				continue
+			}
+
 			// One atomic operation carries the claim, every field edit, the
 			// label edits, the metadata edits and the reparent. Metadata edits
 			// (--metadata, --set-metadata, --unset-metadata) and --append-notes
