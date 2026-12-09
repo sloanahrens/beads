@@ -5,59 +5,87 @@ import (
 	"testing"
 )
 
+// runAcceptanceUpdate wires the fake env and runs bd update with the given flags.
+func runAcceptanceUpdate(t *testing.T, stored string, flags map[string]string) (*recordingUpdateLifecycle, error, string) {
+	t.Helper()
+	lifecycle := newDescriptionUpdateEnv(t)
+	lifecycle.issue.AcceptanceCriteria = stored
+	setUpdateFlags(t, flags)
+	var runErr error
+	stderr := captureStderr(t, func() { runErr = updateCmd.RunE(updateCmd, []string{"test-desc"}) })
+	return lifecycle, runErr, stderr
+}
+
+// requireRefused: exit 1 naming the box, and no mutation.
+func requireRefused(t *testing.T, lifecycle *recordingUpdateLifecycle, runErr error, stderr string) {
+	t.Helper()
+	if code, _ := exitCodeFromError(runErr); code != 1 || !strings.Contains(stderr, `"builds"`) || len(lifecycle.requests) != 0 {
+		t.Fatalf("exit=%d requests=%d stderr=%q, want a refusal naming the box and no write", code, len(lifecycle.requests), stderr)
+	}
+}
+
+// requireWritten: the acceptance patch carries want.
+func requireWritten(t *testing.T, lifecycle *recordingUpdateLifecycle, runErr error, want string) {
+	t.Helper()
+	if runErr != nil {
+		t.Fatalf("allowed rewrite failed: %v", runErr)
+	}
+	if got := lifecycle.requests[0].Patch.AcceptanceCriteria; !got.Set || got.Value != want {
+		t.Errorf("acceptance patch = %+v, want %q", got, want)
+	}
+}
+
 // TestUpdateAcceptanceRefusesUntick: an unticking rewrite is refused, names the box, writes nothing.
 func TestUpdateAcceptanceRefusesUntick(t *testing.T) {
-	tests := []struct{ name, description, stored string }{
-		{name: "criteria column", stored: "- [x] builds\n- [ ] docs"},
-		{name: "description section", description: "## Acceptance\n\n- [x] builds\n- [ ] docs\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			lifecycle := newDescriptionUpdateEnv(t)
-			lifecycle.issue.Description, lifecycle.issue.AcceptanceCriteria = tt.description, tt.stored
-			setUpdateFlags(t, map[string]string{"acceptance": "- [ ] builds\n- [ ] docs"})
-			var runErr error
-			stderr := captureStderr(t, func() { runErr = updateCmd.RunE(updateCmd, []string{"test-desc"}) })
-			if code, _ := exitCodeFromError(runErr); code != 1 || !strings.Contains(stderr, `"builds"`) {
-				t.Fatalf("exit=%d stderr=%q, want a refusal naming the box", code, stderr)
-			}
-			if len(lifecycle.requests) != 0 {
-				t.Errorf("refused write made %d mutation(s), want none", len(lifecycle.requests))
-			}
-		})
-	}
+	lifecycle, runErr, stderr := runAcceptanceUpdate(t, "- [x] builds\n- [ ] docs", map[string]string{"acceptance": "- [ ] builds\n- [ ] docs"})
+	requireRefused(t, lifecycle, runErr, stderr)
 }
 
 // TestUpdateAcceptanceUntickFlag: --untick is the deliberate override.
 func TestUpdateAcceptanceUntickFlag(t *testing.T) {
-	lifecycle := newDescriptionUpdateEnv(t)
-	lifecycle.issue.AcceptanceCriteria = "- [x] builds\n- [ ] docs"
-	setUpdateFlags(t, map[string]string{"acceptance": "- [ ] builds\n- [x] docs", "untick": "true"})
-	if err := updateCmd.RunE(updateCmd, []string{"test-desc"}); err != nil {
-		t.Fatalf("--untick rewrite failed: %v", err)
-	}
-	if got := lifecycle.requests[0].Patch.AcceptanceCriteria; !got.Set || got.Value != "- [ ] builds\n- [x] docs" {
-		t.Errorf("acceptance patch = %+v, want the --untick rewrite", got)
-	}
+	const rewrite = "- [ ] builds\n- [x] docs"
+	lifecycle, runErr, _ := runAcceptanceUpdate(t, "- [x] builds\n- [ ] docs", map[string]string{"acceptance": rewrite, "untick": "true"})
+	requireWritten(t, lifecycle, runErr, rewrite)
 }
 
-// TestUpdateAcceptanceUntickAllowedCases: keeping every tick, adding a tick, changing text are written.
+// TestUpdateAcceptanceUntickAllowedCases: keeping every tick, adding a tick,
+// changing a box's text are written as today.
 func TestUpdateAcceptanceUntickAllowedCases(t *testing.T) {
 	tests := []struct{ name, stored, rewrite string }{
-		{name: "keeps every tick", stored: "- [x] builds\n- [x] docs", rewrite: "- [x] builds\n- [x] docs"},
-		{name: "ticks a box", stored: "- [x] builds\n- [ ] docs", rewrite: "- [x] builds\n- [x] docs"},
-		{name: "changes a box's text", stored: "- [x] builds", rewrite: "- [ ] builds the binary"},
+		{"keeps every tick", "- [x] builds\n- [x] docs", "- [x] builds\n- [x] docs"},
+		{"ticks a box", "- [x] builds\n- [ ] docs", "- [x] builds\n- [x] docs"},
+		{"changes a box's text", "- [x] builds", "- [ ] builds the binary"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			lifecycle := newDescriptionUpdateEnv(t)
-			lifecycle.issue.AcceptanceCriteria = tt.stored
-			setUpdateFlags(t, map[string]string{"acceptance": tt.rewrite})
-			if err := updateCmd.RunE(updateCmd, []string{"test-desc"}); err != nil {
-				t.Fatalf("allowed rewrite failed: %v", err)
-			}
-			if got := lifecycle.requests[0].Patch.AcceptanceCriteria; !got.Set || got.Value != tt.rewrite {
-				t.Errorf("acceptance patch = %+v, want %q", got, tt.rewrite)
+			lifecycle, runErr, _ := runAcceptanceUpdate(t, tt.stored, map[string]string{"acceptance": tt.rewrite})
+			requireWritten(t, lifecycle, runErr, tt.rewrite)
+		})
+	}
+}
+
+// TestUpdateAcceptanceUntickWithIfAcceptance: the compare-and-set does not
+// stand the refusal aside, and a tick-only rewrite under it is written.
+func TestUpdateAcceptanceUntickWithIfAcceptance(t *testing.T) {
+	const stored = "- [x] builds\n- [ ] docs"
+	tests := []struct {
+		name, rewrite string
+		flags         map[string]string
+		wantWrite     bool
+	}{
+		{"untick refused", "- [ ] builds\n- [ ] docs", map[string]string{"if-acceptance": stored}, false},
+		{"untick with --untick is written", "- [ ] builds\n- [ ] docs", map[string]string{"if-acceptance": stored, "untick": "true"}, true},
+		{"tick-only rewrite is written", "- [x] builds\n- [x] docs", map[string]string{"if-acceptance": stored}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			flags := tt.flags
+			flags["acceptance"] = tt.rewrite
+			lifecycle, runErr, stderr := runAcceptanceUpdate(t, stored, flags)
+			if tt.wantWrite {
+				requireWritten(t, lifecycle, runErr, tt.rewrite)
+			} else {
+				requireRefused(t, lifecycle, runErr, stderr)
 			}
 		})
 	}

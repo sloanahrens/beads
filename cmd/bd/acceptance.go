@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 
@@ -210,25 +209,27 @@ func isAcceptanceHeading(title string) bool {
 	}
 }
 
-// untickRefusal refuses a replacement that unticks a box the stored criteria
-// tick (the acceptance_criteria column and the description's single
-// '## Acceptance' section), naming each box; untick overrides. Boxes are
-// matched by trimmed text, so a box whose text changed is not judged.
-func untickRefusal(description, column, replacement string, untick bool) error {
+var taskBoxLine = regexp.MustCompile(`(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+(\S.*)$`)
+
+// untickRefusal refuses a replacement that unticks a box the stored acceptance
+// column ticks, naming each box; untick overrides. Only the column is judged:
+// a description's acceptance text is neither read nor changed by this rule.
+func untickRefusal(column, replacement string, untick bool) error {
+	boxes := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, b := range taskBoxLine.FindAllStringSubmatch(s, -1) {
+			text := strings.TrimSpace(b[2])
+			m[text] = m[text] || b[1] != " "
+		}
+		return m
+	}
 	if untick {
 		return nil
 	}
-	rewritten := boxesByText(replacement)
-	stored := []string{column}
-	if sections := findAcceptanceSections(description); len(sections) == 1 {
-		stored = append(stored, description[sections[0].headingStart:sections[0].bodyEnd])
-	}
-	var lost []string
-	for _, text := range stored {
-		for box, ticked := range boxesByText(text) {
-			if kept, ok := rewritten[box]; ticked && ok && !kept && !slices.Contains(lost, box) {
-				lost = append(lost, box)
-			}
+	rewritten, lost := boxes(replacement), []string{}
+	for text, ticked := range boxes(column) {
+		if kept, ok := rewritten[text]; ticked && ok && !kept {
+			lost = append(lost, text)
 		}
 	}
 	if len(lost) == 0 {
@@ -236,17 +237,4 @@ func untickRefusal(description, column, replacement string, untick bool) error {
 	}
 	sort.Strings(lost)
 	return fmt.Errorf("refusing to untick acceptance box(es) %q without --untick", lost)
-}
-
-var taskBoxLine = regexp.MustCompile(`(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+(\S.*)$`)
-
-// boxesByText maps each task box's text (after the marker, trimmed) to whether
-// it is ticked; a text carried by both a ticked and an unticked box is ticked.
-func boxesByText(criteria string) map[string]bool {
-	boxes := map[string]bool{}
-	for _, m := range taskBoxLine.FindAllStringSubmatch(criteria, -1) {
-		text := strings.TrimSpace(m[2])
-		boxes[text] = boxes[text] || m[1] != " "
-	}
-	return boxes
 }

@@ -514,10 +514,11 @@ pointless).`,
 				continue
 			}
 
-			// be-heat: --acceptance must not reset a holder's ticks; --untick
-			// overrides, and --if-acceptance writers already compare the text.
-			if basePatch.AcceptanceCriteria.Set && ifAcceptance == nil {
-				if err := untickRefusal(issue.Description, issue.AcceptanceCriteria, basePatch.AcceptanceCriteria.Value, untickFlag); err != nil {
+			// be-heat: --acceptance must not reset a holder's ticks, whatever
+			// guard it travels with; --untick is the only override. The
+			// --if-acceptance compare-and-set is judged by the same rule.
+			if basePatch.AcceptanceCriteria.Set {
+				if err := untickRefusal(issue.AcceptanceCriteria, basePatch.AcceptanceCriteria.Value, untickFlag); err != nil {
 					fmt.Fprintf(os.Stderr, "Error updating %s: %v\n", id, err)
 					recordFailure(id, kindRefused, err.Error())
 					closeIfUnmutated(result)
