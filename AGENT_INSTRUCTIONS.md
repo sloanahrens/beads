@@ -100,10 +100,10 @@ git commit -m "Add retry logic for database locks (bd-xyz)"
 
 This enables `bd doctor` to detect **orphaned issues** - work that was committed but the issue wasn't closed. The doctor check cross-references open issues against git history to find these orphans.
 
-For agent-prepared commits, also include the
-`Agent-Signature:` trailer described in
-[engdocs/AGENT_SIGNING.md](engdocs/AGENT_SIGNING.md). Use `unknown-model` or
-`unknown-reasoning` when reliable runtime metadata is unavailable.
+In this fork an agent signs a commit with its own agent name as author and
+committer and adds no `Agent-Signature:` trailer. See
+[engdocs/AGENT_SIGNING.md](engdocs/AGENT_SIGNING.md) for the convention the
+upstream project uses on GitHub comments and reviews.
 
 ### Git Workflow
 
