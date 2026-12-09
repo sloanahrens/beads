@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/steveyegge/beads/issueops"
@@ -205,4 +207,34 @@ func isAcceptanceHeading(title string) bool {
 	default:
 		return false
 	}
+}
+
+var taskBoxLine = regexp.MustCompile(`(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+(\S.*)$`)
+
+// untickRefusal refuses a replacement that unticks a box the stored acceptance
+// column ticks, naming each box; untick overrides. Only the column is judged:
+// a description's acceptance text is neither read nor changed by this rule.
+func untickRefusal(column, replacement string, untick bool) error {
+	if untick {
+		return nil
+	}
+	boxes := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, b := range taskBoxLine.FindAllStringSubmatch(s, -1) {
+			text := strings.TrimSpace(b[2])
+			m[text] = m[text] || b[1] != " "
+		}
+		return m
+	}
+	rewritten, lost := boxes(replacement), []string{}
+	for text, ticked := range boxes(column) {
+		if kept, ok := rewritten[text]; ticked && ok && !kept {
+			lost = append(lost, text)
+		}
+	}
+	if len(lost) == 0 {
+		return nil
+	}
+	sort.Strings(lost)
+	return fmt.Errorf("refusing to untick acceptance box(es) %q without --untick", lost)
 }

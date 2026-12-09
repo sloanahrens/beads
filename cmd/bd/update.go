@@ -386,6 +386,7 @@ pointless).`,
 		// --force bypasses the live-claim reassign fence (bd-98s5c); mutually
 		// exclusive with --if-assignee at the flag-group level.
 		forceFlag, _ := cmd.Flags().GetBool("force")
+		untickFlag, _ := cmd.Flags().GetBool("untick")
 
 		if len(updates) == 0 && !claimFlag {
 			fmt.Println("No updates specified")
@@ -513,6 +514,17 @@ pointless).`,
 				continue
 			}
 
+			// be-heat: --acceptance must not reset a holder's ticks, whatever
+			// guard it travels with; --untick is the only override. The
+			// --if-acceptance compare-and-set is judged by the same rule.
+			if basePatch.AcceptanceCriteria.Set {
+				if err := untickRefusal(issue.AcceptanceCriteria, basePatch.AcceptanceCriteria.Value, untickFlag); err != nil {
+					fmt.Fprintf(os.Stderr, "Error updating %s: %v\n", id, err)
+					recordFailure(id, kindRefused, err.Error())
+					closeIfUnmutated(result)
+					continue
+				}
+			}
 			// One atomic operation carries the claim, every field edit, the
 			// label edits, the metadata edits and the reparent. Metadata edits
 			// (--metadata, --set-metadata, --unset-metadata) and --append-notes
@@ -1009,6 +1021,7 @@ func init() {
 	updateCmd.Flags().String("if-assignee", "", "Apply the update only if the current assignee equals this value (--if-assignee '' requires unassigned); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-status", "", "Apply the update only if the current status equals this value; a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-acceptance", "", "Apply the update only if the current acceptance criteria equal this value, given as the full text or its sha256 in hex (--if-acceptance '' requires an empty field); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
+	updateCmd.Flags().Bool("untick", false, "Allow --acceptance to turn a ticked box into the same-text unticked box, which is refused by default")
 	// --force (unconditional bypass of the reassign fence) and --if-assignee
 	// (write only while a specific assignee still holds it) encode
 	// contradictory intent — same rationale as unclaim's pairing. Rejecting the
