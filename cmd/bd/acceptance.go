@@ -215,6 +215,9 @@ var taskBoxLine = regexp.MustCompile(`(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+(\S.*)$
 // column ticks, naming each box; untick overrides. Only the column is judged:
 // a description's acceptance text is neither read nor changed by this rule.
 func untickRefusal(column, replacement string, untick bool) error {
+	if untick {
+		return nil
+	}
 	boxes := func(s string) map[string]bool {
 		m := map[string]bool{}
 		for _, b := range taskBoxLine.FindAllStringSubmatch(s, -1) {
@@ -222,9 +225,6 @@ func untickRefusal(column, replacement string, untick bool) error {
 			m[text] = m[text] || b[1] != " "
 		}
 		return m
-	}
-	if untick {
-		return nil
 	}
 	rewritten, lost := boxes(replacement), []string{}
 	for text, ticked := range boxes(column) {
