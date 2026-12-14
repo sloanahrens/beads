@@ -93,21 +93,23 @@ func (s *DoltStore) ImportIssueComment(ctx context.Context, issueID, author, tex
 
 // addOrImportComment is the shared wisp-routing / retry / dolt-commit tail
 // around either comment insert; insert does the write inside the transaction.
+// The publication runs in that same transaction, so the staged comments rows
+// are committed with the write and no other writer's commit can take them.
 func (s *DoltStore) addOrImportComment(ctx context.Context, issueID string, insert func(*sql.Tx) (*types.Comment, error)) (*types.Comment, error) {
 	var result *types.Comment
 	err := s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		isWisp := s.isActiveWisp(ctx, issueID)
-		if err := s.withRetryTx(ctx, func(tx *sql.Tx) error {
+		return s.withRetryTx(ctx, func(tx *sql.Tx) error {
 			var err error
 			result, err = insert(tx)
-			return err
-		}); err != nil {
-			return err
-		}
-		if isWisp {
-			return nil
-		}
-		return s.doltAddAndCommit(ctx, []string{"comments"}, fmt.Sprintf("bd: comment %s", issueID))
+			if err != nil {
+				return err
+			}
+			if isWisp {
+				return nil
+			}
+			return s.doltAddAndCommitInTx(ctx, tx, []string{"comments"}, fmt.Sprintf("bd: comment %s", issueID))
+		})
 	})
 	if err != nil {
 		return nil, err
