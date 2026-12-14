@@ -54,8 +54,7 @@ func (s *DoltStore) addDependencyWithOptions(ctx context.Context, dep *types.Dep
 		}
 	}
 
-	var eventWritten bool
-	if err := s.withRetryTx(ctx, func(tx *sql.Tx) error {
+	return s.withRetryTx(ctx, func(tx *sql.Tx) error {
 		opts := issueops.AddDependencyOpts{
 			SourceTable:   "issues",
 			TargetTable:   targetTable,
@@ -64,22 +63,21 @@ func (s *DoltStore) addDependencyWithOptions(ctx context.Context, dep *types.Dep
 			TargetKind:    &kind,
 			EmitEvent:     addOpts.EmitEvent,
 		}
-		var e error
-		eventWritten, e = issueops.AddDependencyInTx(ctx, tx, dep, actor, opts)
-		return e
-	}); err != nil {
-		return err
-	}
-	// GH#2455: Use explicit DOLT_ADD to avoid sweeping up stale config changes.
-	// Stage events only when AddDependencyInTx actually recorded a
-	// dependency_added event (explicit verb + genuine new edge). A structural or
-	// idempotent add writes no event, so staging events would sweep unrelated
-	// pending event rows into this dependency commit.
-	tables := []string{"dependencies"}
-	if eventWritten {
-		tables = append(tables, "events")
-	}
-	return s.doltAddAndCommit(ctx, tables, "dependency: add "+string(dep.Type)+" "+dep.IssueID+" -> "+dep.DependsOnID)
+		eventWritten, err := issueops.AddDependencyInTx(ctx, tx, dep, actor, opts)
+		if err != nil {
+			return err
+		}
+		// GH#2455: Use explicit DOLT_ADD to avoid sweeping up stale config changes.
+		// Stage events only when AddDependencyInTx actually recorded a
+		// dependency_added event (explicit verb + genuine new edge). A structural or
+		// idempotent add writes no event, so staging events would sweep unrelated
+		// pending event rows into this dependency commit.
+		tables := []string{"dependencies"}
+		if eventWritten {
+			tables = append(tables, "events")
+		}
+		return s.doltAddAndCommitInTx(ctx, tx, tables, "dependency: add "+string(dep.Type)+" "+dep.IssueID+" -> "+dep.DependsOnID)
+	})
 }
 
 // RemoveDependency removes a dependency between two issues without recording a
@@ -113,33 +111,22 @@ func (s *DoltStore) RemoveDependencyWithOptions(ctx context.Context, issueID, de
 			return nil
 		}
 
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("failed to begin transaction: %w", err)
-		}
-		defer func() { _ = tx.Rollback() }()
-
-		clearJournalScope := s.scopeEventsJournalTransaction(tx)
-		defer clearJournalScope()
-
-		eventWritten, err := issueops.RemoveDependencyInTx(ctx, tx, issueID, dependsOnID, actor, rmOpts.EmitEvent)
-		if err != nil {
-			return err
-		}
-
-		if err := s.commitSQLTx(ctx, "sql commit", tx); err != nil {
-			return err
-		}
-		// GH#2455: Use explicit DOLT_ADD to avoid sweeping up stale config changes.
-		// Stage events only when RemoveDependencyInTx actually recorded a
-		// dependency_removed event (explicit verb + genuine edge removal). A
-		// structural or missing-edge remove writes no event, so staging events would
-		// sweep unrelated pending event rows into this dependency commit.
-		tables := []string{"dependencies"}
-		if eventWritten {
-			tables = append(tables, "events")
-		}
-		return s.doltAddAndCommit(ctx, tables, "dependency: remove "+issueID+" -> "+dependsOnID)
+		return s.withRetryTx(ctx, func(tx *sql.Tx) error {
+			eventWritten, err := issueops.RemoveDependencyInTx(ctx, tx, issueID, dependsOnID, actor, rmOpts.EmitEvent)
+			if err != nil {
+				return err
+			}
+			// GH#2455: Use explicit DOLT_ADD to avoid sweeping up stale config changes.
+			// Stage events only when RemoveDependencyInTx actually recorded a
+			// dependency_removed event (explicit verb + genuine edge removal). A
+			// structural or missing-edge remove writes no event, so staging events would
+			// sweep unrelated pending event rows into this dependency commit.
+			tables := []string{"dependencies"}
+			if eventWritten {
+				tables = append(tables, "events")
+			}
+			return s.doltAddAndCommitInTx(ctx, tx, tables, "dependency: remove "+issueID+" -> "+dependsOnID)
+		})
 	})
 }
 

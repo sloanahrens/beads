@@ -6,9 +6,13 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/steveyegge/beads/internal/storage"
+	"github.com/steveyegge/beads/internal/types"
 )
 
 type pubEvent struct {
@@ -58,6 +62,10 @@ func (c *pubConn) QueryContext(_ context.Context, q string, args []driver.NamedV
 	case strings.Contains(q, "dolt_status WHERE staged = 1"),
 		strings.Contains(q, "SELECT 1 FROM wisps WHERE id = ?") && c.d.wisp:
 		return &dependencyCommitBoundaryRows{columns: []string{"value"}, values: [][]driver.Value{{int64(1)}}}, nil
+	case strings.Contains(q, "SELECT issue_type FROM"):
+		return &dependencyCommitBoundaryRows{columns: []string{"issue_type"}, values: [][]driver.Value{{"task"}}}, nil
+	case strings.Contains(q, "SELECT type, metadata FROM"):
+		return &dependencyCommitBoundaryRows{columns: []string{"type", "metadata"}, values: [][]driver.Value{{"related", "{}"}}}, nil
 	}
 	return &dependencyCommitBoundaryRows{columns: []string{"value"}}, nil
 }
@@ -70,6 +78,92 @@ type pubTx struct{ c *pubConn }
 
 func (t *pubTx) Commit() error   { t.c.d.record(t.c.id, "COMMIT", nil); return nil }
 func (t *pubTx) Rollback() error { t.c.d.record(t.c.id, "ROLLBACK", nil); return nil }
+
+// txPublications returns the DOLT_ADD and DOLT_COMMIT statements, each of
+// which must run on the transaction's connection before its COMMIT.
+func txPublications(t *testing.T, d *pubDriver) []pubEvent {
+	t.Helper()
+	d.mu.Lock()
+	events := append([]pubEvent(nil), d.events...)
+	d.mu.Unlock()
+	commit := slices.IndexFunc(events, func(e pubEvent) bool { return e.query == "COMMIT" })
+	if commit < 0 {
+		t.Fatal("no transaction COMMIT recorded")
+	}
+	var pub []pubEvent
+	for i, e := range events {
+		if !strings.Contains(e.query, "DOLT_ADD") && !strings.Contains(e.query, "DOLT_COMMIT") {
+			continue
+		}
+		if i > commit || e.conn != events[commit].conn {
+			t.Fatalf("publication %q at %d on conn %d is not before commit %d on conn %d", e.query, i, e.conn, commit, events[commit].conn)
+		}
+		pub = append(pub, e)
+	}
+	return pub
+}
+
+func TestCommitPublicationDependencies(t *testing.T) {
+	t.Parallel()
+	const from, to = "commit-pub-dep-source", "commit-pub-dep-target"
+	for _, tc := range []struct {
+		name, op string
+		emit     bool
+		wisp     bool
+		fail     string
+		wantErr  string
+		wantAdds []string
+	}{
+		{"AddDependency/non-wisp", "add", false, false, "", "", []string{"dependencies"}},
+		{"AddDependency/emit-event", "add", true, false, "", "", []string{"dependencies", "events"}},
+		{"RemoveDependency/non-wisp", "remove", false, false, "", "", []string{"dependencies"}},
+		{"RemoveDependency/emit-event", "remove", true, false, "", "", []string{"dependencies", "events"}},
+		{"AddDependency/wisp", "add", false, true, "", "", nil},
+		{"RemoveDependency/wisp", "remove", false, true, "", "", nil},
+		{"AddDependency/dolt-add-fails", "add", false, false, "add", "dolt add dependencies", nil},
+		{"RemoveDependency/dolt-commit-fails", "remove", false, false, "commit", "dolt commit", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := &pubDriver{wisp: tc.wisp, fail: tc.fail}
+			store := &DoltStore{db: sql.OpenDB(d)}
+			t.Cleanup(func() { _ = store.db.Close() })
+			wantMsg := "dependency: remove " + from + " -> " + to
+			var err error
+			if tc.op == "add" {
+				wantMsg = "dependency: add related " + from + " -> " + to
+				err = store.AddDependencyWithOptions(t.Context(), &types.Dependency{IssueID: from, DependsOnID: to, Type: types.DepRelated}, "alice", storage.DependencyAddOptions{EmitEvent: tc.emit})
+			} else {
+				err = store.RemoveDependencyWithOptions(t.Context(), from, to, "alice", storage.DependencyRemoveOptions{EmitEvent: tc.emit})
+			}
+			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("%s error = %v, want containing %q", tc.op, err, tc.wantErr)
+			}
+			if tc.wantErr != "" {
+				return
+			}
+			pub := txPublications(t, d)
+			if tc.wisp {
+				if len(pub) != 0 {
+					t.Fatalf("wisp dependency published %+v, want none", pub)
+				}
+				return
+			}
+			if len(pub) != len(tc.wantAdds)+1 {
+				t.Fatalf("publications = %+v, want %d DOLT_ADDs then DOLT_COMMIT", pub, len(tc.wantAdds))
+			}
+			for i, table := range tc.wantAdds {
+				if !strings.Contains(pub[i].query, "DOLT_ADD") || !strings.Contains(pub[i].arg, table) {
+					t.Errorf("publication[%d] = %q arg %q, want DOLT_ADD of %s", i, pub[i].query, pub[i].arg, table)
+				}
+			}
+			last := pub[len(pub)-1]
+			if !strings.Contains(last.query, "DOLT_COMMIT") || !strings.Contains(last.arg, wantMsg) {
+				t.Errorf("final publication = %q arg %q, want DOLT_COMMIT with %q", last.query, last.arg, wantMsg)
+			}
+		})
+	}
+}
 
 func TestCommitPublicationLabels(t *testing.T) {
 	t.Parallel()
@@ -108,29 +202,7 @@ func TestCommitPublicationLabels(t *testing.T) {
 			if err != nil {
 				t.Fatalf("label %s error = %v", tc.op, err)
 			}
-			d.mu.Lock()
-			events := append([]pubEvent(nil), d.events...)
-			d.mu.Unlock()
-			commitIdx, txConn := -1, -1
-			for i, e := range events {
-				if e.query == "COMMIT" {
-					commitIdx, txConn = i, e.conn
-				}
-			}
-			if commitIdx < 0 {
-				t.Fatal("no transaction COMMIT recorded")
-			}
-			var pub []pubEvent
-			for i, e := range events {
-				if !strings.Contains(e.query, "DOLT_ADD") && !strings.Contains(e.query, "DOLT_COMMIT") {
-					continue
-				}
-				if i > commitIdx || e.conn != txConn {
-					t.Fatalf("publication %q on conn %d at %d outside tx conn %d before commit at %d",
-						e.query, e.conn, i, txConn, commitIdx)
-				}
-				pub = append(pub, e)
-			}
+			pub := txPublications(t, d)
 			if len(pub) != tc.wantPubs {
 				t.Fatalf("publications = %d, want %d: %+v", len(pub), tc.wantPubs, pub)
 			}
