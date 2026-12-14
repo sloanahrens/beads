@@ -229,21 +229,36 @@ func TestCommitPublicationLabels(t *testing.T) {
 	}
 }
 
+// countStatements counts the recorded statements whose text contains sub.
+func countStatements(d *pubDriver, sub string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	n := 0
+	for _, e := range d.events {
+		if strings.Contains(e.query, sub) {
+			n++
+		}
+	}
+	return n
+}
+
 func TestCommitPublicationComments(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, op string
-		wisp     bool
-		fail     string
-		wantErr  string
-		wantPubs int
+		name, op      string
+		wisp          bool
+		fail          string
+		wantErr       string
+		wantPubs      int
+		indeterminate bool
 	}{
-		{"AddIssueComment/non-wisp", "add", false, "", "", 2},
-		{"ImportIssueComment/non-wisp", "import", false, "", "", 2},
-		{"AddIssueComment/wisp", "add", true, "", "", 0},
-		{"ImportIssueComment/wisp", "import", true, "", "", 0},
-		{"AddIssueComment/dolt-add-fails", "add", false, "add", "dolt add comments", 0},
-		{"ImportIssueComment/dolt-commit-fails", "import", false, "commit", "dolt commit", 0},
+		{"AddIssueComment/non-wisp", "add", false, "", "", 2, false},
+		{"ImportIssueComment/non-wisp", "import", false, "", "", 2, false},
+		{"AddIssueComment/wisp", "add", true, "", "", 0, false},
+		{"ImportIssueComment/wisp", "import", true, "", "", 0, false},
+		{"AddIssueComment/dolt-add-fails", "add", false, "add", "dolt add comments", 0, false},
+		{"AddIssueComment/dolt-commit-fails", "add", false, "commit", "dolt commit", 0, true},
+		{"ImportIssueComment/dolt-commit-fails", "import", false, "commit", "dolt commit", 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -260,6 +275,14 @@ func TestCommitPublicationComments(t *testing.T) {
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("comment %s error = %v, want containing %q", tc.op, err, tc.wantErr)
+				}
+				if tc.indeterminate {
+					if !errors.Is(err, ErrCommitIndeterminate) {
+						t.Fatalf("comment %s error = %v, want ErrCommitIndeterminate", tc.op, err)
+					}
+					if n := countStatements(d, "INSERT INTO comments"); n != 1 {
+						t.Fatalf("comment %s inserted %d times, want exactly once", tc.op, n)
+					}
 				}
 				return
 			}
