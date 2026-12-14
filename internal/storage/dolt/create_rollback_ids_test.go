@@ -58,6 +58,7 @@ func TestCreateIssueRollbackIDs(t *testing.T) {
 			expectGeneratedIssueID(mock, "issues")
 			expectIssueRowInsert(mock, "issues", "events")
 			expectCommentInsert(mock, "comments")
+			expectCreatePublication(mock, "comments", "events", "issues")
 			mock.ExpectCommit().WillReturnError(tc.commitErr)
 
 			comment := &types.Comment{
@@ -250,6 +251,8 @@ func TestCreateReplayStartsFromCallerIDs(t *testing.T) {
 			expectIssueRowInsert(mock, issueTable, eventTable)
 			if tc.batch {
 				expectNoBlockedCandidates(mock, issueTable) // the batch's is_blocked fixpoint
+			} else {
+				expectCreatePublication(mock, eventTable, issueTable)
 			}
 			mock.ExpectCommit().WillReturnError(&mysql.MySQLError{Number: 1213, Message: "Deadlock found when trying to get lock"})
 
@@ -275,6 +278,17 @@ func TestCreateReplayStartsFromCallerIDs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// expectCreatePublication records the DOLT_ADDs, staged check and DOLT_COMMIT
+// a single create sends on its transaction before the commit.
+func expectCreatePublication(mock sqlmock.Sqlmock, tables ...string) {
+	for _, table := range tables {
+		mock.ExpectQuery(regexp.QuoteMeta("CALL DOLT_ADD(?)")).WithArgs(table).WillReturnRows(sqlmock.NewRows([]string{"status"}))
+	}
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM dolt_status WHERE staged = 1")).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	mock.ExpectQuery(regexp.QuoteMeta("CALL DOLT_COMMIT('-m', ?, '--author', ?)")).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows([]string{"hash"}))
 }
 
 // newCreateRollbackStore returns a DoltStore over sqlmock, ordered to match the
