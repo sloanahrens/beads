@@ -13,6 +13,12 @@ time, as a cherry-pick of a named fix onto a branch, with a test that shows the
 fix. Upstream main is never merged in. Only the operator may change this stance
 (recorded 2026-11-18).
 
+A move to upstream must carry the local publication patch: label, dependency,
+comment and issue-create writes publish with `doltAddAndCommitInTx` inside their
+own transaction (beads be-utrk, be-luot, be-am4w, be-ot7q, be-v4zt). Upstream
+main as of 2026-11-18 still publishes these writes after the SQL commit, and
+internal/storage/dolt/commit_publication_test.go is the check.
+
 ## How far apart
 
 A snapshot from 2026-11-18, merge base `c0d8da42de5f` (2026-09-02): the fork has

@@ -251,6 +251,9 @@ func TestCreateReplayStartsFromCallerIDs(t *testing.T) {
 			expectIssueRowInsert(mock, issueTable, eventTable)
 			if tc.batch {
 				expectNoBlockedCandidates(mock, issueTable) // the batch's is_blocked fixpoint
+				if !tc.ephemeral {
+					expectCreatePublication(mock, eventTable, issueTable)
+				}
 			} else {
 				expectCreatePublication(mock, eventTable, issueTable)
 			}
@@ -281,7 +284,7 @@ func TestCreateReplayStartsFromCallerIDs(t *testing.T) {
 }
 
 // expectCreatePublication records the DOLT_ADDs, staged check and DOLT_COMMIT
-// a single create sends on its transaction before the commit.
+// a create sends on its transaction before the commit.
 func expectCreatePublication(mock sqlmock.Sqlmock, tables ...string) {
 	for _, table := range tables {
 		mock.ExpectQuery(regexp.QuoteMeta("CALL DOLT_ADD(?)")).WithArgs(table).WillReturnRows(sqlmock.NewRows([]string{"status"}))

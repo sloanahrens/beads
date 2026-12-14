@@ -141,15 +141,17 @@ func (s *DoltStore) createIssuesWithFullOptions(ctx context.Context, issues []*t
 		resetMintedIDs() // a replay starts from the caller's unset IDs, never a rolled-back attempt's (GH#8457)
 		var err error
 		result, err = issueops.CreateIssuesInTxWithResult(ctx, tx, issues, actor, opts)
-		return err
+		if err != nil {
+			return err
+		}
+		// GH#2455: Stage only the tables we modified, then commit without -A.
+		return s.doltAddAndCommitInTx(ctx, tx,
+			createIssuesCommitTables(ctx, issues, result),
+			fmt.Sprintf("bd: create %d issue(s)", len(issues)))
 	}); err != nil {
 		return issueops.ResetCreateIDsIfRolledBack(err, resetMintedIDs)
 	}
-
-	// GH#2455: Stage only the tables we modified, then commit without -A.
-	return s.doltAddAndCommit(ctx,
-		createIssuesCommitTables(ctx, issues, result),
-		fmt.Sprintf("bd: create %d issue(s)", len(issues)))
+	return nil
 }
 
 // GetIssue retrieves an issue by ID.

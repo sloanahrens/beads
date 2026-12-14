@@ -373,3 +373,60 @@ func TestCommitPublicationCreateIndeterminate(t *testing.T) {
 		t.Fatalf("issue inserted %d times, want exactly once", n)
 	}
 }
+
+func newBatchCreateStore(t *testing.T, fail string) (*pubDriver, *DoltStore, []*types.Issue) {
+	t.Helper()
+	d := &pubDriver{fail: fail}
+	store := &DoltStore{db: sql.OpenDB(d)}
+	t.Cleanup(func() { _ = store.db.Close() })
+	issues := []*types.Issue{
+		{Title: "commit pub batch one", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask},
+		{Title: "commit pub batch two", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask},
+	}
+	return d, store, issues
+}
+
+func TestCommitPublicationBatchCreate(t *testing.T) {
+	t.Parallel()
+	d, store, issues := newBatchCreateStore(t, "")
+	if err := store.CreateIssues(t.Context(), issues, "alice"); err != nil {
+		t.Fatalf("batch create error = %v", err)
+	}
+	pub := txPublications(t, d)
+	last, want := pub[len(pub)-1], "bd: create 2 issue(s)"
+	if len(pub) < 3 || !strings.Contains(pub[0].query, "DOLT_ADD") ||
+		!strings.Contains(pub[len(pub)-2].query, "DOLT_ADD") ||
+		!strings.Contains(last.query, "DOLT_COMMIT") || !strings.Contains(last.arg, want) {
+		t.Fatalf("publications = %+v, want DOLT_ADDs then DOLT_COMMIT with %q", pub, want)
+	}
+}
+
+func TestCommitPublicationBatchCreateRejected(t *testing.T) {
+	t.Parallel()
+	_, store, issues := newBatchCreateStore(t, "reject")
+	var mysqlErr *mysql.MySQLError
+	if err := store.CreateIssues(t.Context(), issues, "alice"); !errors.As(err, &mysqlErr) {
+		t.Fatalf("batch create error = %v, want the server's *mysql.MySQLError", err)
+	}
+	for i, issue := range issues {
+		if issue.ID != "" {
+			t.Fatalf("issues[%d].ID = %q after rejected publication, want unset", i, issue.ID)
+		}
+	}
+}
+
+func TestCommitPublicationBatchCreateIndeterminate(t *testing.T) {
+	t.Parallel()
+	d, store, issues := newBatchCreateStore(t, "commit")
+	if err := store.CreateIssues(t.Context(), issues, "alice"); !errors.Is(err, ErrCommitIndeterminate) {
+		t.Fatalf("batch create error = %v, want ErrCommitIndeterminate", err)
+	}
+	for i, issue := range issues {
+		if issue.ID == "" {
+			t.Fatalf("issues[%d].ID is unset; want the ID kept", i)
+		}
+	}
+	if n := countStatements(d, "INSERT INTO issues"); n != len(issues) {
+		t.Fatalf("issues inserted %d times, want exactly once per issue", n)
+	}
+}
