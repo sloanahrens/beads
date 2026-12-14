@@ -86,6 +86,9 @@ func (c *dependencyCommitBoundaryConn) QueryContext(_ context.Context, query str
 			return &dependencyCommitBoundaryRows{columns: []string{"type"}}, nil
 		}
 		return &dependencyCommitBoundaryRows{columns: []string{"type"}, values: [][]driver.Value{{"related"}}}, nil
+	// The staged-set check must see the edge's table, so DOLT_COMMIT is sent.
+	case strings.Contains(query, "dolt_status WHERE staged = 1"):
+		return &dependencyCommitBoundaryRows{columns: []string{"count"}, values: [][]driver.Value{{int64(1)}}}, nil
 	default:
 		return &dependencyCommitBoundaryRows{columns: []string{"value"}}, nil
 	}
