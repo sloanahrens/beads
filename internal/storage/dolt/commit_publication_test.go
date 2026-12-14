@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/types"
@@ -62,6 +63,11 @@ func (c *pubConn) QueryContext(_ context.Context, q string, args []driver.NamedV
 	case strings.Contains(q, "dolt_status WHERE staged = 1"),
 		strings.Contains(q, "SELECT 1 FROM wisps WHERE id = ?") && c.d.wisp:
 		return &dependencyCommitBoundaryRows{columns: []string{"value"}, values: [][]driver.Value{{int64(1)}}}, nil
+	case strings.Contains(q, "SELECT EXISTS("):
+		return &dependencyCommitBoundaryRows{columns: []string{"exists"}, values: [][]driver.Value{{int64(1)}}}, nil
+	case strings.Contains(q, "MAX(created_at)"):
+		// No prior comment on the issue: the newest-time read is NULL.
+		return &dependencyCommitBoundaryRows{columns: []string{"max"}, values: [][]driver.Value{{nil}}}, nil
 	case strings.Contains(q, "SELECT issue_type FROM"):
 		return &dependencyCommitBoundaryRows{columns: []string{"issue_type"}, values: [][]driver.Value{{"task"}}}, nil
 	case strings.Contains(q, "SELECT type, metadata FROM"):
@@ -212,6 +218,64 @@ func TestCommitPublicationLabels(t *testing.T) {
 			want := []struct{ query, arg string }{
 				{"DOLT_ADD", "events"}, {"DOLT_ADD", "labels"},
 				{"DOLT_COMMIT", "bd: label " + tc.op + " " + id},
+			}
+			for i, w := range want {
+				if !strings.Contains(pub[i].query, w.query) || !strings.Contains(pub[i].arg, w.arg) {
+					t.Errorf("publication[%d] = %q arg %q, want %s containing %q",
+						i, pub[i].query, pub[i].arg, w.query, w.arg)
+				}
+			}
+		})
+	}
+}
+
+func TestCommitPublicationComments(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, op string
+		wisp     bool
+		fail     string
+		wantErr  string
+		wantPubs int
+	}{
+		{"AddIssueComment/non-wisp", "add", false, "", "", 2},
+		{"ImportIssueComment/non-wisp", "import", false, "", "", 2},
+		{"AddIssueComment/wisp", "add", true, "", "", 0},
+		{"ImportIssueComment/wisp", "import", true, "", "", 0},
+		{"AddIssueComment/dolt-add-fails", "add", false, "add", "dolt add comments", 0},
+		{"ImportIssueComment/dolt-commit-fails", "import", false, "commit", "dolt commit", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := &pubDriver{wisp: tc.wisp, fail: tc.fail}
+			store := &DoltStore{db: sql.OpenDB(d)}
+			t.Cleanup(func() { _ = store.db.Close() })
+			const id = "commit-pub-comment-issue"
+			var err error
+			if tc.op == "add" {
+				_, err = store.AddIssueComment(t.Context(), id, "alice", "looks good")
+			} else {
+				_, err = store.ImportIssueComment(t.Context(), id, "alice", "looks good", time.Now())
+			}
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("comment %s error = %v, want containing %q", tc.op, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("comment %s error = %v", tc.op, err)
+			}
+			pub := txPublications(t, d)
+			if len(pub) != tc.wantPubs {
+				t.Fatalf("publications = %d, want %d: %+v", len(pub), tc.wantPubs, pub)
+			}
+			if tc.wisp {
+				return
+			}
+			want := []struct{ query, arg string }{
+				{"DOLT_ADD", "comments"},
+				{"DOLT_COMMIT", "bd: comment " + id},
 			}
 			for i, w := range want {
 				if !strings.Contains(pub[i].query, w.query) || !strings.Contains(pub[i].arg, w.arg) {
