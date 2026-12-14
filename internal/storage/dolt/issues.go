@@ -58,17 +58,17 @@ func (s *DoltStore) createIssue(ctx context.Context, issue *types.Issue, actor s
 			return err
 		}
 		result, err = issueops.CreateIssueInTxWithResult(ctx, tx, bc, issue, actor)
-		return err
-	}); err != nil {
-		return issueops.ResetCreateIDsIfRolledBack(err, resetMintedIDs)
-	}
-
-	// Dolt versioning — wisps and no-history issues skip DOLT_COMMIT.
-	if !issue.Ephemeral && !issue.NoHistory {
-		if err := s.doltAddAndCommit(ctx, createIssueCommitTables(ctx, issue, result),
-			fmt.Sprintf("bd: create %s", issue.ID)); err != nil {
+		if err != nil {
 			return err
 		}
+		// Dolt versioning — wisps and no-history issues skip DOLT_COMMIT.
+		if issue.Ephemeral || issue.NoHistory {
+			return nil
+		}
+		return s.doltAddAndCommitInTx(ctx, tx, createIssueCommitTables(ctx, issue, result),
+			fmt.Sprintf("bd: create %s", issue.ID))
+	}); err != nil {
+		return issueops.ResetCreateIDsIfRolledBack(err, resetMintedIDs)
 	}
 	return nil
 }

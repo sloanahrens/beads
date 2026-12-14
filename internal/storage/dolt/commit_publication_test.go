@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	mysql "github.com/go-sql-driver/mysql"
 	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/types"
 )
@@ -60,6 +61,8 @@ func (c *pubConn) QueryContext(_ context.Context, q string, args []driver.NamedV
 		return nil, errors.New("injected dolt add failure")
 	case strings.Contains(q, "DOLT_COMMIT") && c.d.fail == "commit":
 		return nil, errors.New("injected dolt commit failure")
+	case strings.Contains(q, "DOLT_COMMIT") && c.d.fail == "reject":
+		return nil, &mysql.MySQLError{Number: 1062, Message: "injected dolt commit rejection"}
 	case strings.Contains(q, "dolt_status WHERE staged = 1"),
 		strings.Contains(q, "SELECT 1 FROM wisps WHERE id = ?") && c.d.wisp:
 		return &dependencyCommitBoundaryRows{columns: []string{"value"}, values: [][]driver.Value{{int64(1)}}}, nil
@@ -68,6 +71,11 @@ func (c *pubConn) QueryContext(_ context.Context, q string, args []driver.NamedV
 	case strings.Contains(q, "MAX(created_at)"):
 		// No prior comment on the issue: the newest-time read is NULL.
 		return &dependencyCommitBoundaryRows{columns: []string{"max"}, values: [][]driver.Value{{nil}}}, nil
+	case strings.Contains(q, "SELECT value FROM config") && len(args) > 0 && args[0].Value == "issue_prefix":
+		return &dependencyCommitBoundaryRows{columns: []string{"value"}, values: [][]driver.Value{{"tst"}}}, nil
+	case strings.Contains(q, "COUNT(*)"):
+		// No existing row shares a generated ID, so the mint takes its first candidate.
+		return &dependencyCommitBoundaryRows{columns: []string{"count"}, values: [][]driver.Value{{int64(0)}}}, nil
 	case strings.Contains(q, "SELECT issue_type FROM"):
 		return &dependencyCommitBoundaryRows{columns: []string{"issue_type"}, values: [][]driver.Value{{"task"}}}, nil
 	case strings.Contains(q, "SELECT type, metadata FROM"):
@@ -307,5 +315,61 @@ func TestCommitPublicationComments(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func newCreateStore(t *testing.T, fail string, ephemeral bool) (*pubDriver, *DoltStore, *types.Issue) {
+	t.Helper()
+	d := &pubDriver{fail: fail}
+	store := &DoltStore{db: sql.OpenDB(d)}
+	t.Cleanup(func() { _ = store.db.Close() })
+	return d, store, &types.Issue{Title: "commit pub create", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: ephemeral}
+}
+
+func TestCommitPublicationCreate(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		ephemeral bool
+	}{{"CreateIssue/non-wisp", false}, {"CreateIssue/wisp", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d, store, issue := newCreateStore(t, "", tc.ephemeral)
+			if err := store.CreateIssue(t.Context(), issue, "alice"); err != nil {
+				t.Fatalf("create error = %v", err)
+			}
+			pub := txPublications(t, d)
+			if tc.ephemeral {
+				if n := countStatements(d, "DOLT_COMMIT"); n != 0 || len(pub) != 0 {
+					t.Fatalf("wisp create sent %d DOLT_COMMIT and publications %+v, want none", n, pub)
+				}
+				return
+			}
+			last, want := pub[len(pub)-1], "bd: create "+issue.ID
+			if len(pub) < 2 || !strings.Contains(pub[0].query, "DOLT_ADD") ||
+				!strings.Contains(last.query, "DOLT_COMMIT") || !strings.Contains(last.arg, want) {
+				t.Fatalf("publications = %+v, want DOLT_ADDs then DOLT_COMMIT with %q", pub, want)
+			}
+		})
+	}
+}
+
+func TestCommitPublicationCreateRejected(t *testing.T) {
+	t.Parallel()
+	_, store, issue := newCreateStore(t, "reject", false)
+	var mysqlErr *mysql.MySQLError
+	if err := store.CreateIssue(t.Context(), issue, "alice"); !errors.As(err, &mysqlErr) || issue.ID != "" {
+		t.Fatalf("create error = %v, ID %q; want the server's *mysql.MySQLError and an unset ID", err, issue.ID)
+	}
+}
+
+func TestCommitPublicationCreateIndeterminate(t *testing.T) {
+	t.Parallel()
+	d, store, issue := newCreateStore(t, "commit", false)
+	if err := store.CreateIssue(t.Context(), issue, "alice"); !errors.Is(err, ErrCommitIndeterminate) || issue.ID == "" {
+		t.Fatalf("create error = %v, ID %q; want ErrCommitIndeterminate and the ID kept", err, issue.ID)
+	}
+	if n := countStatements(d, "INSERT INTO issues"); n != 1 {
+		t.Fatalf("issue inserted %d times, want exactly once", n)
 	}
 }
