@@ -949,15 +949,11 @@ git status                  # Check changed files
 - ` + "`bd create --design=\"decisions\"`" + ` - Record design decisions
 - ` + "`bd create --notes=\"context\"`" + ` - Add supplementary notes
 - ` + "`bd config set validation.on-create warn`" + ` - Auto-validate on every create
-- ` + "`bd lint`" + ` - Check existing issues for missing sections
 
 ### Lifecycle & Hygiene
 - ` + "`bd defer <id> --until=\"date\"`" + ` - Defer work to a future date
 - ` + "`bd supersede <id> --with=<new-id>`" + ` - Mark issue as superseded
 - ` + "`bd close <id> --suggest-next`" + ` - Show newly unblocked issues after closing
-- ` + "`bd stale`" + ` - Find issues with no recent activity
-- ` + "`bd orphans`" + ` - Find issues with broken dependencies
-- ` + "`bd preflight`" + ` - Pre-PR checks (lint, stale, orphans)
 - ` + "`bd human <id>`" + ` - Flag for human decision (list/respond/dismiss)
 
 ### Structured Workflows
