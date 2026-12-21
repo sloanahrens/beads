@@ -1,7 +1,10 @@
 package main
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/steveyegge/beads/cmd/bd/doctor"
 )
 
 func TestConventionsLint_NoStore(t *testing.T) {
@@ -51,5 +54,27 @@ func TestConventionsOrphans_NoGit(t *testing.T) {
 	// Should be OK (skipped) since there's no git repo
 	if checks[0].Name != "conventions.orphans" {
 		t.Errorf("expected name conventions.orphans, got %s", checks[0].Name)
+	}
+}
+
+// TestConventionsAndDoctorFixOmitDeletedVerbs pins each fix hint this package
+// prints to verbs bd still registers; prune, orphans, stale, lint, duplicates,
+// conflicts and recompute-blocked were deleted.
+func TestConventionsAndDoctorFixOmitDeletedVerbs(t *testing.T) {
+	deleted := []string{"prune", "orphans", "stale", "lint", "duplicates", "conflicts", "recompute-blocked"}
+	hints := map[string]string{
+		"conventions lint fix":           conventionsLintFix,
+		"conventions stale fix":          conventionsStaleFix,
+		"conventions orphans fix":        conventionsOrphansFix,
+		"closed issues remedy":           doctor.ClosedIssuesRemedy,
+		"duplicates fix":                 doctor.DuplicatesFixHint,
+		"server storage conflict remedy": serverStorageConflictRemedy,
+	}
+	for name, hint := range hints {
+		for _, verb := range deleted {
+			if strings.Contains(hint, "bd "+verb) {
+				t.Errorf("%s names deleted verb 'bd %s': %q", name, verb, hint)
+			}
+		}
 	}
 }

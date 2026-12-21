@@ -602,6 +602,10 @@ The remote must already exist (see 'bd dolt remote add').`,
 	},
 }
 
+// serverStorageConflictRemedy completes the --strategy error on server-mode
+// storage: conflicts there are resolved with the raw dolt CLI.
+const serverStorageConflictRemedy = "on server-mode/sql-server storage, resolve conflicts with the raw dolt CLI"
+
 var doltPullCmd = &cobra.Command{
 	Use:           "pull",
 	SilenceUsage:  true,
@@ -651,7 +655,7 @@ reports conflicts.`,
 			var ok bool
 			puller, ok = storage.UnwrapStore(st).(storage.StrategicPuller)
 			if !ok {
-				return HandleError("storage backend %T does not support --strategy pulls (#4992): only embedded storage does; on server-mode/sql-server storage, resolve conflicts with 'bd conflicts resolve' or the raw dolt CLI", storage.UnwrapStore(st))
+				return HandleError("storage backend %T does not support --strategy pulls (#4992): only embedded storage does; "+serverStorageConflictRemedy, storage.UnwrapStore(st))
 			}
 		}
 		if remote != "" {

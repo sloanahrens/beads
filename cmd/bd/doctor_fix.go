@@ -344,7 +344,7 @@ func applyFixList(path string, fixes []doctorCheck) {
 			err = fix.ChildParentDependencies(path, doctorVerbose)
 		case "Duplicate Issues":
 			// No auto-fix: duplicates require user review
-			fmt.Printf("  ⚠ Run 'bd duplicates' to review and merge duplicates\n")
+			fmt.Printf("  ⚠ %s\n", doctor.DuplicatesFixHint)
 			continue
 		case "Test Pollution":
 			// No auto-fix: test cleanup requires user review
@@ -363,7 +363,7 @@ func applyFixList(path string, fixes []doctorCheck) {
 			continue
 		case "Large Database":
 			// No auto-fix: pruning deletes data, must be user-controlled
-			fmt.Printf("  ⚠ Run 'bd prune --older-than 90d' to preview prunable closed issues (add --force to delete)\n")
+			fmt.Printf("  ⚠ %s\n", doctor.ClosedIssuesRemedy)
 			continue
 		case "Legacy MQ Files":
 			err = doctor.FixStaleMQFiles(path)
