@@ -498,7 +498,7 @@ func isNoDbModeConfigured(beadsDir string) bool {
 
 // CheckDatabaseSize warns when the database has accumulated many closed issues.
 // This is purely informational - pruning is NEVER auto-fixed because it
-// permanently deletes data. Users must explicitly run 'bd prune' to prune.
+// permanently deletes data. Users must explicitly run 'bd purge' to delete.
 //
 // Config: doctor.suggest_pruning_issue_count (default: 5000, 0 = disabled)
 //
@@ -589,13 +589,17 @@ func checkDatabaseSizeWithStore(store *dolt.DoltStore) DoctorCheck {
 
 // largeDatabaseWarning builds the over-threshold Large Database check. Split
 // out so tests can pin the recommended remedy to a command that actually
-// exists: 'bd prune' is the root-level lifecycle command.
+// exists: 'bd purge' is the root-level cleanup command.
 func largeDatabaseWarning(closedIssues, threshold int) DoctorCheck {
 	return DoctorCheck{
 		Name:    "Large Database",
 		Status:  StatusWarning,
 		Message: fmt.Sprintf("%d closed issues (threshold: %d)", closedIssues, threshold),
 		Detail:  "Large number of closed issues may impact performance",
-		Fix:     "Consider running 'bd prune --older-than 90d' to prune old closed issues (preview; add --force to delete)",
+		Fix:     ClosedIssuesRemedy,
 	}
 }
+
+// ClosedIssuesRemedy is the fix text for too many closed issues. bd has no bulk
+// delete for closed non-ephemeral beads, so it names the commands that do exist.
+const ClosedIssuesRemedy = "bd has no bulk delete for closed non-ephemeral beads. 'bd purge --older-than 90d' previews closed ephemeral beads (add --force to delete them), and 'bd gc' reclaims disk space"

@@ -12,6 +12,10 @@ import (
 // the repair (fix.RecomputeBlocked) on this exact string.
 const BlockedConsistencyCheckName = "Blocked State"
 
+// blockedFixHint is the fix text for a stale is_blocked flag. `bd doctor --fix`
+// runs the full recompute, so no separate verb is named.
+const blockedFixHint = "Run: bd doctor --fix"
+
 // CheckBlockedConsistencyWithStore reports issues and wisps whose denormalized
 // is_blocked flag disagrees with the dependency graph (bd-6dnrw.37). is_blocked
 // is derived state maintained by the local write paths and by a post-pull
@@ -54,6 +58,6 @@ func checkBlockedConsistencyWithStore(ctx context.Context, store *dolt.DoltStore
 		Status:  StatusWarning,
 		Message: fmt.Sprintf("%d issue/wisp row(s) have a stale is_blocked flag — 'bd ready' may hide ready work or show blocked work", stale),
 		Detail:  "is_blocked is derived from the dependency graph; a skipped post-pull recompute can leave it stale",
-		Fix:     "Run: bd doctor --fix (or 'bd recompute-blocked', which also works in embedded mode)",
+		Fix:     blockedFixHint,
 	}
 }

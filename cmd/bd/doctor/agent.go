@@ -215,7 +215,7 @@ func enrichLargeDatabase(dc DoctorCheck) agentEnrichment {
 		explanation: fmt.Sprintf("The database has accumulated many closed issues: %s. This may cause performance degradation in list/search operations. Pruning is optional and destructive.", dc.Message),
 		observed:    dc.Message,
 		expected:    "Closed issue count below configured threshold",
-		commands:    []string{"bd prune --older-than 90d"},
+		commands:    []string{"bd purge --older-than 90d"},
 		sourceFiles: []string{"cmd/bd/doctor/database.go:CheckDatabaseSize"},
 	}
 }
@@ -520,7 +520,7 @@ func enrichStaleClosedIssues(dc DoctorCheck) agentEnrichment {
 		explanation: fmt.Sprintf("Stale closed issues: %s. Old closed issues can be pruned to reduce database size and improve query performance.", dc.Message),
 		observed:    dc.Message + "\n" + dc.Detail,
 		expected:    "Closed issues are within acceptable age/count thresholds",
-		commands:    []string{"bd prune --older-than 90d"},
+		commands:    []string{"bd purge --older-than 90d"},
 		sourceFiles: []string{"cmd/bd/doctor/maintenance.go:CheckStaleClosedIssues"},
 	}
 }
@@ -650,7 +650,7 @@ func enrichOrphanedIssues(dc DoctorCheck) agentEnrichment {
 		explanation: fmt.Sprintf("Orphaned issues: %s. These issues are referenced in git commits (e.g. 'fix(bd-xyz): ...') but are still open. They may have been accidentally left open after the fix was committed.", dc.Message),
 		observed:    dc.Message + "\n" + dc.Detail,
 		expected:    "Issues referenced in commits are closed",
-		commands:    []string{"bd orphans", "bd close <issue-id>"},
+		commands:    []string{"bd close <issue-id>"},
 		sourceFiles: []string{"cmd/bd/doctor/git.go:CheckOrphanedIssues"},
 	}
 }

@@ -214,7 +214,8 @@ func setupDoctorBareParentWorktree(t *testing.T) (string, string) {
 // TestLargeDatabaseWarningRecommendsRealCommand pins the Large Database
 // remedy to a command that exists: the check used to recommend 'bd cleanup',
 // which is not a root-level command in this build (cleanup lives under
-// 'bd admin cleanup'); the operator-facing lifecycle command is 'bd prune'.
+// 'bd admin cleanup'); 'bd prune' was later deleted, so the remedy names
+// 'bd purge' (closed ephemeral beads) and 'bd gc'.
 func TestLargeDatabaseWarningRecommendsRealCommand(t *testing.T) {
 	dc := largeDatabaseWarning(6000, 5000)
 
@@ -224,7 +225,10 @@ func TestLargeDatabaseWarningRecommendsRealCommand(t *testing.T) {
 	if strings.Contains(dc.Fix, "bd cleanup") {
 		t.Fatalf("Large Database fix recommends nonexistent 'bd cleanup': %q", dc.Fix)
 	}
-	if !strings.Contains(dc.Fix, "bd prune") {
-		t.Fatalf("Large Database fix should recommend 'bd prune': %q", dc.Fix)
+	if !strings.Contains(dc.Fix, "bd purge --older-than 90d") {
+		t.Fatalf("Large Database fix should recommend 'bd purge --older-than 90d': %q", dc.Fix)
+	}
+	if !strings.Contains(dc.Fix, "bd gc") {
+		t.Fatalf("Large Database fix should name 'bd gc': %q", dc.Fix)
 	}
 }

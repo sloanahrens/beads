@@ -95,6 +95,14 @@ func runConventionsCheck(path string) error {
 	return nil
 }
 
+// Fix text for the conventions checks. None has a bd command that performs the
+// fix, so each states the condition to act on.
+const (
+	conventionsLintFix    = "Add the recommended sections to the open issues that fail the template check"
+	conventionsStaleFix   = "Review open issues with no activity for 14+ days and close or update each one"
+	conventionsOrphansFix = "Close the open issues whose IDs appear in commit messages (e.g. 'fix(bd-xyz): ...')"
+)
+
 // runConventionsLint checks open issues for missing template sections.
 // runConventionsLint's doctorCheck results are advisory (per the composite
 // comment above), but a MaxRows cap violation is a different kind of
@@ -152,7 +160,7 @@ func runConventionsLint() ([]doctorCheck, error) {
 		Name:     "conventions.lint",
 		Status:   statusWarning,
 		Message:  fmt.Sprintf("%d of %d open issues missing recommended sections", warningCount, len(issues)),
-		Fix:      "bd lint",
+		Fix:      conventionsLintFix,
 		Category: "Conventions",
 	}}, nil
 }
@@ -193,7 +201,7 @@ func runConventionsStale() []doctorCheck {
 		Name:     "conventions.stale",
 		Status:   statusWarning,
 		Message:  fmt.Sprintf("%d issues inactive for 14+ days", len(staleIssues)),
-		Fix:      "bd stale",
+		Fix:      conventionsStaleFix,
 		Category: "Conventions",
 	}}
 }
@@ -224,7 +232,7 @@ func runConventionsOrphans(path string) []doctorCheck {
 		Name:     "conventions.orphans",
 		Status:   statusWarning,
 		Message:  fmt.Sprintf("%d issues referenced in commits but still open", len(orphans)),
-		Fix:      "bd orphans",
+		Fix:      conventionsOrphansFix,
 		Category: "Conventions",
 	}}
 }

@@ -130,6 +130,10 @@ func CheckDuplicateIssues(path string, orchestratorMode bool, orchestratorThresh
 	return checkDuplicateIssuesDB(db, orchestratorMode, orchestratorThreshold)
 }
 
+// DuplicatesFixHint is the fix text for duplicate issues. Duplicates cannot be
+// auto-fixed; superseding one with its canonical issue closes it with a link.
+const DuplicatesFixHint = "Run 'bd supersede <id> --with <canonical>' on each duplicate to merge it into its canonical issue"
+
 // checkDuplicateIssuesDB is the core logic for CheckDuplicateIssues, operating
 // on a *sql.DB directly. This enables fast testing with branch-per-test isolation
 // instead of per-test database creation.
@@ -181,7 +185,7 @@ func checkDuplicateIssuesDB(db *sql.DB, orchestratorMode bool, orchestratorThres
 			Status:  "warning",
 			Message: fmt.Sprintf("%d duplicate issue(s) in %d group(s)", totalDuplicates, duplicateGroups),
 			Detail:  "Duplicates cannot be auto-fixed",
-			Fix:     "Run 'bd duplicates' to review and merge duplicates",
+			Fix:     DuplicatesFixHint,
 		}
 	}
 
