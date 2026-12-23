@@ -52,7 +52,7 @@
 ```bash
 # Find work
 bd ready --json                    # Unblocked issues
-bd stale --days 30 --json          # Forgotten issues
+bd list --status open --sort updated --reverse --json   # Oldest-touched open issues
 
 # Create and manage (ALWAYS include --description)
 bd create "Title" --description="Detailed context" -t bug|feature|task -p 0-4 --json
