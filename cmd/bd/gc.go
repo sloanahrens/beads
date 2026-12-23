@@ -23,7 +23,7 @@ var gcCmd = &cobra.Command{
 
 GC reclaims unreferenced storage only: it deletes no issues and rewrites no
 Dolt history. Deleting closed issues is a separate decision with its own
-commands (bd prune, bd purge); rewriting history is an offline procedure, not
+commands (bd purge); rewriting history is an offline procedure, not
 part of this command.
 
 Examples:

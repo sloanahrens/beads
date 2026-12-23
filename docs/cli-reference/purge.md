@@ -15,9 +15,6 @@ have no value once closed. This command removes them to reclaim storage.
 Deletes: issues, dependencies, labels, events, and comments for matching beads.
 Skips: pinned beads (protected).
 
-To delete closed non-ephemeral beads (regular tasks, features, bugs, etc.)
-use `bd prune` instead.
-
 For full Dolt storage reclaim after deleting many rows, follow with `bd flatten`
 so history can be collapsed and old chunks can be garbage-collected.
 

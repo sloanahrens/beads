@@ -69,4 +69,5 @@ bd update [id...] [flags]
       --title string                 New title
   -t, --type string                  New type (bug|feature|task|epic|chore|decision|spike|story|milestone); custom types require types.custom config; aliases: enhancement/feat→feature, dec/adr→decision
       --unset-metadata stringArray   Remove metadata key (repeatable, e.g., --unset-metadata team)
+      --untick                       Allow --acceptance to turn a ticked box into the same-text unticked box, which is refused by default
 ```

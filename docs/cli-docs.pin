@@ -12,4 +12,4 @@
 # behavior); that weakens the check, so the only committed value is a sha.
 #
 # This pin names the origin/main tip the pages were regenerated from.
-0239311cdbad25582d00776a7afa12a6c42691c5
+99c34dced202970213a7e3c397d8b5ecc39d324f
