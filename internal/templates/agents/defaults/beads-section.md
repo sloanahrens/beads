@@ -69,7 +69,7 @@ bd close bd-42 --reason "Completed" --json
 
 ### Lifecycle
 - `bd defer <id>` / `bd supersede <id>` for issue management
-- `bd stale` / `bd orphans` / `bd lint` for hygiene
+- `bd doctor` for hygiene
 - `bd human <id>` to flag for human decisions
 - `bd formula list` / `bd mol pour <name>` for structured workflows
 
