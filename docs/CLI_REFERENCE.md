@@ -1660,6 +1660,7 @@ bd update [id...] [flags]
       --title string                 New title
   -t, --type string                  New type (bug|feature|task|epic|chore|decision|spike|story|milestone); custom types require types.custom config; aliases: enhancement/feat→feature, dec/adr→decision
       --unset-metadata stringArray   Remove metadata key (repeatable, e.g., --unset-metadata team)
+      --untick                       Allow --acceptance to turn a ticked box into the same-text unticked box, which is refused by default
 ```
 
 ## Views & Reports:
@@ -4141,7 +4142,7 @@ Run Dolt garbage collection to reclaim disk space.
 
 GC reclaims unreferenced storage only: it deletes no issues and rewrites no
 Dolt history. Deleting closed issues is a separate decision with its own
-commands (bd prune, bd purge); rewriting history is an offline procedure, not
+commands (bd purge); rewriting history is an offline procedure, not
 part of this command.
 
 Examples:
@@ -4336,9 +4337,6 @@ have no value once closed. This command removes them to reclaim storage.
 
 Deletes: issues, dependencies, labels, events, and comments for matching beads.
 Skips: pinned beads (protected).
-
-To delete closed non-ephemeral beads (regular tasks, features, bugs, etc.)
-use `bd prune` instead.
 
 For full Dolt storage reclaim after deleting many rows, follow with `bd flatten`
 so history can be collapsed and old chunks can be garbage-collected.
