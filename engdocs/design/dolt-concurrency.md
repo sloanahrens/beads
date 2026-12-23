@@ -40,11 +40,14 @@ connection's `DOLT_COMMIT` include another connection's uncommitted working-set
 changes.
 
 1. **Every logical write group is one transaction that ends in `DOLT_COMMIT`.**
-   `BEGIN`, the writes (issue, labels, dependencies), `CALL DOLT_COMMIT('-Am',
-   msg)`, commit. The writes are atomic, no other connection can commit them, and
-   a rollback leaves no Dolt commit. The entry point is `RunInTransaction` in
-   `internal/storage/dolt`; role bodies are `…InTx` functions (see
-   [adding a role](../ADDING_AN_ISSUEOPS_ROLE.md)).
+   `BEGIN`, the writes, then the commit. A write group that goes through `withRetryTx`
+   (label and dependency add/remove, comment writes, single and batch issue create)
+   stages its named tables and runs `DOLT_COMMIT` with `-m` inside the transaction, so
+   no other connection can take its rows. `RunInTransaction` commits the SQL first and
+   publishes after, so its callers and the split publishers (`RecordProvenanceEvent`,
+   federation peer add, blocked-flag recompute) can have staged rows taken by another
+   writer's commit; this affects commit attribution only. Role bodies are `…InTx`
+   functions (see [adding a role](../ADDING_AN_ISSUEOPS_ROLE.md)).
 2. **Reads need no transaction.** A bare connection sees the latest committed
    state; inside a transaction the snapshot is consistent.
 3. **A batch is one long transaction** with a single `DOLT_COMMIT` at the end.
