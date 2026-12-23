@@ -331,28 +331,18 @@ bd migrate --yes
 
 ## Database maintenance
 
-As your project accumulates closed issues, the database grows. Manage size with these commands:
+Closed ephemeral beads (wisps and transient molecules) pile up quickly; `bd purge` clears them:
 
 ```bash
-# View compaction statistics
-bd admin compact --stats
-
-# Preview compaction candidates (30+ days closed)
-bd admin compact --analyze --json
-
-# Apply agent-generated summary
-bd admin compact --apply --id bd-42 --summary summary.txt
-
-# Immediately delete closed issues (CAUTION: permanent!)
-bd admin cleanup --force
+# Preview closed ephemeral beads that would be purged
+bd purge
+# Preview beads closed more than 30 days ago, with stats
+bd purge --older-than 30d --dry-run
+# Delete beads closed more than 30 days ago
+bd purge --older-than 30d --force
 ```
 
-**When to compact:**
-- Database file > 10MB with many old closed issues
-- After major project milestones when old issues are no longer relevant
-- Before archiving a project phase
-
-**Note:** Compaction is permanent graceful decay. Original content is discarded but recoverable via `bd restore <id>` (from the pre-compaction snapshot, with Dolt history as fallback).
+Purge deletes closed ephemeral beads permanently; pinned beads are skipped.
 
 ## Next steps
 
