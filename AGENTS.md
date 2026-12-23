@@ -105,7 +105,7 @@ cp -rf source dest          # NOT: cp -r source dest
 
 When you end a work session, follow "Session Completion" in the Beads block below. Before any push, run `make ci-pr-lint` and `make test` if code changed (`make test-icu-path` only if you need the ICU regex path), and file a P0 issue if a quality gate is broken. A town agent finishes with `gt done`; the landing worker merges, so never push to `main` yourself. Hand off with the next issue and a one-paragraph prompt for the next session.
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:bacef91e -->
+<!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:c245d6e3 -->
 ## Issue Tracking with bd (beads)
 
 **IMPORTANT**: This project uses **bd (beads)** for ALL issue tracking. Do NOT use markdown TODOs, task lists, or other tracking methods.
