@@ -32,6 +32,12 @@ const (
 	postLandJobKey       = "check"
 	postLandRunner       = "ci-aux"
 	postLandGateCommand  = "make gate"
+
+	// The integration job posts its own status, so a red integration run does
+	// not turn the gate's status, the rig's verdict on main, red.
+	postLandIntegrationJobKey  = "integration"
+	postLandIntegrationCommand = "make test-integration"
+	postLandIntegrationMinutes = "30"
 )
 
 // postLandWorkflow is the parsed workflow document plus the bytes it came from.
@@ -65,7 +71,7 @@ func readPostLandWorkflow(t *testing.T) postLandWorkflow {
 func TestPostLandWorkflowDefinition(t *testing.T) {
 	workflow := readPostLandWorkflow(t)
 
-	job := postLandOnlyJob(t, workflow.root)
+	job := postLandJob(t, workflow.root, postLandJobKey)
 
 	t.Run("name is post-land", func(t *testing.T) {
 		name := postLandField(workflow.root, "name")
@@ -174,6 +180,12 @@ func TestPostLandWorkflowDefinition(t *testing.T) {
 		}
 	})
 
+	t.Run("integration job runs apart from the gate, bounded", func(t *testing.T) {
+		for _, fault := range postLandIntegrationFaults(job, postLandJob(t, workflow.root, postLandIntegrationJobKey)) {
+			t.Error(fault)
+		}
+	})
+
 	t.Run("has no continue-on-error", func(t *testing.T) {
 		for _, path := range postLandContinueOnErrorPaths(workflow.root) {
 			t.Errorf("workflow sets continue-on-error at %s; a failed gate would still post a passing status", path)
@@ -188,6 +200,91 @@ func TestPostLandWorkflowDefinition(t *testing.T) {
 			t.Errorf("workflow defines credential-shaped key %q", key)
 		}
 	})
+}
+
+// postLandIntegrationFaults returns what is wrong with how the integration tier
+// is run beside the gate job: nil when the integration job is bounded, checks
+// out full history, runs exactly the tier, and neither job waits on or repeats
+// the other.
+func postLandIntegrationFaults(gate, integration *yaml.Node) []string {
+	var faults []string
+	if runsOn := postLandScalar(postLandField(integration, "runs-on")); runsOn != postLandRunner {
+		faults = append(faults, fmt.Sprintf("integration runs-on = %s, want %s", runsOn, postLandRunner))
+	}
+	if minutes := postLandScalar(postLandField(integration, "timeout-minutes")); minutes != postLandIntegrationMinutes {
+		faults = append(faults, fmt.Sprintf("integration timeout-minutes = %s, want %s", minutes, postLandIntegrationMinutes))
+	}
+	if postLandField(gate, "needs") != nil || postLandField(integration, "needs") != nil {
+		faults = append(faults, "a needs key ties the gate and integration jobs; neither may wait on the other")
+	}
+	for _, key := range []string{"if", "concurrency"} {
+		if postLandField(integration, key) != nil {
+			faults = append(faults, "integration has a "+key+" key, so a run can be skipped or replaced with no status")
+		}
+	}
+	depth, runs := "<absent>", []string{}
+	for _, step := range postLandSteps(integration) {
+		if uses := postLandField(step, "uses"); uses != nil && strings.HasPrefix(uses.Value, "actions/checkout@") {
+			depth = postLandScalar(postLandField(postLandField(step, "with"), "fetch-depth"))
+		}
+		if run := postLandField(step, "run"); run != nil {
+			runs = append(runs, strings.TrimSpace(run.Value))
+		}
+	}
+	if depth != "0" {
+		faults = append(faults, "integration checkout fetch-depth = "+depth+", want 0")
+	}
+	if want := []string{"git fetch --force --tags", postLandIntegrationCommand}; !reflect.DeepEqual(runs, want) {
+		faults = append(faults, fmt.Sprintf("integration runs %v, want %v", runs, want))
+	}
+	for _, step := range postLandSteps(gate) {
+		if strings.Contains(postLandScalar(postLandField(step, "run")), "test-integration") {
+			faults = append(faults, "the gate job runs the integration tier; its failure would turn the gate status red")
+		}
+	}
+	return faults
+}
+
+// TestPostLandIntegrationFaults breaks a scratch copy of the reviewed text one
+// way at a time and expects the matching fault.
+func TestPostLandIntegrationFaults(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(gate, integration *yaml.Node)
+		want   string
+	}{
+		{"reviewed text", func(_, _ *yaml.Node) {}, ""},
+		{"wrong runner", func(_, in *yaml.Node) { postLandSetScalar(in, "runs-on", "ci-base") }, "runs-on"},
+		{"no bound", func(_, in *yaml.Node) { postLandSetScalar(in, "timeout-minutes", "90") }, "timeout-minutes"},
+		{"integration waits on the gate", func(_, in *yaml.Node) { postLandSetScalar(in, "needs", "check") }, "needs key"},
+		{"gate waits on integration", func(gate, _ *yaml.Node) { postLandSetScalar(gate, "needs", "integration") }, "needs key"},
+		{"skipped by a condition", func(_, in *yaml.Node) { postLandSetScalar(in, "if", "false") }, "has a if key"},
+		{"replaceable run", func(_, in *yaml.Node) { postLandSetScalar(in, "concurrency", "one") }, "has a concurrency key"},
+		{"shallow checkout", func(_, in *yaml.Node) {
+			postLandSetScalar(postLandField(postLandSteps(in)[0], "with"), "fetch-depth", "1")
+		}, "fetch-depth"},
+		{"other command", func(_, in *yaml.Node) { postLandSetScalar(postLandSteps(in)[2], "run", "make test") }, "integration runs"},
+		{"tier in the gate job", func(gate, _ *yaml.Node) {
+			postLandSetScalar(postLandSteps(gate)[2], "run", postLandIntegrationCommand)
+		}, "gate job runs the integration tier"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			workflow := readPostLandWorkflow(t)
+			gate := postLandJob(t, workflow.root, postLandJobKey)
+			integration := postLandJob(t, workflow.root, postLandIntegrationJobKey)
+			tc.mutate(gate, integration)
+			faults := postLandIntegrationFaults(gate, integration)
+			if tc.want == "" {
+				if len(faults) != 0 {
+					t.Errorf("faults = %v, want none", faults)
+				}
+				return
+			}
+			if len(faults) != 1 || !strings.Contains(faults[0], tc.want) {
+				t.Errorf("faults = %v, want one naming %q", faults, tc.want)
+			}
+		})
+	}
 }
 
 // TestPostLandRefusesContinueOnError mutates a scratch copy of the reviewed
@@ -208,14 +305,14 @@ func TestPostLandRefusesContinueOnError(t *testing.T) {
 		{
 			name: "job level",
 			mutate: func(t *testing.T, root *yaml.Node) []string {
-				postLandSetScalar(postLandOnlyJob(t, root), "continue-on-error", "true")
+				postLandSetScalar(postLandJob(t, root, postLandJobKey), "continue-on-error", "true")
 				return []string{"jobs." + postLandJobKey + ".continue-on-error"}
 			},
 		},
 		{
 			name: "step level",
 			mutate: func(t *testing.T, root *yaml.Node) []string {
-				for i, step := range postLandSteps(postLandOnlyJob(t, root)) {
+				for i, step := range postLandSteps(postLandJob(t, root, postLandJobKey)) {
 					if run := postLandField(step, "run"); run != nil && strings.TrimSpace(run.Value) == postLandGateCommand {
 						postLandSetScalar(step, "continue-on-error", "true")
 						return []string{fmt.Sprintf("jobs.%s.steps[%d].continue-on-error", postLandJobKey, i)}
@@ -228,7 +325,7 @@ func TestPostLandRefusesContinueOnError(t *testing.T) {
 		{
 			name: "key set twice",
 			mutate: func(t *testing.T, root *yaml.Node) []string {
-				job := postLandOnlyJob(t, root)
+				job := postLandJob(t, root, postLandJobKey)
 				postLandSetScalar(job, "continue-on-error", "true")
 				postLandSetScalar(job, "continue-on-error", "false")
 				return []string{"jobs." + postLandJobKey + ".continue-on-error"}
@@ -315,19 +412,20 @@ func postLandField(mapping *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
-// postLandOnlyJob returns the workflow's single job, failing the test when the
-// jobs mapping does not hold exactly postLandJobKey.
-func postLandOnlyJob(t *testing.T, root *yaml.Node) *yaml.Node {
+// postLandJob returns the workflow's job named key, failing the test when the
+// jobs mapping does not hold exactly the gate job and the integration job.
+func postLandJob(t *testing.T, root *yaml.Node, key string) *yaml.Node {
 	t.Helper()
 
 	jobs := postLandField(root, "jobs")
 	if jobs == nil || jobs.Kind != yaml.MappingNode {
 		t.Fatalf("workflow has no jobs mapping")
 	}
-	if keys := postLandMappingKeys(jobs); len(keys) != 1 || keys[0] != postLandJobKey {
-		t.Fatalf("workflow jobs = %v, want exactly one job %q", keys, postLandJobKey)
+	want := []string{postLandJobKey, postLandIntegrationJobKey}
+	if keys := postLandMappingKeys(jobs); !reflect.DeepEqual(keys, want) {
+		t.Fatalf("workflow jobs = %v, want exactly %v", keys, want)
 	}
-	return jobs.Content[1]
+	return postLandField(jobs, key)
 }
 
 // postLandContinueOnErrorPaths returns the dotted path of every
