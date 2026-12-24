@@ -53,5 +53,7 @@ jobs:
           fetch-depth: 0
       - name: Fetch tags
         run: git fetch --force --tags
+      - name: Pull the Dolt image
+        run: ./scripts/ci/pull-dolt-image.sh
       - name: Integration tier
         run: make test-integration

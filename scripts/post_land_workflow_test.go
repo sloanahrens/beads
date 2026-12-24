@@ -37,6 +37,9 @@ const (
 	// not turn the gate's status, the rig's verdict on main, red.
 	postLandIntegrationJobKey  = "integration"
 	postLandIntegrationCommand = "make test-integration"
+	// The container suites fail, not skip, when the runner holds another tag of
+	// the Dolt image, so the job pulls the pinned one first.
+	postLandDoltPullCommand    = "./scripts/ci/pull-dolt-image.sh"
 	postLandIntegrationMinutes = "30"
 )
 
@@ -234,7 +237,7 @@ func postLandIntegrationFaults(gate, integration *yaml.Node) []string {
 	if depth != "0" {
 		faults = append(faults, "integration checkout fetch-depth = "+depth+", want 0")
 	}
-	if want := []string{"git fetch --force --tags", postLandIntegrationCommand}; !reflect.DeepEqual(runs, want) {
+	if want := []string{"git fetch --force --tags", postLandDoltPullCommand, postLandIntegrationCommand}; !reflect.DeepEqual(runs, want) {
 		faults = append(faults, fmt.Sprintf("integration runs %v, want %v", runs, want))
 	}
 	for _, step := range postLandSteps(gate) {
@@ -263,7 +266,8 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 		{"shallow checkout", func(_, in *yaml.Node) {
 			postLandSetScalar(postLandField(postLandSteps(in)[0], "with"), "fetch-depth", "1")
 		}, "fetch-depth"},
-		{"other command", func(_, in *yaml.Node) { postLandSetScalar(postLandSteps(in)[2], "run", "make test") }, "integration runs"},
+		{"no image pull", func(_, in *yaml.Node) { postLandSetScalar(postLandSteps(in)[2], "run", "true") }, "integration runs"},
+		{"other command", func(_, in *yaml.Node) { postLandSetScalar(postLandSteps(in)[3], "run", "make test") }, "integration runs"},
 		{"tier in the gate job", func(gate, _ *yaml.Node) {
 			postLandSetScalar(postLandSteps(gate)[2], "run", postLandIntegrationCommand)
 		}, "gate job runs the integration tier"},
