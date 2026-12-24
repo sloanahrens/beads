@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/steveyegge/beads/backend/conformance"
+	"github.com/steveyegge/beads/internal/workapi"
 )
 
 // The Reader contract, wired at the unit-of-work backend. This is the one
@@ -203,11 +204,25 @@ func newUOWReaderFixture(t *testing.T, provider UnitOfWorkProvider, prefix strin
 		CreateIssue:   kit.CreateIssue,
 		CreateWisp:    kit.CreateWisp,
 		AddDependency: kit.AddDependency,
-		// Not on the kit; see the same note in the server-backed wiring.
+		// Not on the kit; see the same note in the server-backed wiring. The
+		// plane is resolved inside the same unit of work, the way the server
+		// wiring's store.AddIssueComment picks it: a wisp's comment goes to the
+		// wisp plane, not the durable one.
 		AddComment: func(ctx context.Context, issueID, author, text string) error {
 			return RunTx(ctx, provider, func(ctx context.Context, uw UnitOfWork) (string, error) {
-				_, err := uw.CommentUseCase().AddCommentToIssue(ctx, issueID, author, text)
-				return "bd: comment " + issueID, err
+				issue, isWisp, err := workapi.GetIssueOrWisp(ctx, workapi.NewUOWDetailSource(uw), issueID)
+				if err != nil {
+					return "", err
+				}
+				if isWisp {
+					_, err = uw.CommentUseCase().AddCommentToWisp(ctx, issue.ID, author, text)
+				} else {
+					_, err = uw.CommentUseCase().AddCommentToIssue(ctx, issue.ID, author, text)
+				}
+				if err != nil {
+					return "", err
+				}
+				return "bd: comment " + issue.ID, nil
 			})
 		},
 	}

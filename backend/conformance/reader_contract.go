@@ -112,7 +112,8 @@ type ReaderFixture struct {
 	// AddDependency seeds one edge and recomputes the source's blocked state,
 	// which is what makes the ready and --ready queries answer differently.
 	AddDependency func(context.Context, *types.Dependency, string) error
-	// AddComment puts one comment on a durable issue.
+	// AddComment puts one comment on an issue in the plane that holds it,
+	// durable or wisp.
 	AddComment func(ctx context.Context, issueID, author, text string) error
 }
 
