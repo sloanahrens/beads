@@ -106,6 +106,11 @@ func TestGetIssueDetailsBatchStatementCountIsFixed(t *testing.T) {
 	}, "tester"); err != nil {
 		t.Fatalf("wisp dependency: %v", err)
 	}
+	// The wisp carries a comment too: its count and comment rows must come from
+	// wisp_comments, the plane the single-id reads use (be-bpkt).
+	if _, err := store.AddIssueComment(ctx, wisp.ID, "tester", "a comment for the wisp"); err != nil {
+		t.Fatalf("wisp comment: %v", err)
+	}
 
 	small := append([]string{wisp.ID}, seedIssues(t, "batchcount-small", smallSize, blocker.ID)...)
 	large := append([]string{wisp.ID}, seedIssues(t, "batchcount-large", largeSize, blocker.ID)...)
