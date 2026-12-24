@@ -217,6 +217,11 @@ func postLandIntegrationFaults(gate, integration *yaml.Node) []string {
 	if postLandField(gate, "needs") != nil || postLandField(integration, "needs") != nil {
 		faults = append(faults, "a needs key ties the gate and integration jobs; neither may wait on the other")
 	}
+	for _, key := range []string{"if", "concurrency"} {
+		if postLandField(integration, key) != nil {
+			faults = append(faults, "integration has a "+key+" key, so a run can be skipped or replaced with no status")
+		}
+	}
 	depth, runs := "<absent>", []string{}
 	for _, step := range postLandSteps(integration) {
 		if uses := postLandField(step, "uses"); uses != nil && strings.HasPrefix(uses.Value, "actions/checkout@") {
@@ -253,6 +258,8 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 		{"no bound", func(_, in *yaml.Node) { postLandSetScalar(in, "timeout-minutes", "90") }, "timeout-minutes"},
 		{"integration waits on the gate", func(_, in *yaml.Node) { postLandSetScalar(in, "needs", "check") }, "needs key"},
 		{"gate waits on integration", func(gate, _ *yaml.Node) { postLandSetScalar(gate, "needs", "integration") }, "needs key"},
+		{"skipped by a condition", func(_, in *yaml.Node) { postLandSetScalar(in, "if", "false") }, "has a if key"},
+		{"replaceable run", func(_, in *yaml.Node) { postLandSetScalar(in, "concurrency", "one") }, "has a concurrency key"},
 		{"shallow checkout", func(_, in *yaml.Node) {
 			postLandSetScalar(postLandField(postLandSteps(in)[0], "with"), "fetch-depth", "1")
 		}, "fetch-depth"},
