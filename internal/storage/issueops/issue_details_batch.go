@@ -69,6 +69,9 @@ func GetIssueDetailsBatchInTx(ctx context.Context, tx DBTX, req storage.IssueDet
 	if err := readBatchCounts(ctx, tx, ids, out); err != nil {
 		return nil, fmt.Errorf("issue details batch: counts: %w", err)
 	}
+	if err := readBatchCommentCounts(ctx, tx, permIDs, wispIDs, out); err != nil {
+		return nil, fmt.Errorf("issue details batch: comment counts: %w", err)
+	}
 
 	if req.IncludeDependents {
 		if err := readBatchDependents(ctx, tx, ids, out); err != nil {
@@ -222,8 +225,8 @@ func readBatchDependencies(ctx context.Context, tx DBTX, permIDs, wispIDs []stri
 	return nil
 }
 
-// readBatchCounts fills the three cardinalities for every id, each with the
-// scope its single-id sibling uses.
+// readBatchCounts fills the dependency and dependent cardinalities for every
+// id, each with the scope its single-id sibling uses.
 func readBatchCounts(ctx context.Context, tx DBTX, ids []string, out *storage.IssueDetailsBatch) error {
 	// CountDependencies sums `dependencies` and `wisp_dependencies` for every
 	// id, whichever plane the id lives in.
@@ -238,11 +241,18 @@ func readBatchCounts(ctx context.Context, tx DBTX, ids []string, out *storage.Is
 			return err
 		}
 	}
-	// CountIssueComments counts `comments` only — including for a wisp id,
-	// which is the single-id read's scope and therefore the one this must
-	// reproduce (be-2wkz: the batch answer is byte-identical to the per-id
-	// one, quirks included).
-	return addGroupedCounts(ctx, tx, "comments", "issue_id", ids, out.CommentCounts)
+	return nil
+}
+
+// readBatchCommentCounts fills the comment count for every id from the plane
+// its single-id sibling reads: a wisp id counts `wisp_comments`, every other id
+// counts `comments`, the same routing GetIssueComments applies (be-bpkt). The
+// wisp partition decides, so the statement count is one per table per chunk.
+func readBatchCommentCounts(ctx context.Context, tx DBTX, permIDs, wispIDs []string, out *storage.IssueDetailsBatch) error {
+	if err := addGroupedCounts(ctx, tx, "comments", "issue_id", permIDs, out.CommentCounts); err != nil {
+		return err
+	}
+	return addGroupedCounts(ctx, tx, "wisp_comments", "issue_id", wispIDs, out.CommentCounts)
 }
 
 // addGroupedCounts adds one table's per-id counts into into, summing with any
