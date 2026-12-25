@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -210,7 +211,17 @@ func WithDatabaseSelector(fn DatabaseSelector) MigrateLockOption {
 // server session. Embedded Dolt intentionally uses bare MigrateUp because it
 // relies on the embedded driver's file/concurrency controls instead of
 // sql-server session locks.
+//
+// When BD_SCHEMA_INIT_LOG is set, the call is recorded; see migrateUpWithLockLogged.
 func MigrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string, opts ...MigrateLockOption) (applied int, err error) {
+	if logPath := os.Getenv(schemaInitLogEnv); logPath != "" {
+		return migrateUpWithLockLogged(ctx, conn, databaseName, logPath, os.Getenv(schemaInitPackageEnv), opts...)
+	}
+	return migrateUpWithLock(ctx, conn, databaseName, opts...)
+}
+
+// migrateUpWithLock is MigrateUpWithLock without the schema-init log.
+func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string, opts ...MigrateLockOption) (applied int, err error) {
 	var o migrateLockOptions
 	for _, opt := range opts {
 		opt(&o)
@@ -303,6 +314,79 @@ func MigrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 		applied, err = MigrateUp(ctx, conn)
 	}
 	return applied, err
+}
+
+// BD_SCHEMA_INIT_LOG names a file that records each MigrateUpWithLock call that
+// enters with no applied migration: one "<package>\t<ms>\t<failed>" line, the
+// package from BD_SCHEMA_INIT_PACKAGE or "-". BD_, not BEADS_: bdEnv drops BEADS_.
+const (
+	schemaInitLogEnv     = "BD_SCHEMA_INIT_LOG"
+	schemaInitPackageEnv = "BD_SCHEMA_INIT_PACKAGE"
+)
+
+// migrateUpWithLockLogged reads the entry state before the call applies
+// anything. An unreadable entry state warns and writes no line; a failed write
+// warns and never changes the result.
+func migrateUpWithLockLogged(ctx context.Context, conn *sql.Conn, databaseName, logPath, pkg string, opts ...MigrateLockOption) (int, error) {
+	var o migrateLockOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	start := time.Now()
+	empty, entryErr := schemaInitEntryEmpty(ctx, conn, databaseName, o.databaseSelector)
+	if entryErr != nil {
+		fmt.Fprintf(os.Stderr, "warning: %s: %v\n", schemaInitLogEnv, entryErr)
+	}
+	applied, err := migrateUpWithLock(ctx, conn, databaseName, opts...)
+	if empty {
+		if logErr := appendSchemaInitLine(logPath, pkg, time.Since(start), err != nil); logErr != nil {
+			fmt.Fprintf(os.Stderr, "warning: %s: %v\n", schemaInitLogEnv, logErr)
+		}
+	}
+	return applied, err
+}
+
+// schemaInitEntryEmpty reports whether databaseName has no applied migration.
+// A missing database has none. Otherwise the session is put on the database
+// through the selector, the same USE the convergence probe issues, and the
+// version is read; a session that cannot be put on it is an error.
+func schemaInitEntryEmpty(ctx context.Context, conn *sql.Conn, databaseName string, selector DatabaseSelector) (bool, error) {
+	var exists int
+	if err := conn.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?", databaseName,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("probing database %q existence: %w", databaseName, err)
+	}
+	if exists == 0 {
+		return true, nil
+	}
+	onTarget, _, err := selectTargetDatabase(ctx, conn, databaseName, selector)
+	if err == nil && !onTarget {
+		err = fmt.Errorf("session is not on database %q and no selector was given", databaseName)
+	}
+	if err != nil {
+		return false, err
+	}
+	version, err := CurrentVersion(ctx, conn)
+	if err != nil {
+		return false, err
+	}
+	return version == 0, nil
+}
+
+// appendSchemaInitLine appends one line to path. Tabs and newlines in pkg
+// become spaces, so a call is always exactly one line.
+func appendSchemaInitLine(path, pkg string, elapsed time.Duration, failed bool) error {
+	if pkg == "" {
+		pkg = "-"
+	}
+	pkg = strings.NewReplacer("\t", " ", "\r", " ", "\n", " ").Replace(pkg)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(f, "%s\t%d\t%t\n", pkg, elapsed.Milliseconds(), failed)
+	return errors.Join(err, f.Close())
 }
 
 // consumeIfCurrentIncarnation validates and atomically consumes c. All probes

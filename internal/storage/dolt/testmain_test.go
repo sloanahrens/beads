@@ -44,6 +44,9 @@ func isHelperSubprocess() bool {
 }
 
 func TestMain(m *testing.M) {
+	// Attribute schema inits in this package's in-process tests to it in the
+	// BD_SCHEMA_INIT_LOG line.
+	os.Setenv("BD_SCHEMA_INIT_PACKAGE", "github.com/steveyegge/beads/internal/storage/dolt")
 	os.Exit(testMainInner(m))
 }
 

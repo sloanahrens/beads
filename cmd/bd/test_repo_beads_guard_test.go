@@ -57,6 +57,9 @@ func runTestsAndSweep(m testRunner) int {
 // Guardrail: ensure the cmd/bd test suite does not touch the real repo .beads state.
 // Disable with BEADS_TEST_GUARD_DISABLE=1 (useful when running tests while actively using beads).
 func TestMain(m *testing.M) {
+	// Attribute schema inits in this package and in the bd subprocesses it
+	// starts (bdEnv keeps BD_ variables) in the BD_SCHEMA_INIT_LOG line.
+	os.Setenv("BD_SCHEMA_INIT_PACKAGE", "github.com/steveyegge/beads/cmd/bd")
 	// Delegate to testMainInner so defers run before os.Exit.
 	os.Exit(testMainInner(m))
 }
