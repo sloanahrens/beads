@@ -52,7 +52,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"github.com/steveyegge/beads"
 	"github.com/steveyegge/beads/internal/config"
 	"github.com/steveyegge/beads/internal/storage"
@@ -416,21 +415,6 @@ func (e *parityEnv) setFlags(cmd *cobra.Command, kv map[string]string) {
 			e.t.Fatalf("set --%s=%q: %v", name, value, err)
 		}
 	}
-}
-
-func resetCommandFlagsToDefaults(cmd *cobra.Command) {
-	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		switch v := f.Value.(type) {
-		case *closeReasonFlagValue:
-			// Accumulating flag: Set appends, so it cannot be reset by Set.
-			v.values = nil
-		case pflag.SliceValue:
-			_ = v.Replace(nil)
-		default:
-			_ = f.Value.Set(f.DefValue)
-		}
-		f.Changed = false
-	})
 }
 
 // seed creates an issue directly through the store (bypassing the CLI) so
