@@ -1,5 +1,7 @@
 //go:build js && wasm
 
+// Not compiled or run by any town check: nothing builds for js/wasm, so a
+// break here goes unnoticed. Kept so that merges from upstream stay clean.
 package hooks
 
 import (
