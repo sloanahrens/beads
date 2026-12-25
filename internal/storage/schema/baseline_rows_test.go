@@ -13,7 +13,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// fakeRows is a rowSource whose Columns, ColumnTypes, Scan and Err can fail.
+// fakeRows is a rowSource whose Columns, ColumnTypes, Scan, Err and Close can fail.
 type fakeRows struct {
 	cols     []string
 	colErr   error
@@ -23,6 +23,7 @@ type fakeRows struct {
 	pos      int
 	scanErr  error
 	err      error
+	closeErr error
 }
 
 func (f *fakeRows) Columns() ([]string, error) { return f.cols, f.colErr }
@@ -48,6 +49,8 @@ func (f *fakeRows) Scan(dest ...any) error {
 }
 
 func (f *fakeRows) Err() error { return f.err }
+
+func (f *fakeRows) Close() error { return f.closeErr }
 
 // rowColumnTypes builds real *sql.ColumnType values from sqlmock metadata.
 func rowColumnTypes(t *testing.T, cols ...*sqlmock.Column) []*sql.ColumnType {
@@ -83,6 +86,7 @@ func TestBaselineRowsRefusesPartialTable(t *testing.T) {
 		{"column type count mismatch", "config", &fakeRows{cols: []string{"id", "name"}, types: oneType}, false, "reading rows of config: column types: got 1, want 2"},
 		{"scan fails", "config", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}, scanErr: errBoom}, false, "reading rows of config: boom"},
 		{"row error fails", "config", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}, err: errBoom}, false, "reading rows of config: boom"},
+		{"close fails after a full read", "config", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}, closeErr: errBoom}, false, "reading rows of config: boom"},
 		{"table outside the allowed list has rows", "issues", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}}, false, "baseline: table issues has rows; a baseline is generated from a database built empty by the migrations"},
 	}
 	for _, tc := range cases {
@@ -140,9 +144,39 @@ func TestBaselineRowsSameBytesInAnyOrder(t *testing.T) {
 	if out1.String() != out2.String() {
 		t.Fatalf("two row orders differ:\n%s\nVS\n%s", out1.String(), out2.String())
 	}
-	want := "INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES ('1', '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'01', 'a''\\n');\n" +
-		"INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES ('2', '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'00ff', 'b');\n"
+	want := "INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES (1, '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'01', 'a''\\n');\n" +
+		"INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES (2, '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'00ff', 'b');\n"
 	if out1.String() != want {
 		t.Fatalf("writeTableRows() = %q, want %q", out1.String(), want)
+	}
+}
+
+// TestBaselineRowsSQLForms writes one row with each kind of value in the SQL
+// form of its column type: NULL, numbers as bytes or Go ints (signed or
+// UNSIGNED) unquoted, binary as hex, text quoted, DATETIME as the fixed time,
+// and POINT, which is not a number, quoted.
+func TestBaselineRowsSQLForms(t *testing.T) {
+	t.Parallel()
+	types := rowColumnTypes(t,
+		sqlmock.NewColumn("nil").OfType("TEXT", ""),
+		sqlmock.NewColumn("bytes").OfType("INT", int64(0)),
+		sqlmock.NewColumn("big").OfType("BIGINT", int64(0)),
+		sqlmock.NewColumn("unsigned").OfType("UNSIGNED INT", int64(0)),
+		sqlmock.NewColumn("body").OfType("VARBINARY", []byte{}),
+		sqlmock.NewColumn("note").OfType("TEXT", ""),
+		sqlmock.NewColumn("at").OfType("DATETIME", time.Time{}),
+		sqlmock.NewColumn("pt").OfType("POINT", []byte{}),
+	)
+	cols := []string{"nil", "bytes", "big", "unsigned", "body", "note", "at", "pt"}
+	src := &fakeRows{cols: cols, types: types, rows: [][]any{
+		{nil, []byte("42"), int64(-7), []byte("4294967295"), []byte{0xab}, "it's", time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC), []byte("1")},
+	}}
+	var out bytes.Buffer
+	if err := writeTableRows(&out, "config", src); err != nil {
+		t.Fatalf("writeTableRows() error = %v", err)
+	}
+	want := "INSERT INTO `config` (`nil`, `bytes`, `big`, `unsigned`, `body`, `note`, `at`, `pt`) VALUES (NULL, 42, -7, 4294967295, X'ab', 'it''s', '2000-01-01 00:00:00', '1');\n"
+	if out.String() != want {
+		t.Fatalf("writeTableRows() = %q, want %q", out.String(), want)
 	}
 }
