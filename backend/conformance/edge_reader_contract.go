@@ -129,20 +129,20 @@ func RunEdgeReaderDistinguishesNoEdgesFromNoAnchor(t *testing.T, ctx context.Con
 //
 // This is the sharpest difference from Relations, which drops such an edge
 // because it has no far end to hydrate. Two flavors are seeded — an
-// "external:" reference and a dangling id in another repository's prefix —
-// because they take different typed target columns.
+// "external:" reference and a dangling id carrying no prefix — because the add
+// path allows both where a bare cross-prefix target is refused (be-39t0).
 func RunEdgeReaderReturnsTargetsVerbatim(t *testing.T, ctx context.Context, fixture EdgeReaderFixture) {
 	t.Helper()
 	anchor := fixture.IssuePrefix + "-verbatim-src"
 	external := "external:" + fixture.IssuePrefix + "-verbatim-ext"
-	foreign := "zzforeign-" + fixture.IssuePrefix + "-verbatim"
+	foreign := "zzforeign" + fixture.IssuePrefix + "verbatim"
 	seedEdgeReaderIssues(t, ctx, fixture, anchor)
 	seedEdgeReaderEdge(t, ctx, fixture, anchor, external, types.DepRelated)
 	seedEdgeReaderEdge(t, ctx, fixture, anchor, foreign, types.DepRelated)
 
 	result := readEdges(t, ctx, fixture, publicops.EdgeReadRequest{IDs: []string{anchor}})
 	assertEdgeReaderMissing(t, result, anchor, false)
-	// Sorted by target id, and "external:..." sorts before "zzforeign-...".
+	// Sorted by target id, and "external:..." sorts before "zzforeign...".
 	assertEdgeReaderEdgeTargets(t, result, anchor, external, foreign)
 }
 

@@ -210,21 +210,21 @@ func RunBlockingAnnotatorOrdersAndCollapsesEachList(t *testing.T, ctx context.Co
 // blockingannotator.go:117-123: a blocker this database holds no row for still
 // blocks, because an unreadable status is not `closed`.
 //
-// Two flavors are seeded — an `external:` reference and a dangling id in another
-// repository's prefix — because they take different typed target columns. The
-// case exists so that "we could not find the blocker, so the work is ready" can
-// never be introduced as an optimization.
+// Two flavors are seeded — an `external:` reference and a dangling id carrying
+// no prefix — because the add path allows both where a bare cross-prefix target
+// is refused (be-39t0). The case exists so that "we could not find the blocker,
+// so the work is ready" can never be introduced as an optimization.
 func RunBlockingAnnotatorCountsAnUnresolvableBlockerAsOpen(t *testing.T, ctx context.Context, fixture BlockingAnnotatorFixture) {
 	t.Helper()
 	blocked := fixture.IssuePrefix + "-ghostblocker-src"
 	external := "external:" + fixture.IssuePrefix + "-ghostblocker-ext"
-	foreign := "zzforeign-" + fixture.IssuePrefix + "-ghostblocker"
+	foreign := "zzforeign" + fixture.IssuePrefix + "ghostblocker"
 	seedBlockingIssues(t, ctx, fixture, blocked)
 	seedBlockingEdge(t, ctx, fixture, blocked, external, types.DepBlocks)
 	seedBlockingEdge(t, ctx, fixture, blocked, foreign, types.DepBlocks)
 
 	result := annotateBlocking(t, ctx, fixture, publicops.BlockingRequest{IDs: []string{blocked}})
-	// Ascending by id, and "external:..." sorts before "zzforeign-...".
+	// Ascending by id, and "external:..." sorts before "zzforeign...".
 	assertBlockedBy(t, result, blocked, external, foreign)
 }
 
