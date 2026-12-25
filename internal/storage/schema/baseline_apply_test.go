@@ -79,6 +79,7 @@ func TestBaselineApplyEmptyDatabase(t *testing.T) {
 		expectBaselineExecs(m, baselineSQL)
 		expectBaselineRestore(m)
 		expectBaselineCommit(m)
+		expectBaselinePendingProbe(m, false)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
 		expectNoMigrationWorkNeeded(m)
 	}, WithBaseline())
@@ -103,6 +104,7 @@ func TestBaselineApplyShortManifestSeedsWithoutEvents(t *testing.T) {
 		expectBaselineExecs(mock, "SELECT 1;")
 		expectBaselineRestore(mock)
 		expectBaselineCommit(mock)
+		expectBaselinePendingProbe(mock, false)
 		expectIgnorePatternSeedNoop(mock, LatestVersion())
 		expectNoMigrationWorkNeeded(mock)
 	}, withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: manifest})); err != nil {
@@ -139,6 +141,7 @@ func TestBaselineApplySkipsToMigrations(t *testing.T) {
 				if tc.use {
 					expectBaselineProbe(m, tc.table)
 				}
+				expectBaselinePendingProbe(m, false)
 				expectIgnorePatternSeedNoop(m, LatestVersion())
 				expectNoMigrationWorkNeeded(m)
 			}, opts...)
@@ -234,6 +237,7 @@ func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
 		expectBaselineExecs(m, "SELECT 1;")
 		expectBaselineRestore(m)
 		expectBaselineCommit(m)
+		expectBaselinePendingProbe(m, false)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
 		expectNoMigrationWorkNeeded(m)
 	}, prep(healCap, nil), withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); err != nil {

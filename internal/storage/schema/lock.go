@@ -287,6 +287,9 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 			}
 		}
 	}
+	if probeErr := refuseBaselinePending(ctx, conn, ""); probeErr != nil {
+		return 0, probeErr
+	}
 
 	applied, err = MigrateUp(ctx, conn)
 	var dirtyErr *DirtyTablesError
