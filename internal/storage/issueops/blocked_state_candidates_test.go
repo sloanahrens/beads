@@ -131,12 +131,12 @@ func TestRecomputeIsBlockedAllClosedIdsRunsNoCorrelatedStatement(t *testing.T) {
 	}
 }
 
-// TestRecomputeIsBlockedMarkReceivesOnlyOpenCandidateIds: a batch of 50 closed
-// wisps and 2 open ones must reach the mark UPDATE as those 2 ids only, and the
-// UPDATE's own rows-affected is what counts both of them as now blocked.
+// TestRecomputeIsBlockedMarkReceivesOnlyOpenCandidateIds: 48 closed wisps and 2
+// open ones (one blockedRecomputeBatchSize batch) must reach the mark UPDATE as
+// those 2 ids only, and the UPDATE's rows-affected counts both as now blocked.
 func TestRecomputeIsBlockedMarkReceivesOnlyOpenCandidateIds(t *testing.T) {
 	var ids []string
-	for i := 0; i < 50; i++ {
+	for i := 0; i < 48; i++ {
 		ids = append(ids, fmt.Sprintf("w-closed-%02d", i))
 	}
 	ids = append(ids, "w-open-1", "w-open-2")
@@ -315,6 +315,80 @@ func TestBlockedCandidateSQLSelectsOnlyCheapPredicates(t *testing.T) {
 			if !strings.Contains(query, target.alias+".id IN (%s)") {
 				t.Errorf("%s/%s candidate select does not filter by id: %s", target.table, name, query)
 			}
+		}
+	}
+}
+
+// TestBlockedRecomputeStatementsAreBounded: both runners walk 120 ids in batches
+// of at most 50, so no statement carries more and each id is read once.
+func TestBlockedRecomputeStatementsAreBounded(t *testing.T) {
+	t.Parallel()
+	ids := make([]string, 120)
+	for i := range ids {
+		ids[i] = fmt.Sprint(i)
+	}
+	for _, withUnmark := range []bool{true, false} {
+		rec, mock := newCountingBlockedMock(t)
+		for start := 0; start < len(ids); start += 50 {
+			batch := ids[start:min(start+50, len(ids))]
+			expectCandidateSelect(mock, "issues", "i", batch...)
+			mock.ExpectExec(regexp.QuoteMeta("UPDATE issues i SET i.is_blocked = 1")).WillReturnResult(sqlmock.NewResult(0, 1))
+			if withUnmark {
+				expectCandidateSelect(mock, "issues", "i")
+			}
+		}
+		var err error
+		if withUnmark {
+			_, err = runMarkUnmarkBatchedInTx(context.Background(), rec, issuesBlockedTarget, markBlockedTemplateForIssues(), unmarkBlockedTemplateForIssues(), ids)
+		} else {
+			_, err = runMarkBatchedInTx(context.Background(), rec, issuesBlockedTarget, markBlockedTemplateForIssues(), ids)
+		}
+		if err != nil {
+			t.Fatalf("runner: %v", err)
+		}
+
+		read := map[any]bool{}
+		for _, s := range rec.statements {
+			if len(s.args) > 50 {
+				t.Fatalf("statement carries %d ids, want at most 50:%s", len(s.args), rec.describe())
+			}
+			if s.kind != "query" || !strings.Contains(s.query, "is_blocked = 0") {
+				continue
+			}
+			for _, a := range s.args {
+				if read[a] {
+					t.Fatalf("id %v read twice by mark candidate selects:%s", a, rec.describe())
+				}
+				read[a] = true
+			}
+		}
+		if len(read) != len(ids) {
+			t.Fatalf("mark candidate selects read %d ids, want %d", len(read), len(ids))
+		}
+	}
+}
+
+// TestBlockedRecomputeLaterBatchErrorsWrap: a candidate select or mark UPDATE
+// that fails in a later batch still returns its wrapped error.
+func TestBlockedRecomputeLaterBatchErrorsWrap(t *testing.T) {
+	t.Parallel()
+	ids := make([]string, 60) // a full batch of 50, then 10
+	sentinel := errors.New("later batch failed")
+	for _, failUpdate := range []bool{false, true} {
+		rec, mock := newCountingBlockedMock(t)
+		expectCandidateSelect(mock, "issues", "i") // batch 1 mark candidates
+		expectCandidateSelect(mock, "issues", "i") // batch 1 unmark candidates
+		want := "mark candidates"
+		if failUpdate {
+			expectCandidateSelect(mock, "issues", "i", ids[50:]...)
+			mock.ExpectExec(regexp.QuoteMeta("UPDATE issues i SET i.is_blocked = 1")).WillReturnError(sentinel)
+			want = "recompute is_blocked (mark)"
+		} else {
+			mock.ExpectQuery(regexp.QuoteMeta("SELECT i.id FROM issues i")).WillReturnError(sentinel)
+		}
+		_, err := runMarkUnmarkBatchedInTx(context.Background(), rec, issuesBlockedTarget, markBlockedTemplateForIssues(), unmarkBlockedTemplateForIssues(), ids)
+		if !errors.Is(err, sentinel) || !strings.Contains(err.Error(), want) {
+			t.Fatalf("failUpdate=%v: err = %v, want the wrapped later-batch error naming %q", failUpdate, err, want)
 		}
 	}
 }
