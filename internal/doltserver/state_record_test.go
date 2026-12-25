@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -56,6 +57,34 @@ func TestServerState_RecordStopsOnWriteError(t *testing.T) {
 				t.Fatalf("writes attempted = %d, want %d", writes, tc.wantWrites)
 			}
 		})
+	}
+}
+
+// TestServerState_AdoptedRecordFailureKeepsServerRunning checks that when recording an
+// adopted server fails after its port file is written, both state files are removed,
+// the error says the server is still running, and the server is not killed (the adopted
+// server is externally managed or shared, so it has no abandon path).
+func TestServerState_AdoptedRecordFailureKeepsServerRunning(t *testing.T) {
+	t.Parallel()
+	beadsDir := t.TempDir()
+	errDisk := errors.New("disk full")
+	write := func(path string, data []byte) error {
+		if path == pidPath(beadsDir) {
+			return errDisk
+		}
+		return os.WriteFile(path, data, 0600)
+	}
+	err := recordAdoptedServer(beadsDir, 4242, 3307, write)
+	if !errors.Is(err, errDisk) {
+		t.Fatalf("recordAdoptedServer error = %v, want %v", err, errDisk)
+	}
+	if !strings.Contains(err.Error(), "still running") {
+		t.Fatalf("recordAdoptedServer error = %q, want it to say the server is still running", err)
+	}
+	for _, p := range []string{portPath(beadsDir), pidPath(beadsDir)} {
+		if _, statErr := os.Stat(p); !os.IsNotExist(statErr) {
+			t.Fatalf("state file %s remains after failed adopted record (stat error %v)", p, statErr)
+		}
 	}
 }
 
