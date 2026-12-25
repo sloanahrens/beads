@@ -23,6 +23,10 @@ var testSharedDB string
 // testSharedConn is a raw *sql.DB for branch operations in the shared database.
 var testSharedConn *sql.DB
 
+// cliTemplateCleanup, set by cli_template_test.go, removes the once-per-run
+// CLI template workspace and database at TestMain teardown.
+var cliTemplateCleanup func()
+
 // startTestDoltServer starts a dedicated Dolt SQL server in a container
 // on a dynamic port using the shared testutil helper. This prevents tests
 // from creating testdb_* databases on the production Dolt server.
@@ -67,6 +71,10 @@ func startTestDoltServer() func() {
 	}
 
 	return func() {
+		if cliTemplateCleanup != nil {
+			cliTemplateCleanup()
+			cliTemplateCleanup = nil
+		}
 		if testSharedConn != nil {
 			testSharedConn.Close()
 			testSharedConn = nil
