@@ -20,6 +20,8 @@ import (
 
 const listTablesQuery = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME LIMIT 1"
 
+const baselineName, manifestName = "baseline.sql", "manifest.json"
+
 // parseArgs validates flags before opening anything; port 3307 (production) is refused.
 func parseArgs(args []string) (string, string, error) {
 	fs := flag.NewFlagSet("baselinegen", flag.ContinueOnError)
@@ -72,6 +74,11 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("baselinegen: opening database: %w", err)
 	}
 	defer db.Close()
+	return generate(ctx, db, out, os.WriteFile, os.Rename)
+}
+
+// generate refuses a database holding a table before migrating, then writes both baseline files.
+func generate(ctx context.Context, db schema.DBConn, out string, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
 	if err := refuseExistingTable(ctx, db); err != nil {
 		return err
 	}
@@ -86,14 +93,31 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("baselinegen: encoding manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "manifest.json"), append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("baselinegen: writing manifest.json: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(out, "baseline.sql"), script.Bytes(), 0o600); err != nil {
-		if rmErr := os.Remove(filepath.Join(out, "baseline.sql")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-			return fmt.Errorf("baselinegen: writing baseline.sql: %w; removing partial file: %w", err, rmErr)
+	return writeOutputs(out, script.Bytes(), append(data, '\n'), write, rename)
+}
+
+// writeOutputs writes baseline.sql then manifest.json through 0600 temp names in out,
+// renames them in order after both writes, and removes them naming the file on error.
+func writeOutputs(out string, baseline, manifest []byte, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
+	names, datas := []string{baselineName, manifestName}, [][]byte{baseline, manifest}
+	temp := func(name string) string { return filepath.Join(out, "."+name+".tmp") }
+	cleanup := func(cause error) error {
+		for _, name := range names {
+			if err := os.Remove(temp(name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				cause = fmt.Errorf("%w; removing temporary file %s: %w", cause, temp(name), err)
+			}
 		}
-		return fmt.Errorf("baselinegen: writing baseline.sql: %w", err)
+		return cause
+	}
+	for i, name := range names {
+		if err := write(temp(name), datas[i], 0o600); err != nil {
+			return cleanup(fmt.Errorf("baselinegen: writing %s: %w", name, err))
+		}
+	}
+	for _, name := range names {
+		if err := rename(temp(name), filepath.Join(out, name)); err != nil {
+			return cleanup(fmt.Errorf("baselinegen: renaming %s into place: %w", name, err))
+		}
 	}
 	return nil
 }
