@@ -46,6 +46,7 @@ func TestUOWDependencyEditorContract(t *testing.T) {
 		{name: "RoutesWispSourcedRemovalToTheWispPlane", run: conformance.RunDependencyEditorRoutesWispSourcedRemovalToTheWispPlane},
 		{name: "RefusesAGhostSource", run: conformance.RunDependencyEditorRefusesAGhostSource},
 		{name: "RefusesAMissingLocalTarget", run: conformance.RunDependencyEditorRefusesAMissingLocalTarget},
+		{name: "RefusesACrossPrefixTarget", run: conformance.RunDependencyEditorRefusesACrossPrefixTarget},
 		{name: "AcceptsATypeOutsideTheConstants", run: conformance.RunDependencyEditorAcceptsATypeOutsideTheConstants},
 		{name: "RemovesOnlyTheNamedEdge", run: conformance.RunDependencyEditorRemovesOnlyTheNamedEdge},
 		{name: "SkipPerEdgeCycleCheckDropsOnlyTheProbe", run: conformance.RunDependencyEditorSkipPerEdgeCycleCheckDropsOnlyTheProbe},

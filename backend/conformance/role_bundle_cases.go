@@ -262,6 +262,7 @@ var roleContractCases = []roleContract{
 		RunDependencyEditorRoutesWispSourcedRemovalToTheWispPlane,
 		RunDependencyEditorRefusesAGhostSource,
 		RunDependencyEditorRefusesAMissingLocalTarget,
+		RunDependencyEditorRefusesACrossPrefixTarget,
 		RunDependencyEditorAcceptsATypeOutsideTheConstants,
 		RunDependencyEditorRemovesOnlyTheNamedEdge,
 		RunDependencyEditorSkipPerEdgeCycleCheckDropsOnlyTheProbe,

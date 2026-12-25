@@ -21,6 +21,7 @@ var (
 	ErrDependencyCycle          = issueops.ErrDependencyCycle
 	ErrDependencySourceNotFound = issueops.ErrDependencySourceNotFound
 	ErrDependencyTargetNotFound = issueops.ErrDependencyTargetNotFound
+	ErrCrossPrefixDependency    = issueops.ErrCrossPrefixDependency
 )
 
 // cycleError carries a fully-formatted cycle-rejection message while unwrapping
@@ -276,6 +277,11 @@ func (u *dependencyUseCaseImpl) add(ctx context.Context, dep *types.Dependency, 
 	}
 	if dep.IssueID == "" || dep.DependsOnID == "" {
 		return fmt.Errorf("add dep: IssueID and DependsOnID must be non-empty")
+	}
+
+	// Refused before any store access, as issueops.AddDependencyInTx refuses it.
+	if issueops.IsPlainCrossPrefixDependency(dep.IssueID, dep.DependsOnID) {
+		return fmt.Errorf("cannot add dependency on %s: %w", dep.DependsOnID, ErrCrossPrefixDependency)
 	}
 
 	// Self-dependency guard mirrors issueops.CheckDependencyCycleInTx: it is
@@ -702,6 +708,10 @@ func (u *dependencyUseCaseImpl) AddDependencies(ctx context.Context, deps []*typ
 		// (bd dep add / bd link) shows one consistent self-dependency error.
 		if dep.IssueID == dep.DependsOnID {
 			return BulkAddDepsResult{}, fmt.Errorf("%w: %s cannot depend on itself", ErrSelfDependency, dep.IssueID)
+		}
+		// Before the first write, so a batch holding one writes none of its edges.
+		if issueops.IsPlainCrossPrefixDependency(dep.IssueID, dep.DependsOnID) {
+			return BulkAddDepsResult{}, fmt.Errorf("add deps[%d]: cannot add dependency on %s: %w", i, dep.DependsOnID, ErrCrossPrefixDependency)
 		}
 	}
 	sources := make([]string, 0, len(deps))

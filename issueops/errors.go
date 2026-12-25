@@ -3,8 +3,10 @@ package issueops
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/steveyegge/beads/beadserrors"
+	"github.com/steveyegge/beads/internal/types"
 )
 
 // ErrAlreadyClaimed is returned when attempting to claim an issue that is already
@@ -195,6 +197,23 @@ var ErrSelfDependency = errors.New("cannot add self-dependency")
 // construction paths (ApplyIssueGraph/ApplyWispGraph) are a separate family and
 // deliberately do not carry this sentinel yet.
 var ErrDependencyCycle = errors.New("adding dependency would create a cycle")
+
+// ErrCrossPrefixDependency refuses a plain (non-"external:") target that names
+// another project. Such an edge is never honored as a blocker, so the add is
+// refused before anything is written; the external: form names that project.
+var ErrCrossPrefixDependency = errors.New("a plain cross-project target is not honored as a blocker; use external:<project>:<capability>")
+
+// IsPlainCrossPrefixDependency reports whether the edge is the plain
+// cross-prefix case ErrCrossPrefixDependency refuses. An "external:" target and
+// a target with no prefix are not cross-prefix.
+func IsPlainCrossPrefixDependency(sourceID, targetID string) bool {
+	if strings.HasPrefix(targetID, "external:") {
+		return false
+	}
+	sourcePrefix := types.ExtractPrefix(sourceID)
+	targetPrefix := types.ExtractPrefix(targetID)
+	return sourcePrefix != "" && targetPrefix != "" && sourcePrefix != targetPrefix
+}
 
 // DependencyTypeConflictError is returned when an edge already exists between
 // the same pair with a DIFFERENT type. Its message is byte-identical to the
