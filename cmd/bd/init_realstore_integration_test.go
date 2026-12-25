@@ -632,6 +632,9 @@ func TestInitRedirect(t *testing.T) {
 		}
 
 		targetDBPath := filepath.Join(targetBeadsDir, "dolt")
+		// Holds in server mode too: init sets initDBPath to
+		// doltserver.ResolveDoltDir(beadsDirForInit), and its os.MkdirAll in
+		// cmd/bd/init.go creates that directory before connecting.
 		if _, err := os.Stat(targetDBPath); os.IsNotExist(err) {
 			t.Errorf("Dolt database was NOT created in redirect target: %s", targetDBPath)
 		}
