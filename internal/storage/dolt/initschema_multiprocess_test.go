@@ -179,6 +179,29 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 		for i := range numProcs {
 			t.Logf("proc %d wall=%s exit=%v\n%s", i, wall[i], errs[i], outs[i])
 		}
+		var dbCount int
+		countErr := initDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.schemata").Scan(&dbCount)
+		rows := map[string][][2]string{}
+		queryErrs := map[string]error{}
+		for _, table := range schemaInitCursorTables {
+			res, err := initDB.QueryContext(ctx, "SELECT version, applied_at FROM `"+dbName+"`.`"+table+"` ORDER BY version")
+			if err != nil {
+				queryErrs[table] = err
+				continue
+			}
+			for res.Next() {
+				var r [2]string
+				if err := res.Scan(&r[0], &r[1]); err != nil {
+					queryErrs[table] = err
+					continue
+				}
+				rows[table] = append(rows[table], r)
+			}
+			if err := res.Err(); err != nil && queryErrs[table] == nil {
+				queryErrs[table] = err
+			}
+		}
+		t.Logf("schema init timeline:\n%s", formatSchemaInitTimeline(dbCount, countErr, rows, queryErrs))
 		t.Fatalf("expected %d successful subprocesses, got %d", numProcs, successCount.Load())
 	}
 	t.Logf("All %d subprocesses completed successfully", numProcs)
