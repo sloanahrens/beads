@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -35,6 +37,183 @@ func TestRunRefusesInvalidArgumentsWithoutWriting(t *testing.T) {
 				t.Fatalf("os.ReadDir(%q) = %v, %v; want no files", out, entries, err)
 			}
 		})
+	}
+}
+
+func TestWriteOutputs(t *testing.T) {
+	t.Parallel()
+	writeErr, renameErr := errors.New("write failed"), errors.New("rename failed")
+	torn := "torn pair: baseline.sql is new, manifest.json is old"
+	old := map[string]string{baselineName: "old baseline", manifestName: "old manifest"}
+	updated := map[string]string{baselineName: "new baseline", manifestName: "new manifest"}
+	at := func(call int, calls []int) bool {
+		for _, want := range calls {
+			if call == want {
+				return true
+			}
+		}
+		return false
+	}
+	tests := []struct {
+		name                                            string
+		wantErr                                         []string
+		failWriteAt, failRenameAt                       []int
+		want                                            map[string]string
+		wantDir                                         string
+		noOld, blockRemoval, breakBaselineRemove, isDir bool
+		wantNoRenames                                   bool
+	}{
+		{name: "first write fails", wantErr: []string{"writing " + baselineName}, failWriteAt: []int{1}, want: old},
+		{name: "second write fails", wantErr: []string{"writing " + manifestName}, failWriteAt: []int{2}, want: old},
+		{name: "first rename fails", wantErr: []string{"renaming " + baselineName + " into place", "rename call 1"}, failRenameAt: []int{1}, want: old},
+		{
+			name: "second rename fails with earlier pair", wantErr: []string{"renaming " + manifestName + " into place", "rename call 2"},
+			failRenameAt: []int{2}, want: old,
+		},
+		{
+			name: "second rename fails with empty out", wantErr: []string{"renaming " + manifestName + " into place", "rename call 2"},
+			failRenameAt: []int{2}, noOld: true, want: map[string]string{},
+		},
+		{
+			name:         "put-back rename fails",
+			wantErr:      []string{"rename call 2", "rename call 3", "putting " + baselineName + " back", torn},
+			failRenameAt: []int{2, 3},
+			want:         map[string]string{baselineName: updated[baselineName], manifestName: old[manifestName]},
+		},
+		{
+			name:         "put-back write fails",
+			wantErr:      []string{"rename call 2", "putting " + baselineName + " back", torn},
+			failRenameAt: []int{2}, failWriteAt: []int{3},
+			want: map[string]string{baselineName: updated[baselineName], manifestName: old[manifestName]},
+		},
+		{
+			name:         "put-back removal fails",
+			wantErr:      []string{"rename call 2", "putting " + baselineName + " back", torn},
+			failRenameAt: []int{2}, noOld: true, breakBaselineRemove: true, want: map[string]string{}, wantDir: baselineName,
+		},
+		{
+			name: "unreadable earlier baseline", wantErr: []string{"reading existing " + baselineName},
+			isDir: true, want: map[string]string{}, wantDir: baselineName, wantNoRenames: true,
+		},
+		{name: "removal fails", wantErr: []string{"removing temporary file"}, want: old, blockRemoval: true},
+		{name: "both succeed", want: updated},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			out := t.TempDir()
+			if tt.isDir {
+				if err := os.Mkdir(filepath.Join(out, baselineName), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			} else if !tt.noOld {
+				for name, content := range old {
+					if err := os.WriteFile(filepath.Join(out, name), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			writeCalls, renameCalls := 0, 0
+			write := func(path string, data []byte, perm os.FileMode) error {
+				writeCalls++
+				if tt.blockRemoval {
+					if err := os.MkdirAll(filepath.Join(path, "keep"), 0o700); err != nil {
+						return err
+					}
+					return writeErr
+				}
+				if perm != 0o600 {
+					t.Errorf("write(%s) mode = %v, want 0600", path, perm)
+				}
+				if err := os.WriteFile(path, data, perm); err != nil {
+					return err
+				}
+				if at(writeCalls, tt.failWriteAt) {
+					return writeErr
+				}
+				return nil
+			}
+			rename := func(oldpath, newpath string) error {
+				renameCalls++
+				if tt.breakBaselineRemove && renameCalls == 2 {
+					if err := os.Remove(filepath.Join(out, baselineName)); err != nil {
+						return err
+					}
+					if err := os.MkdirAll(filepath.Join(out, baselineName, "keep"), 0o700); err != nil {
+						return err
+					}
+				}
+				if at(renameCalls, tt.failRenameAt) {
+					return fmt.Errorf("rename call %d failed: %w", renameCalls, renameErr)
+				}
+				return os.Rename(oldpath, newpath)
+			}
+			err := writeOutputs(out, []byte(updated[baselineName]), []byte(updated[manifestName]), write, rename)
+			if len(tt.wantErr) == 0 && err != nil {
+				t.Fatalf("writeOutputs() error = %v, want nil", err)
+			}
+			for _, want := range tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("writeOutputs() error = %v, want error naming %q", err, want)
+				}
+			}
+			if tt.wantNoRenames && renameCalls != 0 {
+				t.Errorf("rename called %d times, want 0", renameCalls)
+			}
+			if tt.blockRemoval {
+				if err := os.RemoveAll(filepath.Join(out, "."+baselineName+".tmp")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			entries, err := os.ReadDir(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]bool{}
+			for _, entry := range entries {
+				got[entry.Name()] = entry.IsDir()
+			}
+			wantCount := len(tt.want)
+			if tt.wantDir != "" {
+				wantCount++
+				if isDir, ok := got[tt.wantDir]; !ok || !isDir {
+					t.Errorf("os.ReadDir(%q) lacks directory %s: %v", out, tt.wantDir, got)
+				}
+			}
+			if len(got) != wantCount {
+				t.Fatalf("os.ReadDir(%q) = %v; want files %v and directory %q", out, got, tt.want, tt.wantDir)
+			}
+			for name, want := range tt.want {
+				if isDir, ok := got[name]; !ok || isDir {
+					t.Errorf("os.ReadDir(%q) lacks file %s: %v", out, name, got)
+					continue
+				}
+				gotContent, err := os.ReadFile(filepath.Join(out, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(gotContent) != want {
+					t.Errorf("%s = %q, want %q", name, gotContent, want)
+				}
+			}
+		})
+	}
+}
+
+func TestGenerateRefusesExistingTableBeforeMigrating(t *testing.T) {
+	t.Parallel()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	mock.ExpectQuery(regexp.QuoteMeta(listTablesQuery)).WillReturnRows(sqlmock.NewRows([]string{"TABLE_NAME"}).AddRow("issues"))
+	out := t.TempDir()
+	if err := generate(context.Background(), db, out, os.WriteFile, os.Rename); err == nil || !strings.Contains(err.Error(), "already holds table") {
+		t.Fatalf("generate() error = %v, want the table refusal", err)
+	}
+	if entries, err := os.ReadDir(out); err != nil || len(entries) != 0 {
+		t.Fatalf("os.ReadDir(%q) = %v, %v; want no files", out, entries, err)
 	}
 }
 

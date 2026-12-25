@@ -20,6 +20,8 @@ import (
 
 const listTablesQuery = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME LIMIT 1"
 
+const baselineName, manifestName = "baseline.sql", "manifest.json"
+
 // parseArgs validates flags before opening anything; port 3307 (production) is refused.
 func parseArgs(args []string) (string, string, error) {
 	fs := flag.NewFlagSet("baselinegen", flag.ContinueOnError)
@@ -72,6 +74,11 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("baselinegen: opening database: %w", err)
 	}
 	defer db.Close()
+	return generate(ctx, db, out, os.WriteFile, os.Rename)
+}
+
+// generate refuses a database holding a table before migrating, then writes both baseline files.
+func generate(ctx context.Context, db schema.DBConn, out string, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
 	if err := refuseExistingTable(ctx, db); err != nil {
 		return err
 	}
@@ -86,14 +93,64 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("baselinegen: encoding manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "manifest.json"), append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("baselinegen: writing manifest.json: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(out, "baseline.sql"), script.Bytes(), 0o600); err != nil {
-		if rmErr := os.Remove(filepath.Join(out, "baseline.sql")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-			return fmt.Errorf("baselinegen: writing baseline.sql: %w; removing partial file: %w", err, rmErr)
+	return writeOutputs(out, script.Bytes(), append(data, '\n'), write, rename)
+}
+
+// writeOutputs writes baseline.sql then manifest.json through 0600 temp names in out,
+// renames them into place after both writes succeed (baseline.sql first), and on a
+// failed manifest.json rename puts the earlier baseline.sql back: its saved bytes are
+// written to the temporary name and renamed into place, or the new file is removed when
+// there was none. If that put-back fails the error joins both causes and reports a torn
+// pair. A process killed between the two renames is not covered: the files are in git,
+// and the step that runs this commits only after exit 0. On any error writeOutputs
+// removes its temporary files and names the file in the error.
+func writeOutputs(out string, baseline, manifest []byte, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
+	names, datas := []string{baselineName, manifestName}, [][]byte{baseline, manifest}
+	target := func(name string) string { return filepath.Join(out, name) }
+	temp := func(name string) string { return filepath.Join(out, "."+name+".tmp") }
+	remove := func(path string) error {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
-		return fmt.Errorf("baselinegen: writing baseline.sql: %w", err)
+		return nil
+	}
+	cleanup := func(cause error) error {
+		for _, name := range names {
+			if err := remove(temp(name)); err != nil {
+				cause = fmt.Errorf("%w; removing temporary file %s: %w", cause, temp(name), err)
+			}
+		}
+		return cause
+	}
+	for i, name := range names {
+		if err := write(temp(name), datas[i], 0o600); err != nil {
+			return cleanup(fmt.Errorf("baselinegen: writing %s: %w", name, err))
+		}
+	}
+	earlier, readErr := os.ReadFile(target(baselineName))
+	hadEarlier := readErr == nil
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return cleanup(fmt.Errorf("baselinegen: reading existing %s: %w", baselineName, readErr))
+	}
+	if err := rename(temp(baselineName), target(baselineName)); err != nil {
+		return cleanup(fmt.Errorf("baselinegen: renaming %s into place: %w", baselineName, err))
+	}
+	if err := rename(temp(manifestName), target(manifestName)); err != nil {
+		cause := fmt.Errorf("baselinegen: renaming %s into place: %w", manifestName, err)
+		var putBackErr error
+		if hadEarlier {
+			if putBackErr = write(temp(baselineName), earlier, 0o600); putBackErr == nil {
+				putBackErr = rename(temp(baselineName), target(baselineName))
+			}
+		} else {
+			putBackErr = remove(target(baselineName))
+		}
+		if putBackErr != nil {
+			return cleanup(errors.Join(cause,
+				fmt.Errorf("baselinegen: putting %s back: %w", baselineName, putBackErr),
+				errors.New("torn pair: baseline.sql is new, manifest.json is old")))
+		}
+		return cleanup(cause)
 	}
 	return nil
 }
