@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/git"
 	"github.com/steveyegge/beads/internal/storage/dolt"
 	"github.com/steveyegge/beads/internal/storage/doltutil"
@@ -44,14 +45,11 @@ var (
 // In server mode the data lives on the shared Dolt server under the database
 // name in metadata.json, so a workspace initialized once and then reused points
 // every test at the same database and tests see each other's issues. Each call
-// therefore initializes a new workspace against a database whose name carries a
-// fresh random suffix (newCLITestDatabaseName), and drops exactly that database
-// in cleanup, so each test starts from and leaves an empty database of its own.
-//
-// The workspace is initialized instead of copied from a template because bd
-// init refuses a workspace that already holds a database (checkExistingBeadsData
-// in init.go), so in server mode there is nothing to save by copying: the
-// database work is the cost, and any fix pays one bd init per test.
+// therefore restores the once-per-run CLI template (restoreCLITemplate) into a
+// database whose name carries a fresh random suffix (newCLITestDatabaseName),
+// and drops exactly that database in cleanup, so each test starts from and
+// leaves an empty database of its own. The restored clones share the template's
+// project id and prefix.
 func setupCLITestDB(t *testing.T) string {
 	t.Helper()
 	return setupCLITestDBFor(t, t.Name())
@@ -67,16 +65,9 @@ func setupCLITestDBFor(t *testing.T, name string) string {
 	}
 	dbName := newCLITestDatabaseName(t, name)
 	tmpDir := createTempDirWithCleanup(t)
-	initCLITestDatabase(t, tmpDir, dbName)
-	// Registered only after init succeeds, so the drop names a database this
-	// call created. If init reported that the name already existed, the test
-	// stops before this line and nothing is dropped. A database init left
-	// half-built is swept by the cliTestDatabaseNamePrefix sweep.
-	t.Cleanup(func() {
-		if err := dropDatabaseOnServer(dbName, testDoltServerPort, false); err != nil {
-			t.Errorf("Failed to drop test database %s: %v", dbName, err)
-		}
-	})
+	// restoreCLITemplate registers the cleanup that drops dbName, and drops it
+	// only after the restore succeeded.
+	restoreCLITemplate(t, tmpDir, dbName)
 	return tmpDir
 }
 
@@ -476,16 +467,27 @@ func TestUniqueCLITestDatabaseName(t *testing.T) {
 }
 
 // TestSetupCLITestDBIsolatesDatabases proves on the live test server that
-// setupCLITestDB does not hand two tests the same database: an issue created
-// through one workspace is invisible through the other. This is the regression
-// be-34sb fixes (TestCLI_List saw the issues three earlier TestCLI_ tests had
-// created).
+// setupCLITestDB does not hand two tests the same database: both workspaces come
+// from one template build yet own different databases, and an issue created
+// through one is invisible through the other. This is the regression be-34sb
+// fixes (TestCLI_List saw the issues three earlier TestCLI_ tests had created).
 func TestSetupCLITestDBIsolatesDatabases(t *testing.T) {
 	if testDoltServerPort == 0 {
 		t.Skip("skipping: Dolt test container not available")
 	}
 	first := setupCLITestDBFor(t, t.Name()+"/first")
 	second := setupCLITestDBFor(t, t.Name()+"/second")
+	if cliTemplateBuilds != 1 {
+		t.Fatalf("template build count = %d, want 1 shared by both workspaces", cliTemplateBuilds)
+	}
+	firstCfg, firstErr := configfile.Load(filepath.Join(first, ".beads"))
+	secondCfg, secondErr := configfile.Load(filepath.Join(second, ".beads"))
+	if firstErr != nil || secondErr != nil || firstCfg == nil || secondCfg == nil {
+		t.Fatalf("loading workspace metadata: first=%+v/%v second=%+v/%v", firstCfg, firstErr, secondCfg, secondErr)
+	}
+	if firstCfg.DoltDatabase == "" || firstCfg.DoltDatabase == secondCfg.DoltDatabase {
+		t.Fatalf("workspace databases = %q and %q, want two non-empty different names", firstCfg.DoltDatabase, secondCfg.DoltDatabase)
+	}
 
 	runBDInProcess(t, first, "create", "only in first", "-p", "1")
 
