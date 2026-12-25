@@ -141,3 +141,38 @@ func TestServerDSN_TLSEnabledWhenRequested(t *testing.T) {
 		t.Errorf("DSN should not contain tls=false when TLS is enabled; got %q", dsn)
 	}
 }
+
+func TestServerDSN_AddressFormat(t *testing.T) {
+	t.Parallel()
+	const query = "?checkConnLiveness=false&interpolateParams=true&multiStatements=true&parseTime=true&timeout=5s&tls=false"
+	tests := []struct {
+		name, host string
+		port       int
+		socket     string
+		wantDSN    string
+		wantNet    string
+		wantAddr   string
+	}{
+		{"bare ipv6", "::1", 3306, "", "root@tcp([::1]:3306)/beads" + query, "tcp", "[::1]:3306"},
+		{"bracketed ipv6", "[::1]", 3306, "", "root@tcp([::1]:3306)/beads" + query, "tcp", "[::1]:3306"},
+		{"ipv4", "127.0.0.1", 3306, "", "root@tcp(127.0.0.1:3306)/beads" + query, "tcp", "127.0.0.1:3306"},
+		{"hostname", "dolt.example.com", 3306, "", "root@tcp(dolt.example.com:3306)/beads" + query, "tcp", "dolt.example.com:3306"},
+		{"unix socket", "", 0, "/tmp/dolt.sock", "root@unix(/tmp/dolt.sock)/beads" + query, "unix", "/tmp/dolt.sock"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dsn := ServerDSN{Host: tt.host, Port: tt.port, Socket: tt.socket, User: "root", Database: "beads"}.String()
+			if dsn != tt.wantDSN {
+				t.Errorf("ServerDSN.String() = %q, want %q", dsn, tt.wantDSN)
+			}
+			cfg, err := mysql.ParseDSN(dsn)
+			if err != nil {
+				t.Fatalf("ParseDSN(%q): %v", dsn, err)
+			}
+			if cfg.Net != tt.wantNet || cfg.Addr != tt.wantAddr {
+				t.Errorf("parsed DSN = net %q addr %q, want %q %q", cfg.Net, cfg.Addr, tt.wantNet, tt.wantAddr)
+			}
+		})
+	}
+}

@@ -13,8 +13,10 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	mysql "github.com/go-sql-driver/mysql"
+	"github.com/steveyegge/beads/internal/storage/doltutil"
 	"github.com/steveyegge/beads/internal/storage/schema"
 )
 
@@ -22,32 +24,45 @@ const listTablesQuery = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE 
 
 const baselineName, manifestName = "baseline.sql", "manifest.json"
 
-// parseArgs validates flags before opening anything; port 3307 (production) is refused.
-func parseArgs(args []string) (string, string, error) {
+// parseArgs validates flags, refusing port 3307, and returns a doltutil.ServerDSN-rebuilt DSN and its database name.
+func parseArgs(args []string) (string, string, string, error) {
 	fs := flag.NewFlagSet("baselinegen", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	dsn := fs.String("dsn", "", "MySQL DSN of an empty database")
+	dsn := fs.String("dsn", "", "MySQL DSN of an empty database; multiStatements is added and other parameters are dropped")
 	out := fs.String("out", "", "existing output directory")
 	if err := fs.Parse(args); err != nil {
-		return "", "", fmt.Errorf("baselinegen: parsing flags: %w", err)
+		return "", "", "", fmt.Errorf("baselinegen: parsing flags: %w", err)
 	}
 	for _, req := range []struct{ name, value string }{{"--dsn", *dsn}, {"--out", *out}} {
 		if req.value == "" {
-			return "", "", fmt.Errorf("baselinegen: %s is required", req.name)
+			return "", "", "", fmt.Errorf("baselinegen: %s is required", req.name)
 		}
 	}
 	cfg, err := mysql.ParseDSN(*dsn)
 	if err != nil {
-		return "", "", fmt.Errorf("baselinegen: unreadable --dsn: %w", err)
+		return "", "", "", fmt.Errorf("baselinegen: unreadable --dsn: %w", err)
 	}
-	if cfg.Net != "unix" {
-		if _, port, err := net.SplitHostPort(cfg.Addr); err != nil {
-			return "", "", fmt.Errorf("baselinegen: unreadable --dsn: %w", err)
-		} else if port == "3307" {
-			return "", "", errors.New("baselinegen: refusing --dsn on port 3307: that is the production server")
+	if cfg.DBName == "" {
+		return "", "", "", errors.New("baselinegen: refusing --dsn that names no database")
+	}
+	if cfg.TLSConfig != "" && cfg.TLSConfig != "false" && cfg.TLSConfig != "true" {
+		return "", "", "", fmt.Errorf("baselinegen: refusing --dsn tls=%s: only tls=true, tls=false or absent is accepted", cfg.TLSConfig)
+	}
+	sdsn := doltutil.ServerDSN{User: cfg.User, Password: cfg.Passwd, Database: cfg.DBName, TLS: cfg.TLSConfig == "true"}
+	if cfg.Net == "unix" && cfg.Addr != "" {
+		sdsn.Socket = cfg.Addr
+	} else {
+		host, portStr, splitErr := net.SplitHostPort(cfg.Addr)
+		port, portErr := strconv.Atoi(portStr)
+		if splitErr != nil || portErr != nil || host == "" {
+			return "", "", "", fmt.Errorf("baselinegen: unreadable --dsn: address %q is not host:port", cfg.Addr)
 		}
+		if port == 3307 {
+			return "", "", "", errors.New("baselinegen: refusing --dsn on port 3307: that is the production server")
+		}
+		sdsn.Host, sdsn.Port = host, port
 	}
-	return *dsn, *out, nil
+	return sdsn.String(), cfg.DBName, *out, nil
 }
 
 // refuseExistingTable refuses a database already holding any table, naming one:
@@ -65,7 +80,7 @@ func refuseExistingTable(ctx context.Context, db schema.DBConn) error {
 }
 
 func run(ctx context.Context, args []string) error {
-	dsn, out, err := parseArgs(args)
+	dsn, database, out, err := parseArgs(args)
 	if err != nil {
 		return err
 	}
@@ -74,19 +89,24 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("baselinegen: opening database: %w", err)
 	}
 	defer db.Close()
-	return generate(ctx, db, out, os.WriteFile, os.Rename)
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("baselinegen: pinning connection: %w", err)
+	}
+	defer conn.Close()
+	return generate(ctx, conn, database, out, os.WriteFile, os.Rename)
 }
 
 // generate refuses a database holding a table before migrating, then writes both baseline files.
-func generate(ctx context.Context, db schema.DBConn, out string, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
-	if err := refuseExistingTable(ctx, db); err != nil {
+func generate(ctx context.Context, conn *sql.Conn, database, out string, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
+	if err := refuseExistingTable(ctx, conn); err != nil {
 		return err
 	}
-	if _, err := schema.MigrateUp(ctx, db); err != nil {
+	if _, err := schema.MigrateUpWithLock(ctx, conn, database); err != nil {
 		return fmt.Errorf("baselinegen: migrating: %w", err)
 	}
 	var script bytes.Buffer
-	if err := schema.WriteBaseline(ctx, db, &script); err != nil {
+	if err := schema.WriteBaseline(ctx, conn, &script); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(schema.BuildBaselineManifest(), "", "  ")
