@@ -29,7 +29,7 @@ func parseArgs(args []string) (string, string, string, error) {
 	fs := flag.NewFlagSet("baselinegen", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dsn := fs.String("dsn", "", "MySQL DSN of an empty database; multiStatements is added and other parameters are dropped")
-	out := fs.String("out", "", "existing output directory")
+	out := fs.String("out", "", "output directory, created if absent")
 	if err := fs.Parse(args); err != nil {
 		return "", "", "", fmt.Errorf("baselinegen: parsing flags: %w", err)
 	}
@@ -97,8 +97,11 @@ func run(ctx context.Context, args []string) error {
 	return generate(ctx, conn, database, out, os.WriteFile, os.Rename)
 }
 
-// generate refuses a database holding a table before migrating, then writes both baseline files.
+// generate creates out, refuses a database holding a table before migrating, then writes both baseline files.
 func generate(ctx context.Context, conn *sql.Conn, database, out string, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
+	if err := os.MkdirAll(out, 0o750); err != nil {
+		return fmt.Errorf("baselinegen: creating --out %s: %w", out, err)
+	}
 	if err := refuseExistingTable(ctx, conn); err != nil {
 		return err
 	}

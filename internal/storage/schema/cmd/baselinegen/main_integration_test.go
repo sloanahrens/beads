@@ -32,7 +32,7 @@ func TestRunMigratesEmptyDatabaseAndWritesBothFiles(t *testing.T) {
 	if _, err := admin.ExecContext(ctx, "CREATE DATABASE baseline"); err != nil {
 		t.Fatalf("CREATE DATABASE baseline: %v", err)
 	}
-	out := t.TempDir()
+	out := filepath.Join(t.TempDir(), "baseline")
 	if err := run(ctx, []string{"--dsn", "root@tcp(127.0.0.1:" + ctr.Port + ")/baseline", "--out", out}); err != nil {
 		t.Fatalf("run() error = %v", err)
 	}

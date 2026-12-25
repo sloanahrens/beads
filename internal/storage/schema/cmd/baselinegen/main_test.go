@@ -264,6 +264,59 @@ func TestGenerateRefusesExistingTableBeforeMigrating(t *testing.T) {
 	}
 }
 
+func TestGenerateCreatesOutBeforeQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, want string
+		table      bool
+	}{
+		{"out under a regular file", "creating --out", false},
+		{"missing out refuses existing table", "already holds table", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { db.Close() })
+			ctx := context.Background()
+			conn, err := db.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			out := filepath.Join(t.TempDir(), "baseline")
+			query := mock.ExpectQuery(regexp.QuoteMeta(listTablesQuery))
+			if tt.table {
+				query.WillReturnRows(sqlmock.NewRows([]string{"TABLE_NAME"}).AddRow("issues"))
+			} else {
+				blocker := filepath.Join(t.TempDir(), "file")
+				if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				out = filepath.Join(blocker, "baseline")
+			}
+			err = generate(ctx, conn, "beads", out, os.WriteFile, os.Rename)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("generate() error = %v, want error naming %q", err, tt.want)
+			}
+			// An unfulfilled expectation proves no query was issued on the creating failure.
+			if metErr := mock.ExpectationsWereMet(); (tt.table && metErr != nil) || (!tt.table && metErr == nil) {
+				t.Fatalf("ExpectationsWereMet() = %v; want query issued = %v", metErr, tt.table)
+			}
+			info, statErr := os.Stat(out)
+			if tt.table && (statErr != nil || !info.IsDir()) {
+				t.Fatalf("os.Stat(%q) = %v, %v; want the created directory", out, info, statErr)
+			}
+			if !tt.table && statErr == nil {
+				t.Fatalf("os.Stat(%q) = %v; want no directory", out, info)
+			}
+		})
+	}
+}
+
 func TestGenerateMigratesWithLock(t *testing.T) {
 	t.Parallel()
 	db, mock, err := sqlmock.New()
