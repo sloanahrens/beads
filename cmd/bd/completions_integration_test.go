@@ -240,7 +240,7 @@ func TestIssueIDCompletion_UsesWorktreeFallbackWhenStoreNil(t *testing.T) {
 	})
 
 	testDB := filepath.Join(mainRepoDir, ".beads", "beads.db")
-	testStore := newTestStoreWithPrefix(t, testDB, "wt")
+	testStore := newTestStoreIsolatedDB(t, testDB, "wt")
 	if err := testStore.CreateIssue(ctx, &types.Issue{
 		ID:        "wt-abc1",
 		Title:     "Worktree completion target",
