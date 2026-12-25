@@ -63,6 +63,10 @@ case "${1:-}" in
         ;;
     test)
         record test
+        if [[ -n "${BEADS_TEST_SCRIPT_FAKE_GO_TEST_FAIL:-}" ]]; then
+            printf '%s\n' '{"Action":"run","Package":"example/cut","Test":"TestCut"}' '{"Action":"fail","Package":"example/cut"}'
+            exit "$BEADS_TEST_SCRIPT_FAKE_GO_TEST_FAIL"
+        fi
         profile=""
         while [[ $# -gt 0 ]]; do
             if [[ "$1" == "-coverprofile" ]]; then
@@ -106,6 +110,14 @@ case "${1:-}" in
             exit 1
         fi
         cat "$profile"
+        ;;
+    run)
+        record run
+        printf '%s\n' "$*" >"$BEADS_TEST_SCRIPT_FAKE_GO_RUN_ARGS"
+        cat >"$BEADS_TEST_SCRIPT_FAKE_GO_RUN_STDIN"
+        if [[ "${BEADS_TEST_SCRIPT_FAKE_GO_RUN_FAIL:-0}" == "1" ]]; then
+            exit 9
+        fi
         ;;
     *)
         printf 'fake go: unsupported command: %s\n' "$*" >&2
@@ -480,4 +492,52 @@ func nativeExecutableSuffix() string {
 
 func portableTestScriptPath(path string) string {
 	return filepath.ToSlash(filepath.Clean(path))
+}
+
+func TestTestScriptKeepsJSONStreamAndExitStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		runFail bool
+	}{{"summary succeeds", false}, {"summary failure warns", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := newTestScriptFixture(t, "")
+			logs := t.TempDir()
+			stdinPath := filepath.Join(logs, "summary stdin")
+			argsPath := filepath.Join(logs, "summary args")
+			env := fixture.withEnv(
+				"TEST_JSON=1", "TEST_TAGS=integration", "BEADS_TEST_SCRIPT_FAKE_GO_TEST_FAIL=7",
+				"BEADS_TEST_SCRIPT_FAKE_GO_RUN_ARGS="+portableTestScriptPath(argsPath),
+				"BEADS_TEST_SCRIPT_FAKE_GO_RUN_STDIN="+portableTestScriptPath(stdinPath),
+			)
+			if tc.runFail {
+				env = append(env, "BEADS_TEST_SCRIPT_FAKE_GO_RUN_FAIL=1")
+			}
+			cmd := fixture.command("./cmd/bd")
+			cmd.Env = env
+			output, err := cmd.CombinedOutput()
+			exitErr, ok := err.(*exec.ExitError)
+			if !ok || exitErr.ExitCode() != 7 {
+				t.Fatalf("scripts/test.sh exit = %v, want go test's status 7\n%s", err, output)
+			}
+			assertFakeGoCommands(t, fixture.commands(), "env", "build", "test", "run")
+			stream, err := os.ReadFile(stdinPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(stream), "TestCut") || !strings.Contains(string(output), `"Action":"fail","Package":"example/cut"`) {
+				t.Errorf("stream not kept in temp file (%q) and stdout (%s)", stream, output)
+			}
+			args, err := os.ReadFile(argsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(args), "-tags gms_pure_go,integration") {
+				t.Errorf("summary args = %q, want -tags gms_pure_go,integration", args)
+			}
+			if got := strings.Contains(string(output), "WARN: test summary"); got != tc.runFail {
+				t.Errorf("warning printed = %v, want %v:\n%s", got, tc.runFail, output)
+			}
+		})
+	}
 }
