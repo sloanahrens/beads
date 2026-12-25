@@ -246,7 +246,7 @@ gate:
 # Type-checks the integration-tagged tests, which the unit tier never compiles.
 gate-lint:
 	@$(MAKE) ci-pr-lint
-	@CGO_ENABLED=$${CGO_ENABLED:-1} go vet -tags gms_pure_go,integration ./...
+	@go vet -tags "$(BUILD_TAGS),integration" ./...
 
 gate-test:
 	@$(MAKE) test
