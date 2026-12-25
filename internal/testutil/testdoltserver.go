@@ -264,9 +264,17 @@ func (c *IsolatedDoltContainer) Exec(ctx context.Context, cmd []string) (int, st
 	return containerExec(ctx, c.ctr, cmd)
 }
 
+// requireIsolatedDolt fails a not-ready isolated-server test in the integration
+// tier and skips it elsewhere (be-6o2b), via SkipOrFailUnavailable.
+func requireIsolatedDolt(t testing.TB, state doltReadiness) {
+	t.Helper()
+	SkipOrFailUnavailable(t, "isolated Dolt container unavailable: %s", state)
+}
+
 // StartIsolatedDoltContainerHandle starts a per-test Dolt container and
 // returns a handle to it. The container is terminated automatically when the
-// test finishes.
+// test finishes. A container that cannot start fails the test in the
+// integration tier and skips it elsewhere.
 //
 // Unlike StartIsolatedDoltContainer this does NOT touch BEADS_DOLT_PORT or
 // BEADS_DOLT_SERVER_PORT: those are process-wide, so a test that only wants
@@ -274,7 +282,8 @@ func (c *IsolatedDoltContainer) Exec(ctx context.Context, cmd []string) (int, st
 func StartIsolatedDoltContainerHandle(t *testing.T) *IsolatedDoltContainer {
 	t.Helper()
 	if state := checkDolt(); state != doltReady {
-		t.Skipf("skipping test: %s", state)
+		requireIsolatedDolt(t, state)
+		return nil
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), serverStartTimeout)
