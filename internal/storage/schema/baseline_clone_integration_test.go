@@ -41,7 +41,7 @@ func TestBaselineClonePushPullMatchesMigration(t *testing.T) {
 	_, err := rand.Read(suffix[:])
 	check(t, "setup: unique suffix", "", err)
 	tag := "be_uiey_" + hex.EncodeToString(suffix[:])
-	baselineDB, migrationDB, otherDB, cloneDB := tag+"_a", tag+"_b", tag+"_b1", tag+"_clone"
+	baselineDB, migrationDB, otherDB := tag+"_a", tag+"_b", tag+"_b1"
 	admin := openDoltConn(t, ctx, "")
 	connA := newDatabase(t, ctx, admin, baselineDB)
 	buildBaselineDatabase(t, ctx, connA, baselineDB)
@@ -49,47 +49,12 @@ func TestBaselineClonePushPullMatchesMigration(t *testing.T) {
 	_, err = MigrateUp(ctx, connB)
 	check(t, "build migration B: MigrateUp", migrationDB, err)
 	connB1 := newDatabase(t, ctx, admin, otherDB)
-	// Property 1: clone A; write an issue row on each side, commit, push, pull.
-	// Remotes are paths inside the Dolt container (not the host), tagged per run; the container is terminated at TestMain exit.
-	remoteA := "file:///tmp/" + tag + "_remote_a"
-	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: add remote", "CALL DOLT_REMOTE('add', 'origin', ?)", remoteA)
-	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: initial push", "CALL DOLT_PUSH('origin', 'main')")
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		dropDatabase(t, ctx, admin, cloneDB)
-	})
-	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: DOLT_CLONE", "CALL DOLT_CLONE(?, ?)", remoteA, cloneDB)
-	connClone := openDoltConn(t, ctx, cloneDB)
-	_, err = connA.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('a-side', 'issue a-side', '', '', '', '')")
-	check(t, "property 1: write issue on A", baselineDB, err)
-	doltCall(t, ctx, connA, baselineDB, "property 1: commit issue on A: add", "CALL DOLT_ADD('-A')")
-	doltCall(t, ctx, connA, baselineDB, "property 1: commit issue on A: commit", "CALL DOLT_COMMIT('-m', 'test: issue on baseline A')")
-	doltCall(t, ctx, connA, baselineDB, "property 1: push issue from A", "CALL DOLT_PUSH('origin', 'main')")
-	_, err = connClone.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('clone-side', 'issue clone-side', '', '', '', '')")
-	check(t, "property 1: write issue on clone", cloneDB, err)
-	doltCall(t, ctx, connClone, cloneDB, "property 1: commit issue on clone: add", "CALL DOLT_ADD('-A')")
-	doltCall(t, ctx, connClone, cloneDB, "property 1: commit issue on clone: commit", "CALL DOLT_COMMIT('-m', 'test: issue on clone')")
-	pullStep := "property 1: pull into clone"
-	row, pullErr := CallReturningRow(ctx, connClone, "CALL DOLT_PULL('origin', 'main')")
-	check(t, pullStep, cloneDB, pullErr)
-	ff, ffOK := row.Int("fast_forward")
-	conflicts, confOK := row.Int("conflicts")
-	if !ffOK || ff != 0 || !confOK || conflicts != 0 {
-		fatalf(t, pullStep, cloneDB, "want three-way merge with no conflicts: fast_forward=%d(present %t) conflicts=%d(present %t) row=%v", ff, ffOK, conflicts, confOK, row)
-	}
-	for _, table := range []string{"dolt_conflicts", "dolt_schema_conflicts"} {
-		if n := countQuery(t, ctx, connClone, cloneDB, pullStep, "SELECT COUNT(*) FROM "+table); n != 0 {
-			fatalf(t, pullStep, cloneDB, "%s has %d rows, want 0", table, n)
-		}
-	}
-	if n := countQuery(t, ctx, connClone, cloneDB, "property 1: merge result", "SELECT COUNT(*) FROM issues WHERE id IN (?, ?)", "a-side", "clone-side"); n != 2 {
-		fatalf(t, "property 1: merge result", cloneDB, "merged issue count = %d, want 2", n)
-	}
+	// Property 1: the baseline-built and migration-built databases each push,
+	// clone and pull on their own same-lineage remote. Remotes are paths inside
+	// the Dolt container (not the host), named after the database.
+	runSameLineageClonePushPull(t, ctx, connA, baselineDB)
+	remoteB := runSameLineageClonePushPull(t, ctx, connB, migrationDB)
 	// Property 2: independent A and migration-built B1 both pull migration-built B; each is refused as unrelated histories.
-	remoteB := "file:///tmp/" + tag + "_remote_b"
-	doltCall(t, ctx, connB, migrationDB, "property 2: migration B: add remote", "CALL DOLT_REMOTE('add', 'origin', ?)", remoteB)
-	doltCall(t, ctx, connB, migrationDB, "property 2: migration B: push", "CALL DOLT_PUSH('origin', 'main')")
 	_, err = MigrateUp(ctx, connB1)
 	check(t, "build migration B1: MigrateUp", otherDB, err)
 	doltCall(t, ctx, connA, baselineDB, "property 2: baseline A: add peer remote", "CALL DOLT_REMOTE('add', 'peer', ?)", remoteB)
@@ -154,6 +119,51 @@ func buildBaselineDatabase(t *testing.T, ctx context.Context, conn *sql.Conn, db
 	check(t, "build baseline: MigrateUp", db, err)
 	doltCall(t, ctx, conn, db, "build baseline: commit: add", "CALL DOLT_ADD('-A')")
 	doltCall(t, ctx, conn, db, "build baseline: commit: commit", "CALL DOLT_COMMIT('-m', 'schema: baseline from committed script')")
+}
+
+// runSameLineageClonePushPull adds and pushes to a remote derived from db,
+// clones it, writes one issue row on each side, commits, pushes, pulls into the
+// clone and requires a conflict-free three-way merge holding both rows. It
+// returns the remote URL.
+func runSameLineageClonePushPull(t *testing.T, ctx context.Context, conn *sql.Conn, db string) string {
+	t.Helper()
+	remote := "file:///tmp/" + db + "_remote"
+	cloneDB := db + "_clone"
+	doltCall(t, ctx, conn, db, "same-lineage: add remote", "CALL DOLT_REMOTE('add', 'origin', ?)", remote)
+	doltCall(t, ctx, conn, db, "same-lineage: initial push", "CALL DOLT_PUSH('origin', 'main')")
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		dropDatabase(t, ctx, conn, cloneDB)
+	})
+	doltCall(t, ctx, conn, db, "same-lineage: DOLT_CLONE", "CALL DOLT_CLONE(?, ?)", remote, cloneDB)
+	connClone := openDoltConn(t, ctx, cloneDB)
+	_, err := conn.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('a-side', 'issue a-side', '', '', '', '')")
+	check(t, "same-lineage: write issue on origin", db, err)
+	doltCall(t, ctx, conn, db, "same-lineage: commit issue on origin: add", "CALL DOLT_ADD('-A')")
+	doltCall(t, ctx, conn, db, "same-lineage: commit issue on origin: commit", "CALL DOLT_COMMIT('-m', 'test: issue on origin')")
+	doltCall(t, ctx, conn, db, "same-lineage: push issue from origin", "CALL DOLT_PUSH('origin', 'main')")
+	_, err = connClone.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('clone-side', 'issue clone-side', '', '', '', '')")
+	check(t, "same-lineage: write issue on clone", cloneDB, err)
+	doltCall(t, ctx, connClone, cloneDB, "same-lineage: commit issue on clone: add", "CALL DOLT_ADD('-A')")
+	doltCall(t, ctx, connClone, cloneDB, "same-lineage: commit issue on clone: commit", "CALL DOLT_COMMIT('-m', 'test: issue on clone')")
+	pullStep := "same-lineage: pull into clone"
+	row, pullErr := CallReturningRow(ctx, connClone, "CALL DOLT_PULL('origin', 'main')")
+	check(t, pullStep, cloneDB, pullErr)
+	ff, ffOK := row.Int("fast_forward")
+	conflicts, confOK := row.Int("conflicts")
+	if !ffOK || ff != 0 || !confOK || conflicts != 0 {
+		fatalf(t, pullStep, cloneDB, "want three-way merge with no conflicts: fast_forward=%d(present %t) conflicts=%d(present %t) row=%v", ff, ffOK, conflicts, confOK, row)
+	}
+	for _, table := range []string{"dolt_conflicts", "dolt_schema_conflicts"} {
+		if n := countQuery(t, ctx, connClone, cloneDB, pullStep, "SELECT COUNT(*) FROM "+table); n != 0 {
+			fatalf(t, pullStep, cloneDB, "%s has %d rows, want 0", table, n)
+		}
+	}
+	if n := countQuery(t, ctx, connClone, cloneDB, "same-lineage: merge result", "SELECT COUNT(*) FROM issues WHERE id IN (?, ?)", "a-side", "clone-side"); n != 2 {
+		fatalf(t, "same-lineage: merge result", cloneDB, "merged issue count = %d, want 2", n)
+	}
+	return remote
 }
 func doltCall(t *testing.T, ctx context.Context, conn *sql.Conn, db, step, query string, args ...any) CallRow {
 	t.Helper()
