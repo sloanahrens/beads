@@ -13,7 +13,9 @@ import (
 func fixtureModule(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
-	files["go.mod"] = "module example\n"
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for name, content := range files {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -104,8 +106,8 @@ func TestSummaryNeverStarted(t *testing.T) {
 		{"unlistable dir", "", fail("example/missing"), "never started: " + fmt.Sprint(missingErr) + "\n"},
 		{"outside module", "", fail("other/cut"), "never started: package other/cut is outside module example\n"},
 		{"path traversal", "", fail("example/../cut"), "never started: package example/../cut is outside module example\n"},
-		{"bad build constraint", "", fail("example/badbuild"), "never started: "},
-		{"bad syntax", "", fail("example/badsyntax"), "never started: "},
+		{"bad build constraint", "", fail("example/badbuild"), "example/badbuild (failed): 0 finished top-level tests, 0.000s total, never started: x_test.go: parsing //go:build line: missing close paren\n"},
+		{"bad syntax", "", fail("example/badsyntax"), "example/badsyntax (failed): 0 finished top-level tests, 0.000s total, never started: " + filepath.Join(root, "badsyntax/x_test.go") + ":3:18: expected ')', found 'EOF'\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -114,7 +116,7 @@ func TestSummaryNeverStarted(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := out.String()
-			if !strings.Contains(got, tc.want) || (strings.HasSuffix(tc.want, "never started: ") && strings.HasSuffix(got, "never started: \n")) {
+			if !strings.Contains(got, tc.want) {
 				t.Errorf("summary = %q, want %q", got, tc.want)
 			}
 		})
@@ -147,5 +149,43 @@ func TestRun(t *testing.T) {
 				t.Error("run returned nil error")
 			}
 		})
+	}
+}
+
+func TestRunReadsModulePathForms(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, gomod string }{
+		{"double-quoted module path", "module \"example\"\n"},
+		{"backtick-quoted module path", "module `example`\n"},
+		{"comment after module path", "module example // trailing comment\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(tc.gomod), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "cut_test.go"), []byte("package example\nimport \"testing\"\nfunc TestNever(t *testing.T) {}\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			fail := `{"Action":"fail","Package":"example"}` + "\n"
+			if err := run([]string{"-root", root}, "", strings.NewReader(fail), &out); err != nil {
+				t.Fatal(err)
+			}
+			want := "example (failed): 0 finished top-level tests, 0.000s total, 1 never started\n"
+			if got := out.String(); got != want {
+				t.Errorf("summary = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestFixtureModuleLeavesMapUnchanged(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"cut/cut_test.go": "package cut\n"}
+	fixtureModule(t, files)
+	if _, ok := files["go.mod"]; ok || len(files) != 1 {
+		t.Errorf("fixtureModule changed the map it was given: %v", files)
 	}
 }
