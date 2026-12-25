@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -215,7 +216,7 @@ func WithDatabaseSelector(fn DatabaseSelector) MigrateLockOption {
 // When BD_SCHEMA_INIT_LOG is set, the call is recorded; see migrateUpWithLockLogged.
 func MigrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string, opts ...MigrateLockOption) (applied int, err error) {
 	if logPath := os.Getenv(schemaInitLogEnv); logPath != "" {
-		return migrateUpWithLockLogged(ctx, conn, databaseName, logPath, os.Getenv(schemaInitPackageEnv), opts...)
+		return migrateUpWithLockLogged(ctx, conn, databaseName, logPath, os.Getenv(schemaInitPackageEnv), os.Stderr, opts...)
 	}
 	return migrateUpWithLock(ctx, conn, databaseName, opts...)
 }
@@ -316,67 +317,78 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 	return applied, err
 }
 
-// BD_SCHEMA_INIT_LOG names a file that records each MigrateUpWithLock call that
-// enters with no applied migration: one "<package>\t<ms>\t<failed>" line, the
-// package from BD_SCHEMA_INIT_PACKAGE or "-". BD_, not BEADS_: bdEnv drops BEADS_.
+// BD_SCHEMA_INIT_LOG names a file that records each MigrateUpWithLock call: one
+// "<package>\t<ms>\t<failed>\t<entry>" line, the package from
+// BD_SCHEMA_INIT_PACKAGE or "-". entry is one of three values: "empty" (no
+// applied migration on entry), "migrated" (at least one applied) or
+// "unreadable" (the entry state could not be read; a warning is printed).
+// BD_, not BEADS_: bdEnv drops BEADS_.
 const (
 	schemaInitLogEnv     = "BD_SCHEMA_INIT_LOG"
 	schemaInitPackageEnv = "BD_SCHEMA_INIT_PACKAGE"
+
+	schemaInitEntryEmpty      = "empty"
+	schemaInitEntryMigrated   = "migrated"
+	schemaInitEntryUnreadable = "unreadable"
 )
 
 // migrateUpWithLockLogged reads the entry state before the call applies
-// anything. An unreadable entry state warns and writes no line; a failed write
-// warns and never changes the result.
-func migrateUpWithLockLogged(ctx context.Context, conn *sql.Conn, databaseName, logPath, pkg string, opts ...MigrateLockOption) (int, error) {
+// anything and appends one line for the call. An unreadable entry state is
+// logged as "unreadable" and warned to warn; a failed write is warned to warn
+// and never changes the result.
+func migrateUpWithLockLogged(ctx context.Context, conn *sql.Conn, databaseName, logPath, pkg string, warn io.Writer, opts ...MigrateLockOption) (int, error) {
 	var o migrateLockOptions
 	for _, opt := range opts {
 		opt(&o)
 	}
 	start := time.Now()
-	empty, entryErr := schemaInitEntryEmpty(ctx, conn, databaseName, o.databaseSelector)
+	entry, entryErr := schemaInitEntry(ctx, conn, databaseName, o.databaseSelector)
 	if entryErr != nil {
-		fmt.Fprintf(os.Stderr, "warning: %s: %v\n", schemaInitLogEnv, entryErr)
+		fmt.Fprintf(warn, "warning: %s: entry state unreadable: %v\n", schemaInitLogEnv, entryErr)
+		entry = schemaInitEntryUnreadable
 	}
 	applied, err := migrateUpWithLock(ctx, conn, databaseName, opts...)
-	if empty {
-		if logErr := appendSchemaInitLine(logPath, pkg, time.Since(start), err != nil); logErr != nil {
-			fmt.Fprintf(os.Stderr, "warning: %s: %v\n", schemaInitLogEnv, logErr)
-		}
+	if logErr := appendSchemaInitLine(logPath, pkg, time.Since(start), err != nil, entry); logErr != nil {
+		fmt.Fprintf(warn, "warning: %s: %v\n", schemaInitLogEnv, logErr)
 	}
 	return applied, err
 }
 
-// schemaInitEntryEmpty reports whether databaseName has no applied migration.
-// A missing database has none. Otherwise the session is put on the database
-// through the selector, the same USE the convergence probe issues, and the
-// version is read; a session that cannot be put on it is an error.
-func schemaInitEntryEmpty(ctx context.Context, conn *sql.Conn, databaseName string, selector DatabaseSelector) (bool, error) {
+// schemaInitEntry names the entry state of databaseName: schemaInitEntryEmpty
+// when it has no applied migration (a missing database has none), otherwise
+// schemaInitEntryMigrated. The session is put on the database through the
+// selector, the same USE the convergence probe issues, and the version is read;
+// a session that cannot be put on it is an error.
+func schemaInitEntry(ctx context.Context, conn *sql.Conn, databaseName string, selector DatabaseSelector) (string, error) {
 	var exists int
 	if err := conn.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?", databaseName,
 	).Scan(&exists); err != nil {
-		return false, fmt.Errorf("probing database %q existence: %w", databaseName, err)
+		return "", fmt.Errorf("probing database %q existence: %w", databaseName, err)
 	}
 	if exists == 0 {
-		return true, nil
+		return schemaInitEntryEmpty, nil
 	}
 	onTarget, _, err := selectTargetDatabase(ctx, conn, databaseName, selector)
 	if err == nil && !onTarget {
 		err = fmt.Errorf("session is not on database %q and no selector was given", databaseName)
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	version, err := CurrentVersion(ctx, conn)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return version == 0, nil
+	if version == 0 {
+		return schemaInitEntryEmpty, nil
+	}
+	return schemaInitEntryMigrated, nil
 }
 
 // appendSchemaInitLine appends one line to path. Tabs and newlines in pkg
 // become spaces, so a call is always exactly one line.
-func appendSchemaInitLine(path, pkg string, elapsed time.Duration, failed bool) error {
+func appendSchemaInitLine(path, pkg string, elapsed time.Duration, failed bool, entry string) error {
 	if pkg == "" {
 		pkg = "-"
 	}
@@ -385,7 +397,7 @@ func appendSchemaInitLine(path, pkg string, elapsed time.Duration, failed bool) 
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(f, "%s\t%d\t%t\n", pkg, elapsed.Milliseconds(), failed)
+	_, err = fmt.Fprintf(f, "%s\t%d\t%t\t%s\n", pkg, elapsed.Milliseconds(), failed, entry)
 	return errors.Join(err, f.Close())
 }
 

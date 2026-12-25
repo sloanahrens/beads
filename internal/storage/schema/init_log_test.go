@@ -1,62 +1,65 @@
 package schema
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// TestSchemaInitLogLine drives the line writer: one tab-separated line per call,
-// "-" for an empty label, control characters folded to spaces, and an error for
-// an unwritable path.
+// TestSchemaInitLogLine drives the line writer: one tab-separated line per call
+// with the entry as the fourth field, "-" for an empty label, control characters
+// folded to spaces, and an error for an unwritable path.
 func TestSchemaInitLogLine(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "init.log")
-	if err := appendSchemaInitLine(path, "github.com/x/cmd/bd", 1500*time.Millisecond, false); err != nil {
+	if err := appendSchemaInitLine(path, "github.com/x/cmd/bd", 1500*time.Millisecond, false, schemaInitEntryEmpty); err != nil {
 		t.Fatal(err)
 	}
-	if err := appendSchemaInitLine(path, "", 20*time.Millisecond, true); err != nil {
+	if err := appendSchemaInitLine(path, "", 20*time.Millisecond, true, schemaInitEntryMigrated); err != nil {
 		t.Fatal(err)
 	}
-	if err := appendSchemaInitLine(path, "a\tb\nc", 0, false); err != nil {
+	if err := appendSchemaInitLine(path, "a\tb\nc", 0, false, schemaInitEntryUnreadable); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "github.com/x/cmd/bd\t1500\tfalse\n-\t20\ttrue\na b c\t0\tfalse\n"; string(got) != want {
+	if want := "github.com/x/cmd/bd\t1500\tfalse\tempty\n-\t20\ttrue\tmigrated\na b c\t0\tfalse\tunreadable\n"; string(got) != want {
 		t.Fatalf("init log = %q, want %q", got, want)
 	}
-	if err := appendSchemaInitLine(filepath.Join(t.TempDir(), "no-dir", "init.log"), "p", 0, false); err == nil {
+	if err := appendSchemaInitLine(filepath.Join(t.TempDir(), "no-dir", "init.log"), "p", 0, false, schemaInitEntryEmpty); err == nil {
 		t.Fatal("unwritable path: error = nil, want an open error")
 	}
 }
 
-// TestSchemaInitLogEntryState drives the production call path on sqlmock. A
-// call entering on an empty database writes one line, a call entering on a
-// migrated database writes none, and an unwritable log never changes the
-// call's own error.
+// TestSchemaInitLogEntryState drives the production call path on sqlmock. Every
+// call writes one line whose entry field is empty, migrated or unreadable; an
+// unreadable entry state warns on the warning writer, and every refusal leaves
+// the call's own error unchanged.
 func TestSchemaInitLogEntryState(t *testing.T) {
 	t.Parallel()
 	errBoom := errors.New("boom")
 	tests := []struct {
-		name     string
-		subdir   string // a missing subdirectory makes the log unwritable
-		entry    func(sqlmock.Sqlmock)
-		wantLine bool
+		name      string
+		subdir    string // a missing subdirectory makes the log unwritable
+		entry     func(sqlmock.Sqlmock)
+		wantEntry string // the line's fourth field; "" means no file
+		wantWarn  string // a substring of the warning; "" means no warning
 	}{
-		{"empty database writes one line", "", expectEntryMissing, true},
-		{"migrated database writes none", "", expectEntryMigrated, false},
-		{"unwritable log does not fail the call", "no-dir", expectEntryMissing, false},
-		{"unreadable entry state writes no line", "", expectEntryUnreadable, false},
-		{"session off the database without a selector writes no line", "", expectEntryOffDatabase, false},
+		{"empty database writes an empty line", "", expectEntryMissing, schemaInitEntryEmpty, ""},
+		{"migrated database writes a migrated line", "", expectEntryMigrated, schemaInitEntryMigrated, ""},
+		{"unwritable log warns and does not fail the call", "no-dir", expectEntryMissing, "", "warning: BD_SCHEMA_INIT_LOG: open "},
+		{"unreadable entry state warns and writes an unreadable line", "", expectEntryUnreadable, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: probing database"},
+		{"session off the database warns and writes an unreadable line", "", expectEntryOffDatabase, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: session is not on database"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -78,24 +81,31 @@ func TestSchemaInitLogEntryState(t *testing.T) {
 			mock.ExpectQuery(regexp.QuoteMeta("SELECT DATABASE()")).WillReturnError(errBoom)
 			mock.ExpectQuery(regexp.QuoteMeta("SELECT GET_LOCK(?, ?)")).WillReturnError(errBoom)
 
+			var warn bytes.Buffer
 			logPath := filepath.Join(t.TempDir(), tt.subdir, "init.log")
-			_, err = migrateUpWithLockLogged(context.Background(), conn, "testdb", logPath, "github.com/x/pkg")
+			_, err = migrateUpWithLockLogged(context.Background(), conn, "testdb", logPath, "github.com/x/pkg", &warn)
 			if !errors.Is(err, errBoom) {
 				t.Fatalf("migrateUpWithLockLogged() error = %v, want the call's own error", err)
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatalf("unmet sql expectations: %v", err)
 			}
+			if got := warn.String(); tt.wantWarn == "" && got != "" {
+				t.Fatalf("warning = %q, want none", got)
+			} else if !strings.Contains(got, tt.wantWarn) {
+				t.Fatalf("warning = %q, want it to contain %q", got, tt.wantWarn)
+			}
 
 			got, readErr := os.ReadFile(logPath)
-			if !tt.wantLine {
+			if tt.wantEntry == "" {
 				if !os.IsNotExist(readErr) {
 					t.Fatalf("init log = %q (%v), want no file", got, readErr)
 				}
 				return
 			}
-			if readErr != nil || !regexp.MustCompile(`^github\.com/x/pkg\t\d+\ttrue\n$`).Match(got) {
-				t.Fatalf("init log = %q (%v), want one failed line", got, readErr)
+			wantLine := regexp.MustCompile(`^github\.com/x/pkg\t\d+\ttrue\t` + tt.wantEntry + `\n$`)
+			if readErr != nil || !wantLine.Match(got) {
+				t.Fatalf("init log = %q (%v), want one failed line with entry %q", got, readErr, tt.wantEntry)
 			}
 		})
 	}
@@ -120,8 +130,8 @@ func expectEntryMigrated(mock sqlmock.Sqlmock) {
 	}
 }
 
-// expectEntryUnreadable mocks an entry read that fails: the call still runs,
-// but no line is claimed.
+// expectEntryUnreadable mocks an entry read that fails: the call still runs and
+// its line says unreadable.
 func expectEntryUnreadable(mock sqlmock.Sqlmock) {
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?")).
 		WillReturnError(errors.New("probe"))
