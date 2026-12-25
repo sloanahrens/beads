@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -27,7 +28,8 @@ const slowestCount = 40
 var testName = regexp.MustCompile(`^Test([^a-z].*)?$`)
 
 type config struct {
-	root, module, tags string
+	root, module, tags, summary string
+	open                        func(string) (io.WriteCloser, error) // nil opens summary with mode 0o600
 }
 
 type event struct {
@@ -50,13 +52,13 @@ type pkgSummary struct {
 }
 
 func main() {
-	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "testsummary:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, r io.Reader, w io.Writer) error {
+func run(args []string, summary string, r io.Reader, w io.Writer) error {
 	fs := flag.NewFlagSet("testsummary", flag.ContinueOnError)
 	root := fs.String("root", ".", "module root holding go.mod")
 	tags := fs.String("tags", "", "comma- or space-separated build tags for test files")
@@ -67,7 +69,7 @@ func run(args []string, r io.Reader, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return summarize(r, w, config{root: *root, module: module, tags: *tags})
+	return summarize(r, w, config{root: *root, module: module, tags: *tags, summary: summary})
 }
 
 func modulePath(root string) (string, error) {
@@ -94,8 +96,24 @@ func summarize(r io.Reader, w io.Writer, cfg config) error {
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	_, err := io.WriteString(w, report(pkgs, cfg))
-	return err
+	text := report(pkgs, cfg)
+	if _, err := io.WriteString(w, text); err != nil {
+		return err
+	}
+	if cfg.summary == "" || text == "" {
+		return nil
+	}
+	if cfg.open == nil {
+		cfg.open = func(path string) (io.WriteCloser, error) {
+			return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) // #nosec G304 -- the runner's GITHUB_STEP_SUMMARY path
+		}
+	}
+	f, err := cfg.open(cfg.summary)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(f, text)
+	return errors.Join(err, f.Close())
 }
 
 func record(pkgs map[string]*pkgSummary, line []byte) {

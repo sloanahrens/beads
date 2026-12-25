@@ -126,7 +126,7 @@ func TestRun(t *testing.T) {
 	root := fixtureModule(t, map[string]string{"cut/cut_test.go": "package cut\nimport \"testing\"\nfunc TestNeverStarts(t *testing.T) {}\n"})
 	failCut := `{"Action":"fail","Package":"example/cut"}` + "\n"
 	var out strings.Builder
-	if err := run([]string{"-root", root}, strings.NewReader(failCut), &out); err != nil {
+	if err := run([]string{"-root", root}, "", strings.NewReader(failCut), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "1 never started") {
@@ -143,7 +143,7 @@ func TestRun(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var b strings.Builder
-			if err := run([]string{"-root", tc.root}, strings.NewReader(failCut), &b); err == nil {
+			if err := run([]string{"-root", tc.root}, "", strings.NewReader(failCut), &b); err == nil {
 				t.Error("run returned nil error")
 			}
 		})
