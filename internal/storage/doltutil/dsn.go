@@ -1,7 +1,9 @@
 package doltutil
 
 import (
-	"fmt"
+	"net"
+	"strconv"
+	"strings"
 	"time"
 
 	mysql "github.com/go-sql-driver/mysql"
@@ -21,7 +23,7 @@ const DefaultMaxAllowedPacket = 64 << 20
 // All DSNs built with this struct set parseTime=true and multiStatements=true.
 type ServerDSN struct {
 	Socket   string // Unix domain socket path; when set, Net="unix" and Host/Port are ignored
-	Host     string
+	Host     string // hostname or IP literal; IPv6 may be written bare or bracketed
 	Port     int
 	User     string
 	Password string        //nolint:gosec // G117: MySQL DSN password field; required by the connection-string builder, not serialized as JSON
@@ -38,17 +40,17 @@ func (d ServerDSN) String() string {
 		timeout = 5 * time.Second
 	}
 
-	net := "tcp"
-	addr := fmt.Sprintf("%s:%d", d.Host, d.Port)
+	network := "tcp"
+	addr := net.JoinHostPort(strings.Trim(d.Host, "[]"), strconv.Itoa(d.Port))
 	if d.Socket != "" {
-		net = "unix"
+		network = "unix"
 		addr = d.Socket
 	}
 
 	cfg := mysql.Config{
 		User:            d.User,
 		Passwd:          d.Password,
-		Net:             net,
+		Net:             network,
 		Addr:            addr,
 		DBName:          d.Database,
 		ParseTime:       true,

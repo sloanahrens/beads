@@ -28,6 +28,7 @@ func TestRunRefusesInvalidArgumentsWithoutWriting(t *testing.T) {
 		{"blank host", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "user@tcp(:3306)/beads", "--out", out} }},
 		{"non-numeric port", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:mysql)/beads", "--out", out} }},
 		{"production port", "3307", func(out string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:3307)/beads", "--out", out} }},
+		{"ipv6 production port", "3307", func(out string) []string { return []string{"--dsn", "user@tcp([::1]:3307)/beads", "--out", out} }},
 		{"unsupported tls", "tls=skip-verify", func(out string) []string {
 			return []string{"--dsn", "user@tcp(127.0.0.1:3306)/beads?tls=skip-verify", "--out", out}
 		}},
@@ -53,6 +54,9 @@ func TestParseArgsRebuildsDSN(t *testing.T) {
 		name, dsn, net, addr, user, passwd, database, tls string
 	}{
 		{"no parameters", "user:secret@tcp(127.0.0.1:3306)/beads", "tcp", "127.0.0.1:3306", "user", "secret", "beads", "false"},
+		{"ipv4 explicit port", "user@tcp(127.0.0.1:13306)/beads", "tcp", "127.0.0.1:13306", "user", "", "beads", "false"},
+		{"ipv6", "user@tcp([::1]:13306)/beads", "tcp", "[::1]:13306", "user", "", "beads", "false"},
+		{"default port", "user@tcp(127.0.0.1)/beads", "tcp", "127.0.0.1:3306", "user", "", "beads", "false"},
 		{"unix socket", "user@unix(/tmp/dolt.sock)/beads", "unix", "/tmp/dolt.sock", "user", "", "beads", "false"},
 		{"tls true", "user@tcp(127.0.0.1:3306)/beads?tls=true", "tcp", "127.0.0.1:3306", "user", "", "beads", "true"},
 	}
