@@ -57,6 +57,7 @@ func TestInitCommand(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			isolateInitCommand(t)
 			// Reset global state
 			origDBPath := dbPath
 			origStore := store
@@ -171,6 +172,7 @@ func TestInitCommand(t *testing.T) {
 }
 
 func TestInitAlreadyInitialized(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	// Reset global state
 	origDBPath := dbPath
@@ -221,6 +223,7 @@ func TestInitAlreadyInitialized(t *testing.T) {
 // os.Exit(1) and therefore cannot be exercised in-process (see the note above
 // TestInitAlreadyInitialized); this test covers the new success path.
 func TestInitIfMissing(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	// Reset global state
 	origDBPath := dbPath
@@ -292,6 +295,7 @@ func TestInitIfMissing(t *testing.T) {
 // regress the happy path: re-running with the SAME explicit --prefix as the
 // existing workspace still skips cleanly (exit 0) rather than aborting.
 func TestInitIfMissingMatchingPrefixSkips(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	origDBPath := dbPath
 	resetInitFlags := func() {
@@ -341,6 +345,7 @@ func TestInitIfMissingMatchingPrefixSkips(t *testing.T) {
 
 // TestInitPromptNonGitRepo verifies prompt is skipped in non-git directories
 func TestInitPromptNonGitRepo(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	// Reset global state
 	origDBPath := dbPath
@@ -381,6 +386,7 @@ func TestInitPromptNonGitRepo(t *testing.T) {
 func TestInitPromptExistingRole(t *testing.T) {
 	skipIfNoDolt(t)
 	t.Run("existing role is preserved on reinit with --force", func(t *testing.T) {
+		isolateInitCommand(t)
 		// Reset global state
 		origDBPath := dbPath
 		defer func() { dbPath = origDBPath }()
@@ -443,6 +449,7 @@ func TestInitPromptExistingRole(t *testing.T) {
 }
 
 func TestInitContributorSetsBeadsRoleContributor(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 
 	origDBPath := dbPath
@@ -511,6 +518,7 @@ func TestInitContributorSetsBeadsRoleContributor(t *testing.T) {
 // always leaves beads.role set, even when no --role flag is provided (GH#2950).
 // This is the safety net for the init flow.
 func TestInitNonInteractiveAlwaysSetsRole(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 
 	origDBPath := dbPath
@@ -574,6 +582,7 @@ func TestInitRedirect(t *testing.T) {
 	}
 
 	t.Run("RedirectCreatesDBInTarget", func(t *testing.T) {
+		isolateInitCommand(t)
 		resetRedirectState(t)
 
 		tmpDir := t.TempDir()
@@ -686,6 +695,7 @@ func TestInitRedirect(t *testing.T) {
 }
 
 func TestInitServerModeWritesDoltCompatibilityMarker(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	saveAndRestoreGlobals(t)
 	ensureCleanGlobalState(t)
@@ -733,6 +743,7 @@ func TestInitServerModeWritesDoltCompatibilityMarker(t *testing.T) {
 }
 
 func TestInitServerModeWarnsOnMarkerFailureInQuietMode(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	saveAndRestoreGlobals(t)
 	ensureCleanGlobalState(t)
