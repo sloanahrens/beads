@@ -137,6 +137,18 @@ func seededIgnorePatterns(mainVersion int) []string {
 	return patterns
 }
 
+// expectSelectedBaselinePendingProbe mocks the fast path's marker probe on a
+// database a selector just put the session on, where the probe is
+// schema-qualified with the selector's quoted name.
+func expectSelectedBaselinePendingProbe(mock sqlmock.Sqlmock, database string, pending bool) {
+	rows := sqlmock.NewRows([]string{"Tables_in_" + database})
+	if pending {
+		rows.AddRow(baselinePendingTable)
+	}
+	mock.ExpectQuery(regexp.QuoteMeta("SHOW TABLES FROM `" + database + "` LIKE '" + baselinePendingTable + "'")).
+		WillReturnRows(rows)
+}
+
 // expectConvergedProbe mocks the whole fast path on a converged database whose
 // session is already on it: nothing is selected, so the dolt_ignore read runs
 // unqualified against the session database DATABASE() just confirmed.
@@ -144,6 +156,7 @@ func expectConvergedProbe(mock sqlmock.Sqlmock, database string) {
 	expectCurrentDatabase(mock, database)
 	expectNoMigrationWorkNeeded(mock)
 	expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+	expectBaselinePendingProbe(mock, false)
 	expectMigrationLockProbe(mock, database, 1)
 }
 
@@ -226,6 +239,7 @@ func TestMigrateUpWithLockSkipsLockOnAnUnselectedSession(t *testing.T) {
 	expectSessionPutOnDatabase(mock, "testdb")
 	expectNoMigrationWorkNeeded(mock)
 	expectDoltIgnoreRead(mock, qualifiedDoltIgnore("testdb"), seededIgnorePatterns(LatestVersion()))
+	expectSelectedBaselinePendingProbe(mock, "testdb", false)
 	expectMigrationLockProbe(mock, "testdb", 1)
 
 	prepared := 0
@@ -282,6 +296,38 @@ func TestMigrateUpWithLockTakesLockWhenBehind(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet SQL expectations: %v", err)
+	}
+}
+
+// TestMigrateUpWithLockTakesLockOnBaselinePending is the half-built database:
+// a baseline that stopped late leaves every cursor row and no views, so the
+// schema predicates alone read as converged. The marker must veto the fast
+// path so the lock is taken, and the locked path then refuses the database.
+func TestMigrateUpWithLockTakesLockOnBaselinePending(t *testing.T) {
+	allowMockedMigration(t)
+	conn, mock, cleanup := newMockConn(t)
+	defer cleanup()
+
+	lockName := MigrationLockName("testdb")
+	expectCurrentDatabase(mock, "testdb")
+	expectNoMigrationWorkNeeded(mock)
+	expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+	expectBaselinePendingProbe(mock, true)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT GET_LOCK(?, ?)")).
+		WithArgs(lockName, migrationLockAcquireTimeoutSeconds).
+		WillReturnRows(sqlmock.NewRows([]string{"locked"}).AddRow(1))
+	expectBaselinePendingProbe(mock, true)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT RELEASE_LOCK(?)")).
+		WithArgs(lockName).
+		WillReturnRows(sqlmock.NewRows([]string{"released"}).AddRow(1))
+
+	applied, err := MigrateUpWithLock(context.Background(), conn, "testdb")
+	var pendingErr *BaselinePendingError
+	if applied != 0 || !errors.As(err, &pendingErr) {
+		t.Fatalf("MigrateUpWithLock() = (%d, %v), want (0, *BaselinePendingError)", applied, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet SQL expectations (the pending marker must send the call through GET_LOCK): %v", err)
 	}
 }
 
@@ -500,6 +546,7 @@ func TestAlreadyConvergedDeclinesWhileTheMigrationLockIsHeld(t *testing.T) {
 			expectCurrentDatabase(mock, "testdb")
 			expectNoMigrationWorkNeeded(mock)
 			expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+			expectBaselinePendingProbe(mock, false)
 			expectMigrationLockProbe(mock, "testdb", tt.free)
 
 			converged, err := alreadyConverged(context.Background(), db, "testdb", nil)
@@ -659,6 +706,7 @@ func TestAlreadyConvergedAcceptsOverriddenIgnorePattern(t *testing.T) {
 	// The probe selects patterns only; the mock never offers the ignored
 	// column, so a query that filtered on it would not match this expectation.
 	expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+	expectBaselinePendingProbe(mock, false)
 	expectMigrationLockProbe(mock, "testdb", 1)
 
 	converged, err := alreadyConverged(context.Background(), db, "testdb", nil)
@@ -688,6 +736,7 @@ func TestAlreadyConvergedOnForwardSkew(t *testing.T) {
 	expectCurrentDatabase(mock, "testdb")
 	expectNoMigrationWorkNeededAtVersion(mock, ahead)
 	expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(ahead))
+	expectBaselinePendingProbe(mock, false)
 	expectMigrationLockProbe(mock, "testdb", 1)
 
 	converged, err := alreadyConverged(context.Background(), db, "testdb", nil)
@@ -747,6 +796,7 @@ func TestAlreadyConvergedFailsClosedOnUnreadableState(t *testing.T) {
 		expectCurrentDatabase(mock, "testdb")
 		expectNoMigrationWorkNeeded(mock)
 		expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+		expectBaselinePendingProbe(mock, false)
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT IS_FREE_LOCK(?)")).
 			WillReturnError(sql.ErrConnDone)
 
@@ -756,6 +806,30 @@ func TestAlreadyConvergedFailsClosedOnUnreadableState(t *testing.T) {
 		}
 		if converged {
 			t.Fatal("alreadyConverged() = true on a failed lock probe, want false")
+		}
+	})
+
+	// The pending-baseline marker probe is a fail-closed probe too: an
+	// unreadable marker table is returned as an error, never read as "no
+	// marker", so the caller takes the locked path and asks again there.
+	t.Run("baseline pending marker probe fails", func(t *testing.T) {
+		db, mock := newMockDB(t)
+
+		expectCurrentDatabase(mock, "testdb")
+		expectNoMigrationWorkNeeded(mock)
+		expectDoltIgnoreRead(mock, unqualifiedDoltIgnore, seededIgnorePatterns(LatestVersion()))
+		mock.ExpectQuery(regexp.QuoteMeta("SHOW TABLES LIKE '" + baselinePendingTable + "'")).
+			WillReturnError(sql.ErrConnDone)
+
+		converged, err := alreadyConverged(context.Background(), db, "testdb", nil)
+		if err == nil {
+			t.Fatal("alreadyConverged() error = nil, want the baseline marker probe failure")
+		}
+		if converged {
+			t.Fatal("alreadyConverged() = true on a failed baseline marker probe, want false")
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatalf("unmet SQL expectations: %v", err)
 		}
 	})
 
