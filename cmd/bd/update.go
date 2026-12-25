@@ -41,6 +41,8 @@ type commandUpdateMutation struct {
 	// expectedAcceptance is the --if-acceptance guard: the expected stored
 	// acceptance criteria as text or sha256 hex, or "" for an empty field.
 	expectedAcceptance *string
+	// expectedVersion is the --if-revision guard (RowVersion); nil skips, 0 is real.
+	expectedVersion *int64
 	// provenance names the history entry the write records. Empty takes the
 	// backend's default, which is what the direct route wants; the proxied
 	// route spells the message it has always written.
@@ -62,6 +64,7 @@ func runCommandUpdateMutation(ctx context.Context, updater commandIssueUpdater, 
 		ExpectedAssignee:      mutation.expectedAssignee,
 		ExpectedStatus:        mutation.expectedStatus,
 		ExpectedAcceptance:    mutation.expectedAcceptance,
+		ExpectedVersion:       mutation.expectedVersion,
 		Provenance:            mutation.provenance,
 	})
 }
@@ -84,7 +87,7 @@ fail, the remaining issues are still updated, every failed ID is reported on
 stderr, and the command exits nonzero.
 
 Exit codes: 1 for general failures; 13 when every failure is a stale
---if-assignee/--if-status/--if-acceptance guard (the precondition no longer held, nothing was
+--if-assignee/--if-status/--if-acceptance/--if-revision guard (the precondition no longer held, nothing was
 written — another actor won the race, so retrying the same guard is
 pointless).`,
 	// The non-interactive no-ID refusal lives in argument validation, which
@@ -397,7 +400,7 @@ pointless).`,
 		// status set as --status, mutually exclusive with --claim (which is
 		// its own compare-and-set), and only meaningful with a field update
 		// to ride on.
-		ifAssignee, ifStatus, ifAcceptance, err := updateGuardsFromFlags(cmd, claimFlag, updates)
+		ifAssignee, ifStatus, ifAcceptance, ifRevision, err := updateGuardsFromFlags(cmd, claimFlag, updates)
 		if err != nil {
 			return err
 		}
@@ -576,6 +579,7 @@ pointless).`,
 				expectedAssignee:   ifAssignee,
 				expectedStatus:     expectedStatus,
 				expectedAcceptance: ifAcceptance,
+				expectedVersion:    ifRevision,
 			})
 			if updateErr != nil {
 				fmt.Fprintf(os.Stderr, "Error updating %s: %v\n", id, updateErr)
@@ -824,7 +828,7 @@ func warnNotesReplacement(id string) {
 }
 
 // ExitGuardMismatch is the exit code when a `bd update` run failed solely
-// because --if-assignee/--if-status guards did not match: the precondition no
+// because --if-assignee/--if-status/--if-acceptance/--if-revision guards did not match: the precondition no
 // longer held, nothing was written, and retrying is pointless — another actor
 // won the race. Scripts branch on it to tell "racer won, skip gracefully"
 // (13) from infra failure (1, retry/abort). Mixed batches — any failure that
@@ -834,14 +838,14 @@ func warnNotesReplacement(id string) {
 const ExitGuardMismatch = 13
 
 // isGuardMismatch reports whether err is a bd-wsqvw conditional-update guard
-// refusal (stale --if-assignee/--if-status), the failure class that exits
+// refusal (stale --if-assignee/--if-status/--if-acceptance/--if-revision), the failure class that exits
 // ExitGuardMismatch instead of 1.
 func isGuardMismatch(err error) bool {
-	return errors.Is(err, storage.ErrAssigneeMismatch) || errors.Is(err, storage.ErrStatusMismatch) || errors.Is(err, storage.ErrAcceptanceMismatch)
+	return errors.Is(err, storage.ErrAssigneeMismatch) || errors.Is(err, storage.ErrStatusMismatch) || errors.Is(err, storage.ErrAcceptanceMismatch) || errors.Is(err, storage.ErrVersionMismatch)
 }
 
 // updateIDFailure records one issue ID that could not be updated and why.
-// GuardMismatch marks a --if-assignee/--if-status refusal so JSON consumers
+// GuardMismatch marks a --if-assignee/--if-status/--if-acceptance/--if-revision refusal so JSON consumers
 // can distinguish it without parsing the error text.
 type updateIDFailure struct {
 	ID            string `json:"id"`
@@ -868,7 +872,7 @@ func errStrayFlagValuePositional(args []string) error {
 
 // reportUpdateFailures emits a per-ID failure report on stderr and returns a
 // nonzero exit error — ExitGuardMismatch when every failure is a
-// --if-assignee/--if-status guard refusal, 1 otherwise. In --json mode the
+// --if-assignee/--if-status/--if-acceptance/--if-revision guard refusal, 1 otherwise. In --json mode the
 // report is a single compact JSON line — the last line on stderr — so
 // callers can parse which IDs failed while stdout keeps the plain
 // array-of-updated-issues success shape. In text mode the individual errors
@@ -946,17 +950,17 @@ func toJSONValue(s string) json.RawMessage {
 }
 
 // updateGuardsFromFlags reads the bd-wsqvw conditional-update guards
-// (--if-assignee/--if-status) and the --if-acceptance guard with presence
+// (--if-assignee/--if-status), --if-acceptance and --if-revision guards with presence
 // detected via Changed(), so `--if-assignee ""` is a real guard meaning
 // "expected unassigned" rather than "no guard" (the unclaim.go idiom), and
-// `--if-acceptance ""` means "the criteria must be empty". It rejects combining
+// `--if-acceptance ""` means empty criteria and `--if-revision 0` is real. It rejects combining
 // guards with --claim (--claim is its own compare-and-set with claim-pool
 // semantics; the guards would silently duplicate or contradict it) and guards
 // with no regular field update to ride on (the CAS applies to the issues-row
 // UPDATE; label and parent edits run outside it and would not be guarded). An
 // --if-status value is validated against the same built-in + custom status set
 // as --status, so a typo fails fast instead of mismatching forever.
-func updateGuardsFromFlags(cmd *cobra.Command, claimFlag bool, updates map[string]interface{}) (ifAssignee, ifStatus, ifAcceptance *string, err error) {
+func updateGuardsFromFlags(cmd *cobra.Command, claimFlag bool, updates map[string]interface{}) (ifAssignee, ifStatus, ifAcceptance *string, ifRevision *int64, err error) {
 	if cmd.Flags().Changed("if-assignee") {
 		v, _ := cmd.Flags().GetString("if-assignee")
 		ifAssignee = &v
@@ -970,7 +974,7 @@ func updateGuardsFromFlags(cmd *cobra.Command, claimFlag bool, updates map[strin
 			}
 		}
 		if !types.Status(v).IsValidWithCustom(customStatuses) {
-			return nil, nil, nil, HandleErrorRespectJSON("invalid --if-status %q (built-in: open, in_progress, blocked, deferred, closed, pinned, hooked; or configure custom statuses via 'bd config set status.custom')", v)
+			return nil, nil, nil, nil, HandleErrorRespectJSON("invalid --if-status %q (built-in: open, in_progress, blocked, deferred, closed, pinned, hooked; or configure custom statuses via 'bd config set status.custom')", v)
 		}
 		ifStatus = &v
 	}
@@ -978,11 +982,15 @@ func updateGuardsFromFlags(cmd *cobra.Command, claimFlag bool, updates map[strin
 		v, _ := cmd.Flags().GetString("if-acceptance")
 		ifAcceptance = &v
 	}
-	if ifAssignee == nil && ifStatus == nil && ifAcceptance == nil {
-		return nil, nil, nil, nil
+	if cmd.Flags().Changed("if-revision") {
+		v, _ := cmd.Flags().GetInt64("if-revision")
+		ifRevision = &v
+	}
+	if ifAssignee == nil && ifStatus == nil && ifAcceptance == nil && ifRevision == nil {
+		return nil, nil, nil, nil, nil
 	}
 	if claimFlag {
-		return nil, nil, nil, HandleErrorRespectJSON("cannot combine --if-assignee/--if-status/--if-acceptance with --claim (--claim is already an atomic compare-and-set)")
+		return nil, nil, nil, nil, HandleErrorRespectJSON("cannot combine --if-assignee/--if-status/--if-acceptance/--if-revision with --claim (--claim is already an atomic compare-and-set)")
 	}
 	hasFieldUpdate := false
 	for k := range updates {
@@ -993,9 +1001,9 @@ func updateGuardsFromFlags(cmd *cobra.Command, claimFlag bool, updates map[strin
 		}
 	}
 	if !hasFieldUpdate {
-		return nil, nil, nil, HandleErrorRespectJSON("--if-assignee/--if-status/--if-acceptance require at least one field update (e.g. -a, -s); label and parent edits are not covered by the guard")
+		return nil, nil, nil, nil, HandleErrorRespectJSON("--if-assignee/--if-status/--if-acceptance/--if-revision require at least one field update (e.g. -a, -s); label and parent edits are not covered by the guard")
 	}
-	return ifAssignee, ifStatus, ifAcceptance, nil
+	return ifAssignee, ifStatus, ifAcceptance, ifRevision, nil
 }
 
 func init() {
@@ -1021,6 +1029,7 @@ func init() {
 	updateCmd.Flags().String("if-assignee", "", "Apply the update only if the current assignee equals this value (--if-assignee '' requires unassigned); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-status", "", "Apply the update only if the current status equals this value; a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-acceptance", "", "Apply the update only if the current acceptance criteria equal this value, given as the full text or its sha256 in hex (--if-acceptance '' requires an empty field); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
+	updateCmd.Flags().Int64("if-revision", 0, "Apply the update only if the current revision equals this value (the revision bd show --json prints; 0 is a real value); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().Bool("untick", false, "Allow --acceptance to turn a ticked box into the same-text unticked box, which is refused by default")
 	// --force (unconditional bypass of the reassign fence) and --if-assignee
 	// (write only while a specific assignee still holds it) encode
