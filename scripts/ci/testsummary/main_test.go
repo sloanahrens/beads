@@ -125,28 +125,25 @@ func TestRun(t *testing.T) {
 	t.Parallel()
 	root := fixtureModule(t, map[string]string{"cut/cut_test.go": "package cut\nimport \"testing\"\nfunc TestNeverStarts(t *testing.T) {}\n"})
 	failCut := `{"Action":"fail","Package":"example/cut"}` + "\n"
-	summaryPath := filepath.Join(t.TempDir(), "summary.md")
 	var out strings.Builder
-	if err := run([]string{"-root", root}, summaryPath, strings.NewReader(failCut), &out); err != nil {
+	if err := run([]string{"-root", root}, strings.NewReader(failCut), &out); err != nil {
 		t.Fatal(err)
 	}
-	summary, err := os.ReadFile(summaryPath)
-	if err != nil || string(summary) != out.String() || !strings.Contains(out.String(), "1 never started") {
-		t.Fatalf("stdout = %q, summary = %q, err %v; want one never-started test in both", out.String(), summary, err)
+	if !strings.Contains(out.String(), "1 never started") {
+		t.Fatalf("stdout = %q, want one never-started test", out.String())
 	}
 	noModule := t.TempDir()
 	if err := os.WriteFile(filepath.Join(noModule, "go.mod"), []byte("go 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ name, root, summary string }{
-		{"missing go.mod", t.TempDir(), ""},
-		{"no module directive", noModule, ""},
-		{"unwritable summary", root, filepath.Join(t.TempDir(), "missing", "summary.md")},
+	for _, tc := range []struct{ name, root string }{
+		{"missing go.mod", t.TempDir()},
+		{"no module directive", noModule},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var b strings.Builder
-			if err := run([]string{"-root", tc.root}, tc.summary, strings.NewReader(failCut), &b); err == nil {
+			if err := run([]string{"-root", tc.root}, strings.NewReader(failCut), &b); err == nil {
 				t.Error("run returned nil error")
 			}
 		})

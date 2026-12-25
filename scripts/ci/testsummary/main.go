@@ -6,7 +6,6 @@ package main
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -28,7 +27,7 @@ const slowestCount = 40
 var testName = regexp.MustCompile(`^Test([^a-z].*)?$`)
 
 type config struct {
-	root, module, tags, summary string
+	root, module, tags string
 }
 
 type event struct {
@@ -51,13 +50,13 @@ type pkgSummary struct {
 }
 
 func main() {
-	if err := run(os.Args[1:], os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "testsummary:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, summary string, r io.Reader, w io.Writer) error {
+func run(args []string, r io.Reader, w io.Writer) error {
 	fs := flag.NewFlagSet("testsummary", flag.ContinueOnError)
 	root := fs.String("root", ".", "module root holding go.mod")
 	tags := fs.String("tags", "", "comma- or space-separated build tags for test files")
@@ -68,12 +67,12 @@ func run(args []string, summary string, r io.Reader, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return summarize(r, w, config{root: *root, module: module, tags: *tags, summary: summary})
+	return summarize(r, w, config{root: *root, module: module, tags: *tags})
 }
 
 func modulePath(root string) (string, error) {
 	path := filepath.Join(root, "go.mod")
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- go.mod under the -root flag, which scripts/test.sh sets to the repository root
 	if err != nil {
 		return "", err
 	}
@@ -95,19 +94,8 @@ func summarize(r io.Reader, w io.Writer, cfg config) error {
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	text := report(pkgs, cfg)
-	if _, err := io.WriteString(w, text); err != nil {
-		return err
-	}
-	if cfg.summary == "" || text == "" {
-		return nil
-	}
-	f, err := os.OpenFile(cfg.summary, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = io.WriteString(f, text)
-	return errors.Join(err, f.Close())
+	_, err := io.WriteString(w, report(pkgs, cfg))
+	return err
 }
 
 func record(pkgs map[string]*pkgSummary, line []byte) {
