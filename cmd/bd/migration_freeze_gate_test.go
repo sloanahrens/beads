@@ -274,7 +274,8 @@ func TestAutoMigrateSkippedDuringMigrationFreeze(t *testing.T) {
 			bd, dir := setupMigrationFreezeWorkspace(t)
 
 			localVersionPath := filepath.Join(dir, ".beads", localVersionFile)
-			if err := os.WriteFile(localVersionPath, []byte("0.0.1\n"), 0644); err != nil {
+			// A 0.x witness is refused by the legacy guard before the freeze gate is reached.
+			if err := os.WriteFile(localVersionPath, []byte("1.0.0\n"), 0644); err != nil {
 				t.Fatalf("writing fake old %s: %v", localVersionFile, err)
 			}
 
@@ -301,8 +302,8 @@ func TestAutoMigrateSkippedDuringMigrationFreeze(t *testing.T) {
 			if err != nil {
 				t.Fatalf("reading %s after run: %v", localVersionFile, err)
 			}
-			if strings.TrimSpace(string(got)) != "0.0.1" {
-				t.Errorf("%s = %q after a frozen run, want unchanged \"0.0.1\" (trackBdVersion must not "+
+			if strings.TrimSpace(string(got)) != "1.0.0" {
+				t.Errorf("%s = %q after a frozen run, want unchanged \"1.0.0\" (trackBdVersion must not "+
 					"write during a freeze)", localVersionFile, strings.TrimSpace(string(got)))
 			}
 		})
@@ -317,7 +318,7 @@ func TestAutoMigrateStillRunsWithoutFreeze(t *testing.T) {
 	bd, dir := setupMigrationFreezeWorkspace(t)
 
 	localVersionPath := filepath.Join(dir, ".beads", localVersionFile)
-	if err := os.WriteFile(localVersionPath, []byte("0.0.1\n"), 0644); err != nil {
+	if err := os.WriteFile(localVersionPath, []byte("1.0.0\n"), 0644); err != nil {
 		t.Fatalf("writing fake old %s: %v", localVersionFile, err)
 	}
 
