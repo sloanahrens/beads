@@ -103,15 +103,16 @@ func startLocalDoltServer(t *testing.T, dataDir string) (int, func()) {
 // newSeededGitRemote creates a bare git repo at baseDir/remote.git whose main
 // branch holds one empty commit, pushed from a seed repo at baseDir/seed. The
 // seed repo sets its own identity in its local config, so the commit never
-// depends on the runner's global or system git config. Returns the bare repo path.
+// depends on the runner's global or system git config. baseDir is removed when
+// the test ends, including when a step here fails. Returns the bare repo path.
 func newSeededGitRemote(t *testing.T, baseDir string) string {
 	t.Helper()
+	t.Cleanup(func() { os.RemoveAll(baseDir) })
 	remoteDir := filepath.Join(baseDir, "remote.git")
 	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
 
 	seedDir := filepath.Join(baseDir, "seed")
 	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		os.RemoveAll(baseDir)
 		t.Fatalf("failed to create seed dir: %v", err)
 	}
 	runCmd(t, seedDir, "git", "init", "-b", "main")
@@ -121,6 +122,24 @@ func newSeededGitRemote(t *testing.T, baseDir string) string {
 	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
 	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
 	return remoteDir
+}
+
+// assertSeedIdentity fails unless the seed commit on main in the bare remote
+// carries the identity newSeededGitRemote sets, as author and as committer.
+// Without the seed's config lines git would fall back to a host-derived
+// identity, so this also fails on hosts where that fallback succeeds.
+func assertSeedIdentity(t *testing.T, remoteDir string) {
+	t.Helper()
+	cmd := exec.Command("git", "log", "-1", "--format=%an%n%ae%n%cn%n%ce", "main")
+	cmd.Dir = remoteDir
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git log main failed in %s: %v", remoteDir, err)
+	}
+	const want = "test\ntest@example.com\ntest\ntest@example.com\n"
+	if got := string(out); got != want {
+		t.Fatalf("seed commit identity (author name, email, committer name, email) = %q, want %q", got, want)
+	}
 }
 
 // TestSeededGitRemote runs newSeededGitRemote with no global or system git
@@ -142,6 +161,7 @@ func TestSeededGitRemote(t *testing.T) {
 
 	remoteDir := newSeededGitRemote(t, t.TempDir())
 	runCmd(t, remoteDir, "git", "rev-parse", "--verify", "main")
+	assertSeedIdentity(t, remoteDir)
 }
 
 // setupGitRemote creates a bare git repo (seeded with an initial commit)
@@ -365,6 +385,7 @@ func queryCount(t *testing.T, dir, query string) int {
 func TestGitRemoteAdd(t *testing.T) {
 	setup := setupGitRemote(t)
 	defer setup.cleanup()
+	assertSeedIdentity(t, setup.remoteDir)
 
 	// Verify remote via CLI
 	cmd := exec.Command("dolt", "remote", "-v")
@@ -826,6 +847,7 @@ func setupEmbeddedGitRemote(t *testing.T) (*DoltStore, *gitRemoteSetup, func()) 
 func TestGitRemoteEmbeddedPushPull(t *testing.T) {
 	store, setup, cleanup := setupEmbeddedGitRemote(t)
 	defer cleanup()
+	assertSeedIdentity(t, setup.remoteDir)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

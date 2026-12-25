@@ -31,6 +31,7 @@ func TestCredentialCLIRoutingE2ESharedServer(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(baseDir) })
 
 	remoteDir := newSeededGitRemote(t, baseDir)
+	assertSeedIdentity(t, remoteDir)
 
 	remoteURL := "file://" + remoteDir
 
