@@ -602,18 +602,21 @@ func readPortFile(beadsDir string) int {
 }
 
 // writePortFile records the actual port the server is listening on.
-// Write-temp-then-rename: a plain os.WriteFile truncates in place, so a
-// concurrent readPortFile can observe an empty or partial file and resolve
-// port 0 (or a truncated port). Rename within .beads is atomic.
 func writePortFile(beadsDir string, port int) error {
-	path := portPath(beadsDir)
-	tmp, err := os.CreateTemp(beadsDir, PortFileName+".tmp-*")
+	return writeStateFile(portPath(beadsDir), []byte(strconv.Itoa(port)))
+}
+
+// writeStateFile replaces a state file (port or PID) atomically, mode 0600.
+// A plain os.WriteFile truncates in place, and a reader that sees an empty
+// PID file treats it as corrupt and clears the port file too.
+func writeStateFile(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
 	}
 	tmpName := tmp.Name()
 	defer os.Remove(tmpName) //nolint:errcheck // no-op after successful rename
-	if _, err := tmp.WriteString(strconv.Itoa(port)); err != nil {
+	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -625,6 +628,19 @@ func writePortFile(beadsDir string, port int) error {
 		return err
 	}
 	return os.Rename(tmpName, path)
+}
+
+// recordServer writes the port file, then the PID file. IsRunning stops a live
+// PID that has no port, so the port must land first. Every path that records a
+// server calls this; on error the caller cleans up what was written.
+func recordServer(beadsDir string, pid, port int, writeFile func(path string, data []byte) error) error {
+	if err := writeFile(portPath(beadsDir), []byte(strconv.Itoa(port))); err != nil {
+		return fmt.Errorf("writing port file: %w", err)
+	}
+	if err := writeFile(pidPath(beadsDir), []byte(strconv.Itoa(pid))); err != nil {
+		return fmt.Errorf("writing PID file: %w", err)
+	}
+	return nil
 }
 
 // EnsurePortFile makes the repo-local port file match the connected server port.
@@ -1598,8 +1614,9 @@ func Start(beadsDir string) (*State, error) {
 			}
 			if adoptPID > 0 {
 				_ = logFile.Close()
-				_ = os.WriteFile(pidPath(beadsDir), []byte(strconv.Itoa(adoptPID)), 0600)
-				_ = writePortFile(beadsDir, actualPort)
+				if err := recordServer(beadsDir, adoptPID, actualPort, writeStateFile); err != nil {
+					return nil, fmt.Errorf("recording adopted dolt server: %w", err)
+				}
 				return &State{Running: true, PID: adoptPID, Port: actualPort, DataDir: doltDir}, nil
 			}
 		}
@@ -1712,19 +1729,14 @@ func Start(beadsDir string) (*State, error) {
 		}
 	}
 
-	// Write PID and port files
-	if err := os.WriteFile(pidPath(beadsDir), []byte(strconv.Itoa(pid)), 0600); err != nil {
-		if proc, findErr := os.FindProcess(pid); findErr == nil {
-			_ = proc.Kill()
-		}
-		return nil, fmt.Errorf("writing PID file: %w", err)
-	}
-	if err := writePortFile(beadsDir, actualPort); err != nil {
+	// Record the server: port file, then PID file (see recordServer).
+	if err := recordServer(beadsDir, pid, actualPort, writeStateFile); err != nil {
 		if proc, findErr := os.FindProcess(pid); findErr == nil {
 			_ = proc.Kill()
 		}
 		_ = os.Remove(pidPath(beadsDir))
-		return nil, fmt.Errorf("writing port file: %w", err)
+		_ = os.Remove(portPath(beadsDir))
+		return nil, err
 	}
 
 	// Record the test-run owner (no-op outside test harnesses) so a future
