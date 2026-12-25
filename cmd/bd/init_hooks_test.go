@@ -795,6 +795,16 @@ func TestInstallHooksBeads_WorktreeAccess(t *testing.T) {
 			t.Errorf("core.hooksPath should be absolute for worktree compatibility, got %q", hooksPath)
 		}
 
+		// The post-checkout hook runs `bd hooks run` from PATH. Put a stub bd
+		// first so the host's bd never runs here and the call is recorded.
+		stubDir := t.TempDir()
+		recordPath := filepath.Join(stubDir, "bd-calls.txt")
+		stub := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '" + recordPath + "'\nexit 0\n"
+		if err := os.WriteFile(filepath.Join(stubDir, "bd"), []byte(stub), 0755); err != nil {
+			t.Fatalf("Failed to write bd stub: %v", err)
+		}
+		t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
 		// Create a worktree and verify hooks are accessible from it
 		worktreeDir := filepath.Join(t.TempDir(), "worktree")
 		cmd = exec.Command("git", "worktree", "add", worktreeDir, "-b", "test-worktree")
@@ -805,6 +815,15 @@ func TestInstallHooksBeads_WorktreeAccess(t *testing.T) {
 		defer func() {
 			exec.Command("git", "worktree", "remove", worktreeDir).Run()
 		}()
+
+		// Creating the worktree fires post-checkout; it must have called the stub (GH#2414).
+		record, err := os.ReadFile(recordPath)
+		if err != nil {
+			t.Fatalf("post-checkout hook did not call bd: %v", err)
+		}
+		if !strings.Contains(string(record), "hooks run post-checkout") {
+			t.Errorf("bd calls = %q, want a \"hooks run post-checkout\" call", string(record))
+		}
 
 		// From the worktree, core.hooksPath should resolve to the same hooks
 		cmd = exec.Command("git", "config", "--get", "core.hooksPath")
