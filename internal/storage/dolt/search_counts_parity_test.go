@@ -193,8 +193,8 @@ func seedSearchCountsFixture(ctx context.Context, t *testing.T, store *DoltStore
 		{"counts-parity-a", "second"},
 		{"counts-parity-c", "only"},
 	} {
-		if err := store.AddComment(ctx, c.id, "tester", c.body); err != nil {
-			t.Fatalf("AddComment %s: %v", c.id, err)
+		if _, err := store.AddIssueComment(ctx, c.id, "tester", c.body); err != nil {
+			t.Fatalf("AddIssueComment %s: %v", c.id, err)
 		}
 	}
 }
