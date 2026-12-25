@@ -150,6 +150,36 @@ func TestCanonicalizeDropsProvenance(t *testing.T) {
 	})
 }
 
+// TestCanonicalizeMasksVersionHandshake pins the build_id and schema_ceiling
+// masks of `bd version --json`: both move per build or migration, so only their
+// keys are pinned. contract_version is a stable wire number and must survive.
+// Rows compare canonical(in) with canonical(want), so a removed mask fails.
+func TestCanonicalizeMasksVersionHandshake(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, in, want string }{
+		{"build_id", `{"build_id":"4f1c2d9a7b","contract_version":1}`, `{"build_id":"<BUILD_ID>","contract_version":1}`},
+		{"schema_ceiling", `{"schema_ceiling":{"main":27,"ignored":3}}`, `{"schema_ceiling":{"ignored":"<SCHEMA>","main":"<SCHEMA>"}}`},
+		{"contract_version", `{"contract_version":1}`, `{"contract_version":1}`},
+		{"envelope", `{"data":{"branch":"main","build":"dev","build_id":"4f1c2d9a7b","commit":"4f1c2d9a7b","contract_version":1,"db_schema_version":27,"schema_ceiling":{"main":27,"ignored":3},"version":"1.2.2"},"schema_version":1}`, `{"data":{"branch":"<BRANCH>","build":"<BUILD>","build_id":"<BUILD_ID>","contract_version":1,"db_schema_version":"<SCHEMA>","schema_ceiling":{"ignored":"<SCHEMA>","main":"<SCHEMA>"},"version":"<VERSION>"},"schema_version":1}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := CanonicalizeJSON([]byte(tc.in))
+			if err != nil {
+				t.Fatalf("canonicalize input: %v", err)
+			}
+			want, err := CanonicalizeJSON([]byte(tc.want))
+			if err != nil {
+				t.Fatalf("canonicalize want: %v", err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("canonical output mismatch:\n--- got ---\n%s\n--- want ---\n%s", got, want)
+			}
+		})
+	}
+}
+
 // TestCorpusDoubleRunByteIdentical proves the generator normalizes two raw
 // corpus runs that vary in the ways live bd output can vary. It deliberately
 // stays pure: the golden test owns the expensive live-store boundary.
