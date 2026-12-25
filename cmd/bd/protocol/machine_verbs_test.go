@@ -2,11 +2,10 @@ package protocol
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -60,40 +59,25 @@ func (w *workspace) runMachine(args ...string) (machineEnvelope, int, string) {
 	return env, code, stderr.String()
 }
 
-// doltSQL runs one statement against the workspace's embedded database
-// behind bd's back, like storeExec, but with a DOLT_ROOT_PATH whose cleanup is
-// best effort: the dolt CLI can still be writing under it when the test ends,
-// and t.TempDir fails the test on a non-empty directory.
-func (w *workspace) doltSQL(args ...string) []byte {
-	w.t.Helper()
-	root, err := os.MkdirTemp("", "bd-machine-dolt-root-*")
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.t.Cleanup(func() { _ = os.RemoveAll(root) })
-	dbDir := filepath.Join(w.dir, ".beads", "embeddeddolt", w.storeDatabase(w.t))
-	cmd := exec.Command("dolt", append([]string{"sql"}, args...)...)
-	cmd.Dir = dbDir
-	cmd.Env = append(os.Environ(), "DOLT_ROOT_PATH="+root)
-	raw, err := cmd.CombinedOutput()
-	if err != nil {
-		w.t.Fatalf("dolt sql %v: %v\n%s", args, err, raw)
-	}
-	return raw
-}
+// doltExec runs one statement against the workspace's database behind bd's
+// back. See storeExec.
+func (w *workspace) doltExec(query string) { w.t.Helper(); w.storeExec(w.t, query) }
 
-func (w *workspace) doltExec(query string) { w.t.Helper(); w.doltSQL("-q", query) }
-
-// sqlScalar reads one value from the workspace's embedded database.
+// sqlScalar reads one value from the workspace's database. A query that
+// returns no row reads as "".
 func (w *workspace) sqlScalar(query string) string {
 	w.t.Helper()
-	raw := w.doltSQL("-r", "csv", "-q", query)
-	out := string(raw)
-	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) < 2 {
+	db := w.storeDB(w.t)
+	defer db.Close()
+	var v sql.NullString
+	err := db.QueryRow(query).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ""
 	}
-	return strings.TrimSpace(lines[len(lines)-1])
+	if err != nil {
+		w.t.Fatalf("store query %q: %v", query, err)
+	}
+	return strings.TrimSpace(v.String)
 }
 
 func errKind(env machineEnvelope) string {

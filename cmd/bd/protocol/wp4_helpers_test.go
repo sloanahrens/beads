@@ -17,13 +17,18 @@
 package protocol
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	_ "github.com/go-sql-driver/mysql"
+	"github.com/steveyegge/beads/internal/storage/doltutil"
 )
 
 // command builds a bd invocation in the workspace with extra environment
@@ -146,11 +151,10 @@ func errorMessage(obj map[string]any) string {
 // Store fixture: direct SQL against the workspace's database (§V2/§V3)
 // ---------------------------------------------------------------------------
 //
-// The workspace is backed by an embedded Dolt database under
-// .beads/embeddeddolt/<db>, so the fixture drives the `dolt` CLI against that
-// directory — the same binary newWorkspace already requires, and no new
-// dependency. bd holds no lock between commands, so a write here is visible to
-// the next bd invocation.
+// The workspace is backed by its own Dolt server (bd's default mode), so the
+// fixture connects to that server's port over the MySQL protocol and selects
+// the workspace's database. bd holds no lock between commands, so a write here
+// is visible to the next bd invocation.
 
 // storeDatabase returns the name of the database backing the workspace, as the
 // workspace itself recorded it at init. Read from bd's metadata rather than
@@ -179,19 +183,39 @@ func (w *workspace) storeDatabase(t *testing.T) string {
 	return meta.Database
 }
 
+// storeDB opens a connection to the workspace's own Dolt server, with the
+// workspace's database selected. The caller closes it.
+func (w *workspace) storeDB(t *testing.T) *sql.DB {
+	t.Helper()
+	if w.doltPort == "" {
+		t.Fatalf("workspace has no Dolt server port: the store fixture needs its own server")
+	}
+	port, err := strconv.Atoi(w.doltPort)
+	if err != nil {
+		t.Fatalf("workspace Dolt port %q: %v", w.doltPort, err)
+	}
+	dsn := doltutil.ServerDSN{
+		Host:     "127.0.0.1",
+		Port:     port,
+		User:     "root",
+		Database: w.storeDatabase(t),
+	}.String()
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatalf("open store connection: %v", err)
+	}
+	return db
+}
+
 // storeExec runs one SQL statement against the workspace's database, behind
-// bd's back. Values are interpolated (the dolt CLI takes no bind parameters),
-// so callers must pass only test-controlled literals.
+// bd's back. Values are interpolated (the fixture takes no bind parameters), so
+// callers must pass only test-controlled literals. Several statements may be
+// separated by semicolons: they run on one connection.
 func (w *workspace) storeExec(t *testing.T, query string) {
 	t.Helper()
-	dbDir := filepath.Join(w.dir, ".beads", "embeddeddolt", w.storeDatabase(t))
-	if _, err := os.Stat(dbDir); err != nil {
-		t.Fatalf("workspace is not embedded-Dolt backed (%s): %v", dbDir, err)
-	}
-	cmd := exec.Command("dolt", "sql", "-q", query)
-	cmd.Dir = dbDir
-	cmd.Env = append(os.Environ(), "DOLT_ROOT_PATH="+t.TempDir())
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("dolt sql -q %q: %v\n%s", query, err, out)
+	db := w.storeDB(t)
+	defer db.Close()
+	if _, err := db.Exec(query); err != nil {
+		t.Fatalf("store exec %q: %v", query, err)
 	}
 }
