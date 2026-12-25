@@ -64,10 +64,11 @@ func applyBaseline(ctx context.Context, db DBConn, spec baselineSpec) error {
 	err := db.QueryRowContext(ctx,
 		"SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME LIMIT 1",
 	).Scan(&table)
+	hasTables := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("schema: baseline listing tables: %w", err)
 	}
-	if err == nil {
+	if hasTables {
 		return nil
 	}
 	warn := spec.warn

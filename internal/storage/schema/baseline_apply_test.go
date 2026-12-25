@@ -221,7 +221,7 @@ func TestBaselineApplyFailures(t *testing.T) {
 // existing locked preparation and propagates both its capability and error.
 func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
 	t.Parallel()
-	cap := testFreshBootstrapHealCapability()
+	healCap := testFreshBootstrapHealCapability()
 	capabilityErr := errors.New("preparation failed")
 	prep := func(c *FreshBootstrapHealCapability, err error) MigrateLockOption {
 		return WithLockedPreparation(testBootstrapEndpoint, func(context.Context, *sql.Conn) (*FreshBootstrapHealCapability, error) {
@@ -236,7 +236,7 @@ func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
 		expectBaselineCommit(m)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
 		expectNoMigrationWorkNeeded(m)
-	}, prep(cap, nil), withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); err != nil {
+	}, prep(healCap, nil), withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); err != nil {
 		t.Fatalf("chained preparation error = %v", err)
 	}
 	if _, err := baselineRun(t, func(sqlmock.Sqlmock) {}, prep(nil, capabilityErr),
