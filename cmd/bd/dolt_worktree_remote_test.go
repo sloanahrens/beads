@@ -29,10 +29,22 @@ func TestDoltRemoteAddPersistsSyncRemoteToSharedWorktreeConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find free port: %v", err)
 	}
+	homeDir := t.TempDir()
+	// The later HOME entry wins over the inherited one (exec drops duplicate keys).
 	sharedEnv := append(os.Environ(),
+		"HOME="+homeDir,
+		"XDG_CONFIG_HOME="+filepath.Join(homeDir, ".config"),
 		"BEADS_DOLT_SHARED_SERVER=1",
 		"BEADS_DOLT_SERVER_PORT="+strconv.Itoa(port),
 	)
+	t.Cleanup(func() {
+		stop := exec.Command(bd, "dolt", "stop")
+		stop.Dir = worktreeDir
+		stop.Env = sharedEnv
+		if err := stop.Run(); err != nil {
+			t.Logf("bd dolt stop in cleanup failed: %v", err)
+		}
+	})
 
 	initCmd := exec.Command(bd, "init", "--prefix", "remote-sync", "--skip-hooks", "--quiet")
 	initCmd.Dir = worktreeDir
@@ -52,44 +64,22 @@ func TestDoltRemoteAddPersistsSyncRemoteToSharedWorktreeConfig(t *testing.T) {
 
 	configPath := filepath.Join(bareBeadsDir, "config.yaml")
 	content, err := os.ReadFile(configPath)
+	diagnose := func() string {
+		roots := map[string]fs.FS{
+			"bare":     os.DirFS(bareDir),
+			"worktree": os.DirFS(worktreeDir),
+			"home":     os.DirFS(homeDir),
+		}
+		return fmt.Sprintf("\nbd dolt remote add output:\n%s\n%s", addOut, configDiagnostics(roots))
+	}
 	if err != nil {
-		t.Fatalf("failed to read shared config.yaml: %v%s", err, remoteAddDiagnostics(addOut, bareDir, worktreeDir))
+		t.Fatalf("failed to read shared config.yaml: %v%s", err, diagnose())
 	}
 	if !strings.Contains(string(content), `sync.remote: "`+remoteURL+`"`) {
-		t.Fatalf("expected shared config.yaml to contain sync.remote, got:\n%s%s", string(content), remoteAddDiagnostics(addOut, bareDir, worktreeDir))
+		t.Fatalf("expected shared config.yaml to contain sync.remote, got:\n%s%s", string(content), diagnose())
 	}
 
 	if _, err := os.Stat(filepath.Join(worktreeDir, ".beads")); !os.IsNotExist(err) {
 		t.Fatalf("expected no worktree-local .beads directory after remote add, got err=%v", err)
 	}
-}
-
-// remoteAddDiagnostics names where bd dolt remote add wrote: its output and each
-// config.yaml under the roots with its sync.remote lines or read error.
-func remoteAddDiagnostics(addOut []byte, bareDir, worktreeDir string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "\nbd dolt remote add output:\n%s", addOut)
-	for _, root := range []string{bareDir, worktreeDir, os.Getenv("HOME")} {
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				fmt.Fprintf(&b, "\nwalk %s: %v", path, walkErr)
-			} else if d.Name() == "config.yaml" && !d.IsDir() {
-				content, readErr := os.ReadFile(path)
-				fmt.Fprintf(&b, "\n%s:", path)
-				if readErr != nil {
-					fmt.Fprintf(&b, " read error: %v", readErr)
-				}
-				for _, line := range strings.Split(string(content), "\n") {
-					if strings.Contains(line, "sync.remote") {
-						fmt.Fprintf(&b, "\n  %s", line)
-					}
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			fmt.Fprintf(&b, "\nwalk %s: %v", root, err)
-		}
-	}
-	return b.String()
 }
