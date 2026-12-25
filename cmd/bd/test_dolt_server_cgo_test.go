@@ -34,18 +34,11 @@ var cliTemplateCleanup func()
 // Returns a cleanup function that stops the server and removes the container.
 //
 // Every store this package opens is server-mode (embedded Dolt was removed,
-// be-xu2.2), so there is no embedded arm to opt out to: only the
-// separately-proxied modes below skip the container. An inherited
+// be-xu2.2), so there is no opt-out: the container is always started. An inherited
 // BEADS_TEST_EMBEDDED_DOLT used to suppress this start and fail every
 // store-opening test in require-mode (be-613); scripts/ci/lib/test-env.sh now
 // scrubs it before any tier runs.
 func startTestDoltServer() func() {
-	if os.Getenv("BEADS_TEST_PROXIED_LOCAL") == "1" {
-		return func() {}
-	}
-	if os.Getenv("BEADS_TEST_PROXIED_SERVER") == "1" {
-		return func() { testutil.TerminateDoltContainer() }
-	}
 	if err := testutil.EnsureDoltContainerForTestMain(); err != nil {
 		fmt.Fprintf(os.Stderr, "WARN: %v, skipping Dolt tests\n", err)
 		return func() {}

@@ -60,7 +60,6 @@ The integration tier is **require-mode** (`BD_TEST_TIER=integration`): a
 `TestMain` whose Dolt container cannot start exits 1, and
 `testutil.SkipOrFailUnavailable` fails a test whose server is unavailable or
 crashed instead of skipping it. Only a missing `dolt` binary still skips.
-Proxied-server tests stay opt-in with `BEADS_TEST_PROXIED_SERVER=1`.
 
 `TestUnitTierPolicy` (scripts) and `TestPrebuiltBDCarriesUnitTier` (cmd/bd)
 keep this wiring from drifting. The store helpers need a static check on top of

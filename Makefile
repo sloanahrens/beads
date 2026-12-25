@@ -188,7 +188,6 @@ test:
 # Dolt store (-tags integration, the Docker Dolt container).
 # BD_TEST_TIER=integration is require-mode: an unavailable Dolt server or
 # container fails the test instead of skipping it. Needs Docker and dolt.
-# Proxied-server tests stay opt-in (BEADS_TEST_PROXIED_SERVER=1).
 #
 # This recipe must NOT set BEADS_TEST_EMBEDDED_DOLT. Embedded Dolt was removed
 # (be-xu2.2) and the shared test Dolt container is the only store this tier can
