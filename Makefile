@@ -198,7 +198,7 @@ test:
 # (be-613). TestUnitTierPolicy pins its absence.
 test-integration:
 	@echo "Running tests (integration tier)..."
-	@BEADS_TEST_ENV_RUN_DOLT=1 TEST_TAGS=integration \
+	@BEADS_TEST_ENV_RUN_DOLT=1 TEST_TAGS=integration TEST_JSON=1 \
 		TEST_TIMEOUT=$${TEST_TIMEOUT:-20m} \
 		TEST_VERBOSE=$${TEST_VERBOSE:-1} ./scripts/test.sh
 
