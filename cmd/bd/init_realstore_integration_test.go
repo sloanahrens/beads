@@ -182,8 +182,12 @@ func TestInitAlreadyInitialized(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Chdir(tmpDir)
 
+	// Name one database for this test and reuse it for both inits so the
+	// second one re-inits the first one's database.
+	reinitArgs := serverInitArgs(t)
+
 	// Initialize once
-	rootCmd.SetArgs([]string{"init", "--prefix", "test", "--quiet"})
+	rootCmd.SetArgs(append([]string{"init", "--prefix", "test", "--quiet"}, reinitArgs...))
 
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("First init failed: %v", err)
@@ -191,7 +195,7 @@ func TestInitAlreadyInitialized(t *testing.T) {
 
 	// Initialize again with same prefix and --force flag (bd-emg: safety guard)
 	// Without --force, init should refuse when database already exists
-	rootCmd.SetArgs([]string{"init", "--prefix", "test", "--quiet", "--force"})
+	rootCmd.SetArgs(append([]string{"init", "--prefix", "test", "--quiet", "--force"}, reinitArgs...))
 
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("Second init with --force failed: %v", err)
@@ -413,8 +417,12 @@ func TestInitPromptExistingRole(t *testing.T) {
 			t.Fatalf("Failed to set beads.role: %v", err)
 		}
 
+		// Name one database for this test and reuse it for both inits so the
+		// reinit targets the first init's database.
+		reinitArgs := serverInitArgs(t)
+
 		// Run bd init (non-interactive, so prompt is skipped)
-		rootCmd.SetArgs([]string{"init", "--prefix", "test", "--quiet"})
+		rootCmd.SetArgs(append([]string{"init", "--prefix", "test", "--quiet"}, reinitArgs...))
 		if err := rootCmd.Execute(); err != nil {
 			t.Fatalf("Init failed: %v", err)
 		}
@@ -432,7 +440,7 @@ func TestInitPromptExistingRole(t *testing.T) {
 		initCmd.Flags().Set("force", "false")
 
 		// Reinit with --force (non-interactive)
-		rootCmd.SetArgs([]string{"init", "--prefix", "test", "--quiet", "--force"})
+		rootCmd.SetArgs(append([]string{"init", "--prefix", "test", "--quiet", "--force"}, reinitArgs...))
 		if err := rootCmd.Execute(); err != nil {
 			t.Fatalf("Reinit failed: %v", err)
 		}
