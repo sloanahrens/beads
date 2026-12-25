@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/steveyegge/beads/internal/storage/dolt"
 	"github.com/steveyegge/beads/internal/storage/schema"
@@ -70,7 +71,10 @@ func startTestDoltServer() func() {
 		}
 	}
 
+	stopDBCount := startDBCountSampler(testDoltServerPort)
+
 	return func() {
+		stopDBCount()
 		if cliTemplateCleanup != nil {
 			cliTemplateCleanup()
 			cliTemplateCleanup = nil
@@ -83,6 +87,46 @@ func startTestDoltServer() func() {
 		testDoltServerPort = 0
 		os.Unsetenv("BEADS_DOLT_PORT")
 		testutil.TerminateDoltContainer()
+	}
+}
+
+// startDBCountSampler logs the server's database count to stdout every 30 s.
+// The returned func stops it, waits for an in-flight count, and closes its connection.
+func startDBCountSampler(port int) func() {
+	var db *sql.DB
+	count := func(ctx context.Context) (int, error) {
+		var err error
+		if db == nil {
+			if db, err = sql.Open("mysql", fmt.Sprintf("root@tcp(127.0.0.1:%d)/", port)); err != nil {
+				return 0, err
+			}
+		}
+		rows, err := db.QueryContext(ctx, "SHOW DATABASES")
+		if err != nil {
+			return 0, err
+		}
+		defer rows.Close()
+		n := 0
+		for rows.Next() {
+			n++
+		}
+		return n, rows.Err()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ticker := time.NewTicker(30 * time.Second)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		err := testutil.DatabaseCountSampler(ctx, count, ticker.C, os.Stdout)
+		fmt.Fprintf(os.Stderr, "dbcount sampler stopped: %v\n", err)
+	}()
+	return func() {
+		cancel()
+		ticker.Stop()
+		<-done
+		if db != nil {
+			db.Close()
+		}
 	}
 }
 
