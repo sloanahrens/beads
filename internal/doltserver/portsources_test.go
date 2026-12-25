@@ -85,13 +85,13 @@ func TestDefaultConfigPrecedenceChain(t *testing.T) {
 	beadsDir := t.TempDir()
 
 	// 1. Nothing configured: ephemeral (port 0).
-	if got := DefaultConfig(beadsDir).Port; got != 0 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 0 {
 		t.Fatalf("no source configured: port = %d, want 0", got)
 	}
 
 	// 2. metadata.json dolt_server_port is the lowest-priority source.
 	writeMetadataPort(t, beadsDir, 5001)
-	if got := DefaultConfig(beadsDir).Port; got != 5001 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 5001 {
 		t.Fatalf("metadata.json only: port = %d, want 5001", got)
 	}
 
@@ -105,7 +105,7 @@ func TestDefaultConfigPrecedenceChain(t *testing.T) {
 		t.Fatalf("config.Initialize: %v", err)
 	}
 	t.Cleanup(config.ResetForTesting)
-	if got := DefaultConfig(beadsDir).Port; got != 5002 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 5002 {
 		t.Fatalf("beads config.yaml + metadata.json: port = %d, want 5002 (yaml over metadata)", got)
 	}
 
@@ -119,7 +119,7 @@ func TestDefaultConfigPrecedenceChain(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(doltDir, "config.yaml"), []byte("listener:\n  host: 127.0.0.1\n  port: 5003\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := DefaultConfig(beadsDir).Port; got != 5003 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 5003 {
 		t.Fatalf("+ dolt server config.yaml: port = %d, want 5003 (dolt yaml over beads yaml)", got)
 	}
 
@@ -127,13 +127,13 @@ func TestDefaultConfigPrecedenceChain(t *testing.T) {
 	if err := writePortFile(beadsDir, 5004); err != nil {
 		t.Fatal(err)
 	}
-	if got := DefaultConfig(beadsDir).Port; got != 5004 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 5004 {
 		t.Fatalf("+ port file: port = %d, want 5004 (port file over both yaml sources)", got)
 	}
 
 	// 6. The env var override must beat everything, including the port file.
 	t.Setenv("BEADS_DOLT_SERVER_PORT", "5005")
-	if got := DefaultConfig(beadsDir).Port; got != 5005 {
+	if got := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening).Port; got != 5005 {
 		t.Fatalf("+ env var: port = %d, want 5005 (env over port file)", got)
 	}
 }
@@ -150,14 +150,14 @@ func TestDefaultConfigPortSource(t *testing.T) {
 	beadsDir := t.TempDir()
 
 	// 1. Nothing configured: unset source, port 0.
-	cfg := DefaultConfig(beadsDir)
+	cfg := defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 0 || cfg.PortSource != PortSourceUnset {
 		t.Fatalf("no source configured: port=%d source=%q, want 0/%q", cfg.Port, cfg.PortSource, PortSourceUnset)
 	}
 
 	// 2. metadata.json dolt_server_port (deprecated fallback).
 	writeMetadataPort(t, beadsDir, 5001)
-	cfg = DefaultConfig(beadsDir)
+	cfg = defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 5001 || cfg.PortSource != PortSourceMetadataJSON {
 		t.Fatalf("metadata.json only: port=%d source=%q, want 5001/%q", cfg.Port, cfg.PortSource, PortSourceMetadataJSON)
 	}
@@ -172,7 +172,7 @@ func TestDefaultConfigPortSource(t *testing.T) {
 		t.Fatalf("config.Initialize: %v", err)
 	}
 	t.Cleanup(config.ResetForTesting)
-	cfg = DefaultConfig(beadsDir)
+	cfg = defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 5002 || cfg.PortSource != PortSourceConfigYaml {
 		t.Fatalf("beads config.yaml: port=%d source=%q, want 5002/%q", cfg.Port, cfg.PortSource, PortSourceConfigYaml)
 	}
@@ -188,7 +188,7 @@ func TestDefaultConfigPortSource(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(doltDir, "config.yaml"), []byte("listener:\n  host: 127.0.0.1\n  port: 5003\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg = DefaultConfig(beadsDir)
+	cfg = defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 5003 || cfg.PortSource != PortSourceDoltConfigYaml {
 		t.Fatalf("dolt server config.yaml: port=%d source=%q, want 5003/%q", cfg.Port, cfg.PortSource, PortSourceDoltConfigYaml)
 	}
@@ -197,7 +197,7 @@ func TestDefaultConfigPortSource(t *testing.T) {
 	if err := writePortFile(beadsDir, 5004); err != nil {
 		t.Fatal(err)
 	}
-	cfg = DefaultConfig(beadsDir)
+	cfg = defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 5004 || cfg.PortSource != PortSourcePortFile {
 		t.Fatalf("port file: port=%d source=%q, want 5004/%q", cfg.Port, cfg.PortSource, PortSourcePortFile)
 	}
@@ -207,7 +207,7 @@ func TestDefaultConfigPortSource(t *testing.T) {
 
 	// 6. Env var — highest precedence, authoritative.
 	t.Setenv("BEADS_DOLT_SERVER_PORT", "5005")
-	cfg = DefaultConfig(beadsDir)
+	cfg = defaultConfig(beadsDir, processMetadataPortNotice, nothingListening)
 	if cfg.Port != 5005 || cfg.PortSource != PortSourceEnv {
 		t.Fatalf("env var: port=%d source=%q, want 5005/%q", cfg.Port, cfg.PortSource, PortSourceEnv)
 	}

@@ -977,13 +977,13 @@ func emitDeprecatedMetadataPortWarning(w io.Writer, quiet bool) {
 // reconciliation in DefaultConfig (be-60t): only a source the user (or config
 // on the user's behalf) asserted can displace bd's own bookkeeping, and only
 // while a server is actually listening there.
-func liveAuthoritativePort(beadsDir, host string) (int, PortSource, bool) {
+func liveAuthoritativePort(beadsDir, host string, probe func(host string, port int) bool) (int, PortSource, bool) {
 	for _, src := range portSources {
 		if !src.source.IsAuthoritative() {
 			continue
 		}
 		port, ok := src.resolve(beadsDir)
-		if !ok || !portAcceptsConnections(host, port) {
+		if !ok || !probe(host, port) {
 			continue
 		}
 		return port, src.source, true
@@ -1014,13 +1014,14 @@ func PortSourceLabels() []string {
 // server that is gone, and it yields to an authoritative configured port with
 // a live listener (be-60t); see the reconciliation after the walk.
 func DefaultConfig(beadsDir string) *Config {
-	return defaultConfig(beadsDir, processMetadataPortNotice)
+	return defaultConfig(beadsDir, processMetadataPortNotice, portAcceptsConnections)
 }
 
-// defaultConfig is DefaultConfig with the deprecation notice injected, so a test
-// can resolve against its own notice instance and buffer. Every resolution path
-// below ends at the one return, where notice.note sees the source that decided.
-func defaultConfig(beadsDir string, notice *metadataPortNotice) *Config {
+// defaultConfig is DefaultConfig with the deprecation notice and the liveness
+// probe injected, so a test can resolve against its own notice instance and
+// buffer, and against a fake probe instead of real host ports. Every resolution
+// path below ends at the one return, where notice.note sees the source that decided.
+func defaultConfig(beadsDir string, notice *metadataPortNotice, probe func(host string, port int) bool) *Config {
 	// In shared mode, use the shared server directory for port resolution
 	sharedMode := false
 	if IsSharedServerMode() {
@@ -1055,8 +1056,8 @@ func defaultConfig(beadsDir string, notice *metadataPortNotice) *Config {
 	// live listener, the live configured port wins. When no configured port
 	// is live, the port file keeps its place: with nothing to prefer, the
 	// entry is still the best guess, and auto-start is free to reuse it.
-	if cfg.PortSource == PortSourcePortFile && !portAcceptsConnections(cfg.Host, cfg.Port) {
-		if port, source, ok := liveAuthoritativePort(beadsDir, cfg.Host); ok {
+	if cfg.PortSource == PortSourcePortFile && !probe(cfg.Host, cfg.Port) {
+		if port, source, ok := liveAuthoritativePort(beadsDir, cfg.Host, probe); ok {
 			cfg.Port = port
 			cfg.PortSource = source
 		}
