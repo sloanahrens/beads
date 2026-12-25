@@ -86,10 +86,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("baselinegen: encoding manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "manifest.json"), append(data, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(out, "manifest.json"), append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("baselinegen: writing manifest.json: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "baseline.sql"), script.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(out, "baseline.sql"), script.Bytes(), 0o600); err != nil {
 		if rmErr := os.Remove(filepath.Join(out, "baseline.sql")); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 			return fmt.Errorf("baselinegen: writing baseline.sql: %w; removing partial file: %w", err, rmErr)
 		}
