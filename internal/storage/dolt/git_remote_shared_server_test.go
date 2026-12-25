@@ -38,6 +38,7 @@ func TestCredentialCLIRoutingE2ESharedServer(t *testing.T) {
 		t.Fatalf("failed to create seed dir: %v", err)
 	}
 	runCmd(t, seedDir, "git", "init", "-b", "main")
+	setTestGitIdentity(t, seedDir)
 	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
 	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
 	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
