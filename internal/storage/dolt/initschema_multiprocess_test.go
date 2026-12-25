@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -34,22 +35,25 @@ func TestHelperSchemaInit(t *testing.T) {
 	port := os.Getenv("BEADS_SCHEMA_INIT_PORT")
 	dbName := os.Getenv("BEADS_SCHEMA_INIT_DB")
 	procID := os.Getenv("BEADS_SCHEMA_INIT_PROC_ID")
+	start := time.Now()
+	applied := 0
+	// Runs on every exit path, including t.Fatal, so a failed run still reports timing.
+	defer func() {
+		fmt.Fprintf(os.Stdout, "SCHEMA_INIT proc=%s elapsed=%s applied=%d\n", procID, time.Since(start).Round(time.Millisecond), applied)
+	}()
 
 	if port == "" || dbName == "" {
-		fmt.Fprintf(os.Stderr, "FATAL: missing BEADS_SCHEMA_INIT_PORT or BEADS_SCHEMA_INIT_DB\n")
-		os.Exit(1)
+		t.Fatal("FATAL: missing BEADS_SCHEMA_INIT_PORT or BEADS_SCHEMA_INIT_DB")
 	}
 
 	portNum, err := strconv.Atoi(port)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "FATAL: invalid port %q: %v\n", port, err)
-		os.Exit(1)
+		t.Fatalf("FATAL: invalid port %q: %v", port, err)
 	}
 	dsn := doltutil.ServerDSN{Host: "127.0.0.1", Port: portNum, User: "root", Database: dbName}.String()
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "FATAL: sql.Open: %v\n", err)
-		os.Exit(1)
+		t.Fatalf("FATAL: sql.Open: %v", err)
 	}
 	defer db.Close()
 
@@ -63,8 +67,7 @@ func TestHelperSchemaInit(t *testing.T) {
 	defer cancel()
 
 	if err := db.PingContext(ctx); err != nil {
-		fmt.Fprintf(os.Stderr, "FATAL: ping: %v\n", err)
-		os.Exit(1)
+		t.Fatalf("FATAL: ping: %v", err)
 	}
 
 	// initSchemaOnDBWithRetry, not the raw initSchemaOnDB: every production
@@ -76,10 +79,9 @@ func TestHelperSchemaInit(t *testing.T) {
 	// with N processes on one fresh database, N-1 of them are supposed to lose
 	// the lock and come back. #5880 made the same change in this file's
 	// TestMultiProcessSchemaInit_DoltVerify and missed this subprocess helper.
-	_, err = initSchemaOnDBWithRetry(ctx, db)
+	applied, err = initSchemaOnDBWithRetry(ctx, db)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ERROR: initSchemaOnDBWithRetry: %v\n", err)
-		os.Exit(1)
+		t.Fatalf("ERROR: initSchemaOnDBWithRetry: %v", err)
 	}
 
 	// initSchemaOnDB is idempotent, so the parent test only needs to know that
@@ -132,15 +134,23 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 	portStr := strconv.Itoa(testServerPort)
 
 	var successCount atomic.Int32
-	eg, egCtx := errgroup.WithContext(ctx)
+	// Each subprocess writes only its own slot. No sibling is cancelled on
+	// failure, so every process's output and timing are collected. wall is the parent's view, which still exists when a child is killed
+	// before its own SCHEMA_INIT line prints.
+	outs := make([][]byte, numProcs)
+	errs := make([]error, numProcs)
+	wall := make([]time.Duration, numProcs)
+	var wg sync.WaitGroup
 
 	for i := 0; i < numProcs; i++ {
-		procID := strconv.Itoa(i)
-		eg.Go(func() error {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			procID := strconv.Itoa(i)
 			// Same reasoning as the subprocess's own context: this bound has to
 			// cover process start, connect, and the retry wrapper's whole 30s
 			// budget, so it cannot itself be 30s.
-			subCtx, subCancel := context.WithTimeout(egCtx, 2*time.Minute)
+			subCtx, subCancel := context.WithTimeout(ctx, 2*time.Minute)
 			defer subCancel()
 
 			cmd := exec.CommandContext(subCtx, testBin,
@@ -155,22 +165,20 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 				"BEADS_SCHEMA_INIT_PROC_ID="+procID,
 				"BEADS_TEST_MODE=1",
 			)
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				return fmt.Errorf("subprocess %s failed: %v\noutput: %s", procID, err, out)
-			}
-			if strings.Contains(string(out), "OK proc=") {
+			began := time.Now()
+			outs[i], errs[i] = cmd.CombinedOutput()
+			wall[i] = time.Since(began).Round(time.Millisecond)
+			if errs[i] == nil && strings.Contains(string(outs[i]), "OK proc=") {
 				successCount.Add(1)
 			}
-			return nil
-		})
+		}()
 	}
-
-	if err := eg.Wait(); err != nil {
-		t.Fatalf("subprocess error: %v", err)
-	}
+	wg.Wait()
 
 	if int(successCount.Load()) != numProcs {
+		for i := range numProcs {
+			t.Logf("proc %d wall=%s exit=%v\n%s", i, wall[i], errs[i], outs[i])
+		}
 		t.Fatalf("expected %d successful subprocesses, got %d", numProcs, successCount.Load())
 	}
 	t.Logf("All %d subprocesses completed successfully", numProcs)
