@@ -170,7 +170,7 @@ func TestRunInTransactionSerializationConflictInvokesCallbacksOnce(t *testing.T)
 		CommitterName:  "test",
 		CommitterEmail: "test@example.com",
 		ServerHost:     "127.0.0.1",
-		ServerPort:     testServerPort,
+		ServerPort:     storeA.cfg.ServerPort,
 		Database:       storeA.database,
 		MaxOpenConns:   2,
 	})
