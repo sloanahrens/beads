@@ -53,12 +53,13 @@ func withBaselineSpec(spec baselineSpec) MigrateLockOption {
 	}
 }
 
-// applyBaseline builds an empty database from spec: it seeds dolt_ignore
-// patterns first, runs the script statement by statement, and commits once.
-// A database holding any table is skipped; a manifest that fails to parse or
-// fails CheckBaselineManifest is skipped with a warning. Either skip returns
-// nil so MigrateUp runs as before. A script failure is returned naming the
-// statement, never retried as migrations on a half-built database.
+// applyBaseline builds an empty database from spec: it marks the database with
+// an unfinished-baseline marker, seeds dolt_ignore patterns, runs the script
+// statement by statement, drops the marker, and commits once. A database
+// holding any table is skipped; a manifest that fails to parse or fails
+// CheckBaselineManifest is skipped with a warning. Either skip returns nil so
+// MigrateUp runs as before. A script failure is returned naming the statement,
+// leaving the marker in place; every later open refuses the database.
 func applyBaseline(ctx context.Context, db DBConn, spec baselineSpec) error {
 	var table string
 	err := db.QueryRowContext(ctx,
@@ -84,6 +85,9 @@ func applyBaseline(ctx context.Context, db DBConn, spec baselineSpec) error {
 		fmt.Fprintf(warn, "warning: schema baseline skipped: %v\n", err)
 		return nil
 	}
+	if _, err := db.ExecContext(ctx, "CREATE TABLE "+baselinePendingTable+" (id INT PRIMARY KEY)"); err != nil {
+		return fmt.Errorf("schema: baseline creating unfinished-baseline marker: %w", err)
+	}
 	for _, pattern := range missingDoltIgnorePatterns(ctx, db, baselineIgnoreCandidates(manifest)) {
 		if _, err := db.ExecContext(ctx, "INSERT IGNORE INTO dolt_ignore VALUES (?, true)", pattern); err != nil {
 			return fmt.Errorf("schema: baseline seeding dolt_ignore pattern %q: %w", pattern, err)
@@ -91,6 +95,9 @@ func applyBaseline(ctx context.Context, db DBConn, spec baselineSpec) error {
 	}
 	if err := execBaselineScript(ctx, db, spec.script); err != nil {
 		return err
+	}
+	if _, err := db.ExecContext(ctx, "DROP TABLE "+baselinePendingTable); err != nil {
+		return fmt.Errorf("schema: baseline dropping unfinished-baseline marker: %w", err)
 	}
 	if err := DrainCall(ctx, db, "CALL DOLT_ADD('-A')"); err != nil {
 		return fmt.Errorf("schema: baseline staging tables: %w", err)
