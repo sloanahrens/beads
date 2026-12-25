@@ -2756,6 +2756,9 @@ func initSchemaOnDB(ctx context.Context, db *sql.DB) (int, error) {
 
 // initSchemaOnDBWithBootstrapHeal threads one-shot, incarnation-bound reset
 // authority into the migration lock. A nil capability always fails closed.
+// Only the call that created the database holds a capability, and only that
+// call asks for the schema baseline: a database this process just created is
+// empty and is built faster from the baseline than by running every migration.
 func initSchemaOnDBWithBootstrapHeal(
 	ctx context.Context,
 	db *sql.DB,
@@ -2775,7 +2778,10 @@ func initSchemaOnDBWithBootstrapHeal(
 
 	var opts []schema.MigrateLockOption
 	if bootstrapHeal != nil {
-		opts = append(opts, schema.WithFreshBootstrapHeal(bootstrapHeal, endpoint))
+		opts = append(opts,
+			schema.WithFreshBootstrapHeal(bootstrapHeal, endpoint),
+			schema.WithBaseline(),
+		)
 	}
 	applied, err := schema.MigrateUpWithLock(ctx, conn, dbName, opts...)
 	if err != nil {
