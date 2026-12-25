@@ -224,6 +224,22 @@ func TestSeededGitRemote(t *testing.T) {
 	assertSeedIdentity(t, remoteDir)
 }
 
+// TestSeededGitRemoteIgnoresIdentityEnv runs newSeededGitRemote with the author
+// and committer variables set to another identity. Git reads those variables
+// before any config, so the seed commit only carries seedIdentity if
+// gitWithoutIdentityEnv removes them. It is not parallel: t.Setenv panics in a
+// parallel test.
+func TestSeededGitRemoteIgnoresIdentityEnv(t *testing.T) {
+	skipIfNoGit(t)
+	t.Setenv("GIT_AUTHOR_NAME", "other")
+	t.Setenv("GIT_AUTHOR_EMAIL", "other@example.com")
+	t.Setenv("GIT_COMMITTER_NAME", "other")
+	t.Setenv("GIT_COMMITTER_EMAIL", "other@example.com")
+
+	remoteDir := newSeededGitRemote(t, t.TempDir())
+	assertSeedIdentity(t, remoteDir)
+}
+
 // setupGitRemote creates a bare git repo (seeded with an initial commit)
 // and a Dolt source repo with the bare repo configured as "origin".
 // Schema and config are initialized; ready for data writes and push.
