@@ -649,7 +649,8 @@ func recordServer(beadsDir string, pid, port int, writeFile func(path string, da
 // recordAdoptedServer records a server this process adopted rather than started.
 // On error it removes both state files and returns an error saying the server is
 // still running; it never kills the server. An adopted server may be externally
-// managed (GH#2641) or shared by other projects, and the next command adopts it again.
+// managed (GH#2641) or shared by other projects. With no PID file, KillStaleServers
+// kills nothing, so the next command adopts the server again.
 func recordAdoptedServer(beadsDir string, pid, port int, writeFile func(path string, data []byte) error) error {
 	if err := recordServer(beadsDir, pid, port, writeFile); err != nil {
 		_ = os.Remove(pidPath(beadsDir))

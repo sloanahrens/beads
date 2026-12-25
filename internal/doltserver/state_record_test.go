@@ -60,11 +60,10 @@ func TestServerState_RecordStopsOnWriteError(t *testing.T) {
 	}
 }
 
-// TestServerState_AdoptedRecordFailureKeepsServerRunning checks that when recording an
-// adopted server fails after its port file is written, both state files are removed,
-// the error says the server is still running, and the server is not killed (the adopted
-// server is externally managed or shared, so it has no abandon path).
-func TestServerState_AdoptedRecordFailureKeepsServerRunning(t *testing.T) {
+// TestServerState_AdoptedRecordFailureRemovesStateFiles checks that when recording an
+// adopted server fails after its port file is written, both state files are removed
+// and the error says the server is still running.
+func TestServerState_AdoptedRecordFailureRemovesStateFiles(t *testing.T) {
 	t.Parallel()
 	beadsDir := t.TempDir()
 	errDisk := errors.New("disk full")
