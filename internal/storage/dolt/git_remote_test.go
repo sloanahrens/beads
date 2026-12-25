@@ -100,6 +100,50 @@ func startLocalDoltServer(t *testing.T, dataDir string) (int, func()) {
 	return port, stop
 }
 
+// newSeededGitRemote creates a bare git repo at baseDir/remote.git whose main
+// branch holds one empty commit, pushed from a seed repo at baseDir/seed. The
+// seed repo sets its own identity in its local config, so the commit never
+// depends on the runner's global or system git config. Returns the bare repo path.
+func newSeededGitRemote(t *testing.T, baseDir string) string {
+	t.Helper()
+	remoteDir := filepath.Join(baseDir, "remote.git")
+	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
+
+	seedDir := filepath.Join(baseDir, "seed")
+	if err := os.MkdirAll(seedDir, 0o755); err != nil {
+		os.RemoveAll(baseDir)
+		t.Fatalf("failed to create seed dir: %v", err)
+	}
+	runCmd(t, seedDir, "git", "init", "-b", "main")
+	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.email", "test@example.com")
+	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.name", "test")
+	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
+	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
+	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	return remoteDir
+}
+
+// TestSeededGitRemote runs newSeededGitRemote with no global or system git
+// config and no author or committer env, so the seed commit only succeeds if
+// the seed repo carries its own identity. It is not parallel: t.Setenv panics
+// in a parallel test.
+func TestSeededGitRemote(t *testing.T) {
+	skipIfNoGit(t)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, key := range []string{
+		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
+		"GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
+	} {
+		t.Setenv(key, "") // registers restore of the prior value at cleanup
+		os.Unsetenv(key)
+	}
+
+	remoteDir := newSeededGitRemote(t, t.TempDir())
+	runCmd(t, remoteDir, "git", "rev-parse", "--verify", "main")
+}
+
 // setupGitRemote creates a bare git repo (seeded with an initial commit)
 // and a Dolt source repo with the bare repo configured as "origin".
 // Schema and config are initialized; ready for data writes and push.
@@ -113,21 +157,8 @@ func setupGitRemote(t *testing.T) *gitRemoteSetup {
 		t.Fatalf("failed to create base dir: %v", err)
 	}
 
-	// Create bare git repo
-	remoteDir := filepath.Join(baseDir, "remote.git")
-	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
-
-	// Seed with an initial commit (Dolt requires at least one branch)
-	seedDir := filepath.Join(baseDir, "seed")
-	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		os.RemoveAll(baseDir)
-		t.Fatalf("failed to create seed dir: %v", err)
-	}
-	runCmd(t, seedDir, "git", "init", "-b", "main")
-	setTestGitIdentity(t, seedDir)
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
-	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
-	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	// Bare repo seeded with an initial commit (Dolt requires at least one branch)
+	remoteDir := newSeededGitRemote(t, baseDir)
 
 	remoteURL := "file://" + remoteDir
 
@@ -698,20 +729,8 @@ func setupEmbeddedGitRemote(t *testing.T) (*DoltStore, *gitRemoteSetup, func()) 
 		t.Fatalf("failed to create base dir: %v", err)
 	}
 
-	// Create bare git repo with initial commit (same as setupGitRemote)
-	remoteDir := filepath.Join(baseDir, "remote.git")
-	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
-
-	seedDir := filepath.Join(baseDir, "seed")
-	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		os.RemoveAll(baseDir)
-		t.Fatalf("failed to create seed dir: %v", err)
-	}
-	runCmd(t, seedDir, "git", "init", "-b", "main")
-	setTestGitIdentity(t, seedDir)
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
-	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
-	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	// Bare repo with initial commit (same as setupGitRemote)
+	remoteDir := newSeededGitRemote(t, baseDir)
 
 	remoteURL := "file://" + remoteDir
 

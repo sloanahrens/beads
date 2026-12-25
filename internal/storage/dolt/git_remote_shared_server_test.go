@@ -30,18 +30,7 @@ func TestCredentialCLIRoutingE2ESharedServer(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(baseDir) })
 
-	remoteDir := filepath.Join(baseDir, "remote.git")
-	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
-
-	seedDir := filepath.Join(baseDir, "seed")
-	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		t.Fatalf("failed to create seed dir: %v", err)
-	}
-	runCmd(t, seedDir, "git", "init", "-b", "main")
-	setTestGitIdentity(t, seedDir)
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
-	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
-	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	remoteDir := newSeededGitRemote(t, baseDir)
 
 	remoteURL := "file://" + remoteDir
 
