@@ -279,17 +279,11 @@ func TestBaselineApplyFailureLeavesMarker(t *testing.T) {
 	}
 }
 
-// TestBaselineApplyChainsLockedPreparation proves WithBaseline runs after an
-// existing locked preparation and propagates both its capability and error.
-func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
+// TestBaselineApplyDoesNotChain proves WithBaseline takes the locked-preparation
+// slot: an earlier WithLockedPreparation is replaced and never runs.
+func TestBaselineApplyDoesNotChain(t *testing.T) {
 	t.Parallel()
-	healCap := testFreshBootstrapHealCapability()
-	capabilityErr := errors.New("preparation failed")
-	prep := func(c *FreshBootstrapHealCapability, err error) MigrateLockOption {
-		return WithLockedPreparation(testBootstrapEndpoint, func(context.Context, *sql.Conn) (*FreshBootstrapHealCapability, error) {
-			return c, err
-		})
-	}
+	called := false
 	if _, err := baselineRun(t, func(m sqlmock.Sqlmock) {
 		expectBaselineProbe(m, "")
 		expectBaselineMarkerCreate(m)
@@ -301,11 +295,13 @@ func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
 		expectBaselinePendingProbe(m, false)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
 		expectNoMigrationWorkNeeded(m)
-	}, prep(healCap, nil), withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); err != nil {
-		t.Fatalf("chained preparation error = %v", err)
+	}, WithLockedPreparation(testBootstrapEndpoint, func(context.Context, *sql.Conn) (*FreshBootstrapHealCapability, error) {
+		called = true
+		return nil, nil
+	}), withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); err != nil {
+		t.Fatalf("MigrateUpWithLock() error = %v", err)
 	}
-	if _, err := baselineRun(t, func(sqlmock.Sqlmock) {}, prep(nil, capabilityErr),
-		withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})); !errors.Is(err, capabilityErr) {
-		t.Fatalf("preparation failure = %v, want %v", err, capabilityErr)
+	if called {
+		t.Fatal("earlier locked preparation ran after WithBaseline")
 	}
 }

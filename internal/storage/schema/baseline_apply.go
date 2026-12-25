@@ -26,30 +26,19 @@ type baselineSpec struct {
 
 // WithBaseline returns a MigrateLockOption that applies the committed baseline
 // to a database with no tables while the migration lock is held, before
-// MigrateUp runs anything above the manifest. Applied after WithLockedPreparation,
-// it chains onto that preparation.
+// MigrateUp runs anything above the manifest. It takes the locked-preparation
+// slot, so it cannot be combined with WithLockedPreparation.
 func WithBaseline() MigrateLockOption {
 	return withBaselineSpec(baselineSpec{script: baselineSQL, manifest: baselineManifestJSON})
 }
 
 func withBaselineSpec(spec baselineSpec) MigrateLockOption {
 	return func(o *migrateLockOptions) {
-		prev := o.lockedPreparation
-		req := &lockedPreparationRequest{}
-		if prev != nil {
-			req.endpoint = prev.endpoint
+		o.lockedPreparation = &lockedPreparationRequest{
+			fn: func(ctx context.Context, conn *sql.Conn) (*FreshBootstrapHealCapability, error) {
+				return nil, applyBaseline(ctx, conn, spec)
+			},
 		}
-		req.fn = func(ctx context.Context, conn *sql.Conn) (*FreshBootstrapHealCapability, error) {
-			var cap *FreshBootstrapHealCapability
-			if prev != nil && prev.fn != nil {
-				var err error
-				if cap, err = prev.fn(ctx, conn); err != nil {
-					return nil, err
-				}
-			}
-			return cap, applyBaseline(ctx, conn, spec)
-		}
-		o.lockedPreparation = req
 	}
 }
 
