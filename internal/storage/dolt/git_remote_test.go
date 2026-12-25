@@ -100,6 +100,130 @@ func startLocalDoltServer(t *testing.T, dataDir string) (int, func()) {
 	return port, stop
 }
 
+// newSeededGitRemote creates a bare git repo at baseDir/remote.git whose main
+// branch holds one empty commit, pushed from a seed repo at baseDir/seed. The
+// seed repo sets its own identity in its local config, so the commit never
+// depends on the runner's global or system git config, and commits with the
+// identity variables removed, so it does not depend on the runner's
+// environment either. baseDir is removed when
+// the test ends, including when a step here fails. Returns the bare repo path.
+func newSeededGitRemote(t *testing.T, baseDir string) string {
+	t.Helper()
+	t.Cleanup(func() { os.RemoveAll(baseDir) })
+	remoteDir := filepath.Join(baseDir, "remote.git")
+	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
+
+	seedDir := filepath.Join(baseDir, "seed")
+	if err := os.MkdirAll(seedDir, 0o755); err != nil {
+		t.Fatalf("failed to create seed dir: %v", err)
+	}
+	runCmd(t, seedDir, "git", "init", "-b", "main")
+	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.email", "test@example.com")
+	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.name", "test")
+	gitWithoutIdentityEnv(t, seedDir, "commit", "--allow-empty", "-m", "init")
+	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
+	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	return remoteDir
+}
+
+// gitWithoutIdentityEnv runs git in dir with the author and committer name
+// and email variables removed from its environment. Git reads those before
+// any config, so a runner or shell that exports them would otherwise decide
+// the identity of a commit whose repo config sets one.
+func gitWithoutIdentityEnv(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	for _, kv := range os.Environ() {
+		switch key, _, _ := strings.Cut(kv, "="); key {
+		case "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL":
+		default:
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed in %s: %v\nOutput: %s", args, dir, err, output)
+	}
+}
+
+// seedIdentity is what newSeededGitRemote's seed commit carries: author name
+// and email, then committer name and email, one per line.
+const seedIdentity = "test\ntest@example.com\ntest\ntest@example.com\n"
+
+// seedIdentityMismatch returns why the commit on main in the git repo at dir
+// does not carry seedIdentity as author and committer, or "" when it does.
+// Without the seed's config lines git falls back to a host-derived identity,
+// which is never seedIdentity, so this reports that too.
+func seedIdentityMismatch(dir string) string {
+	cmd := exec.Command("git", "log", "-1", "--format=%an%n%ae%n%cn%n%ce", "main")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Sprintf("git log main failed in %s: %v", dir, err)
+	}
+	if got := string(out); got != seedIdentity {
+		return fmt.Sprintf("seed commit identity (author name, email, committer name, email) = %q, want %q", got, seedIdentity)
+	}
+	return ""
+}
+
+// assertSeedIdentity fails unless the seed commit on main in the bare remote
+// carries the identity newSeededGitRemote sets, as author and as committer.
+func assertSeedIdentity(t *testing.T, remoteDir string) {
+	t.Helper()
+	if msg := seedIdentityMismatch(remoteDir); msg != "" {
+		t.Fatal(msg)
+	}
+}
+
+// TestSeedIdentityMismatchNamesAnotherIdentity commits under an identity that
+// is not the seed's and checks the mismatch is reported with that identity,
+// so assertSeedIdentity cannot pass on a commit a host-derived or any other
+// identity made.
+func TestSeedIdentityMismatchNamesAnotherIdentity(t *testing.T) {
+	skipIfNoGit(t)
+	dir := t.TempDir()
+	runCmd(t, dir, "git", "init", "-b", "main")
+	gitWithoutIdentityEnv(t, dir, "-c", "user.name=other", "-c", "user.email=other@example.com",
+		"commit", "--allow-empty", "-m", "init")
+	msg := seedIdentityMismatch(dir)
+	if !strings.Contains(msg, "other@example.com") {
+		t.Fatalf("seedIdentityMismatch = %q, want a report naming other@example.com", msg)
+	}
+}
+
+// TestSeedIdentityMismatchReportsAnUnreadableRepo: a directory with no main
+// branch is a mismatch naming the directory, never a pass.
+func TestSeedIdentityMismatchReportsAnUnreadableRepo(t *testing.T) {
+	skipIfNoGit(t)
+	dir := t.TempDir()
+	if msg := seedIdentityMismatch(dir); !strings.Contains(msg, dir) {
+		t.Fatalf("seedIdentityMismatch = %q, want a report naming %s", msg, dir)
+	}
+}
+
+// TestSeededGitRemote runs newSeededGitRemote with no global or system git
+// config and no author or committer env, so the seed commit only succeeds if
+// the seed repo carries its own identity. It is not parallel: t.Setenv panics
+// in a parallel test.
+func TestSeededGitRemote(t *testing.T) {
+	skipIfNoGit(t)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, key := range []string{
+		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
+		"GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
+	} {
+		t.Setenv(key, "") // registers restore of the prior value at cleanup
+		os.Unsetenv(key)
+	}
+
+	remoteDir := newSeededGitRemote(t, t.TempDir())
+	runCmd(t, remoteDir, "git", "rev-parse", "--verify", "main")
+	assertSeedIdentity(t, remoteDir)
+}
+
 // setupGitRemote creates a bare git repo (seeded with an initial commit)
 // and a Dolt source repo with the bare repo configured as "origin".
 // Schema and config are initialized; ready for data writes and push.
@@ -113,20 +237,8 @@ func setupGitRemote(t *testing.T) *gitRemoteSetup {
 		t.Fatalf("failed to create base dir: %v", err)
 	}
 
-	// Create bare git repo
-	remoteDir := filepath.Join(baseDir, "remote.git")
-	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
-
-	// Seed with an initial commit (Dolt requires at least one branch)
-	seedDir := filepath.Join(baseDir, "seed")
-	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		os.RemoveAll(baseDir)
-		t.Fatalf("failed to create seed dir: %v", err)
-	}
-	runCmd(t, seedDir, "git", "init", "-b", "main")
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
-	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
-	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	// Bare repo seeded with an initial commit (Dolt requires at least one branch)
+	remoteDir := newSeededGitRemote(t, baseDir)
 
 	remoteURL := "file://" + remoteDir
 
@@ -333,6 +445,7 @@ func queryCount(t *testing.T, dir, query string) int {
 func TestGitRemoteAdd(t *testing.T) {
 	setup := setupGitRemote(t)
 	defer setup.cleanup()
+	assertSeedIdentity(t, setup.remoteDir)
 
 	// Verify remote via CLI
 	cmd := exec.Command("dolt", "remote", "-v")
@@ -697,19 +810,8 @@ func setupEmbeddedGitRemote(t *testing.T) (*DoltStore, *gitRemoteSetup, func()) 
 		t.Fatalf("failed to create base dir: %v", err)
 	}
 
-	// Create bare git repo with initial commit (same as setupGitRemote)
-	remoteDir := filepath.Join(baseDir, "remote.git")
-	runCmd(t, baseDir, "git", "init", "--bare", "-b", "main", remoteDir)
-
-	seedDir := filepath.Join(baseDir, "seed")
-	if err := os.MkdirAll(seedDir, 0o755); err != nil {
-		os.RemoveAll(baseDir)
-		t.Fatalf("failed to create seed dir: %v", err)
-	}
-	runCmd(t, seedDir, "git", "init", "-b", "main")
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
-	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
-	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
+	// Bare repo with initial commit (same as setupGitRemote)
+	remoteDir := newSeededGitRemote(t, baseDir)
 
 	remoteURL := "file://" + remoteDir
 
@@ -805,6 +907,7 @@ func setupEmbeddedGitRemote(t *testing.T) (*DoltStore, *gitRemoteSetup, func()) 
 func TestGitRemoteEmbeddedPushPull(t *testing.T) {
 	store, setup, cleanup := setupEmbeddedGitRemote(t)
 	defer cleanup()
+	assertSeedIdentity(t, setup.remoteDir)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
