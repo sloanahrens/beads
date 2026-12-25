@@ -715,7 +715,7 @@ func runWispGC(cmd *cobra.Command, args []string) error {
 		return runWispPurgeClosed(ctx, dryRun, force, excludeTypes)
 	}
 
-	abandoned, err := findAbandonedWisps(ctx, store, cleanAll, ageThreshold, excludeTypes)
+	abandoned, err := findAbandonedWisps(ctx, store, cleanAll, ageThreshold, excludeTypes, time.Now())
 	if err != nil && abandoned == nil {
 		return HandleError("%v", err)
 	}
@@ -774,7 +774,7 @@ func runWispGC(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func findAbandonedWisps(ctx context.Context, r molReader, cleanAll bool, ageThreshold time.Duration, excludeTypes []types.IssueType) ([]*types.Issue, error) {
+func findAbandonedWisps(ctx context.Context, r molReader, cleanAll bool, ageThreshold time.Duration, excludeTypes []types.IssueType, now time.Time) ([]*types.Issue, error) {
 	ephemeralFlag := true
 	filter := types.IssueFilter{
 		Ephemeral:    &ephemeralFlag,
@@ -809,7 +809,11 @@ func findAbandonedWisps(ctx context.Context, r molReader, cleanAll bool, ageThre
 		return nil, err
 	}
 
-	now := time.Now()
+	// updated_at is a whole-second DATETIME, and the SQL engine rounds each
+	// write to the nearest second (up to half a second ahead of the write).
+	// Round now the same way so a just-written wisp ages zero or more, never
+	// negative, and --age 0s collects every unprotected wisp.
+	roundedNow := now.Round(time.Second)
 	var abandoned []*types.Issue
 	for _, issue := range issues {
 		if r.IsInfraTypeCtx(ctx, issue.IssueType) {
@@ -821,7 +825,7 @@ func findAbandonedWisps(ctx context.Context, r molReader, cleanAll bool, ageThre
 		if isProtectedWisp(issue, blockedSet, hookedSet, protectedStatuses) {
 			continue
 		}
-		if now.Sub(issue.UpdatedAt) > ageThreshold {
+		if roundedNow.Sub(issue.UpdatedAt) >= ageThreshold {
 			abandoned = append(abandoned, issue)
 		}
 	}
