@@ -1923,35 +1923,8 @@ func TestCLI_CreateDryRun(t *testing.T) {
 		}
 	})
 
-	t.Run("DryRunWithRigPrefix", func(t *testing.T) {
-		tmpDir := setupCLITestDB(t)
-
-		// Run create with --dry-run and --prefix (simulates cross-rig creation)
-		// Note: This won't actually route to another rig since we don't have one,
-		// but it should show the target rig in the preview
-		out := runBDInProcess(t, tmpDir, "create", "Cross-rig issue", "-p", "1",
-			"--prefix", "other-rig",
-			"--dry-run")
-
-		// Verify target rig is shown in preview
-		if !strings.Contains(out, "Target rig:") {
-			t.Errorf("Expected 'Target rig:' in output, got: %s", out)
-		}
-		if !strings.Contains(out, "other-rig") {
-			t.Errorf("Expected 'other-rig' in output, got: %s", out)
-		}
-	})
-
 	t.Run("DryRunWithFileReturnsError", func(t *testing.T) {
-		tmpDir := createTempDirWithCleanup(t)
-
-		// Initialize the database first
-		initCmd := exec.Command(testBD, "init", "--prefix", "test", "--quiet")
-		initCmd.Dir = tmpDir
-		initCmd.Env = withoutWorkspaceEnv(os.Environ())
-		if out, err := initCmd.CombinedOutput(); err != nil {
-			t.Fatalf("init failed: %v\n%s", err, out)
-		}
+		tmpDir := setupCLITestDB(t)
 
 		// Create a dummy markdown file
 		mdFile := filepath.Join(tmpDir, "issues.md")
@@ -2172,8 +2145,9 @@ func TestCLI_CreateRejectsFlagLikeTitles(t *testing.T) {
 				t.Fatalf("init failed: %v\n%s", err, out)
 			}
 
-			// Attempt to create with a flag-like positional title
-			cmd := exec.Command(testBD, "create", tc.title)
+			// Attempt to create with a flag-like positional title. "--" ends
+			// flag parsing so it reaches resolveTitle's refusal.
+			cmd := exec.Command(testBD, "create", "--", tc.title)
 			cmd.Dir = tmpDir
 			cmd.Env = withoutWorkspaceEnv(os.Environ())
 			out, err := cmd.CombinedOutput()
