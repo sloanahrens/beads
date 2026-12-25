@@ -2,6 +2,8 @@ package scripts_test
 
 import (
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -16,12 +18,31 @@ func gateNoCgoProblem(recipe string) string {
 	return "make gate-lint has no `CGO_ENABLED=0 go vet -tags \"$(BUILD_TAGS)\" ./...` step:\n" + recipe
 }
 
-// doctorNoCgoStep matches a `CGO_ENABLED=0 ./scripts/test.sh` run of both doctor packages.
-var doctorNoCgoStep = regexp.MustCompile(`CGO_ENABLED=0\s+\./scripts/test\.sh\s+\./cmd/bd/doctor\s+\./cmd/bd/doctor/fix\b`)
+// noCgoTestLine matches the package list of a `CGO_ENABLED=0 ./scripts/test.sh` step.
+var noCgoTestLine = regexp.MustCompile(`CGO_ENABLED=0\s+\./scripts/test\.sh((?:\s+\./\S+)+)`)
+
+// noCgoTestProblem returns why recipe has no `CGO_ENABLED=0 ./scripts/test.sh`
+// run of every package in want, or "".
+func noCgoTestProblem(recipe string, want ...string) string {
+	for _, m := range noCgoTestLine.FindAllStringSubmatch(recipe, -1) {
+		got := strings.Fields(m[1])
+		ok := true
+		for _, pkg := range want {
+			if !slices.Contains(got, pkg) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return ""
+		}
+	}
+	return "make gate-test has no `CGO_ENABLED=0 ./scripts/test.sh " + strings.Join(want, " ") + "` step:\n" + recipe
+}
 
 // TestGateRunsNoCgo pins the no-cgo vet of ./... in gate-lint and the no-cgo
-// doctor test run in gate-test. The shipped bd is built with CGO_ENABLED=0,
-// which the cgo-on gate never type-checks or tests.
+// test run of ./cmd/bd and both doctor packages in gate-test. The shipped bd is
+// built with CGO_ENABLED=0, which the cgo-on gate never type-checks or tests.
 func TestGateRunsNoCgo(t *testing.T) {
 	t.Parallel()
 	makefile := readRepoFile(t, "../Makefile")
@@ -29,13 +50,23 @@ func TestGateRunsNoCgo(t *testing.T) {
 	if problem := gateNoCgoProblem(recipe); problem != "" {
 		t.Error(problem)
 	}
-	if testRecipe := makeRecipe(t, makefile, "gate-test"); !doctorNoCgoStep.MatchString(testRecipe) {
-		t.Error("make gate-test has no `CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd/doctor ./cmd/bd/doctor/fix` step:\n" + testRecipe)
+	noCgoPackages := []string{"./cmd/bd", "./cmd/bd/doctor", "./cmd/bd/doctor/fix"}
+	if problem := noCgoTestProblem(makeRecipe(t, makefile, "gate-test"), noCgoPackages...); problem != "" {
+		t.Error(problem)
 	}
-	for _, bad := range []string{"\t@$(MAKE) test", "\t@./scripts/test.sh ./cmd/bd/doctor ./cmd/bd/doctor/fix", "\t@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd/doctor"} {
-		if doctorNoCgoStep.MatchString(bad) {
-			t.Errorf("doctor step accepted a recipe without the no-cgo run of both packages:\n%s", bad)
-		}
+	for _, tc := range []struct{ name, recipe string }{
+		{"no test step", "\t@$(MAKE) test"},
+		{"cgo on", "\t@./scripts/test.sh ./cmd/bd ./cmd/bd/doctor ./cmd/bd/doctor/fix"},
+		{"no cmd/bd", "\t@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd/doctor ./cmd/bd/doctor/fix"},
+		{"cmd/bd prefix lookalike", "\t@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd2 ./cmd/bd/doctor ./cmd/bd/doctor/fix"},
+		{"no doctor/fix", "\t@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd ./cmd/bd/doctor"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if noCgoTestProblem(tc.recipe, noCgoPackages...) == "" {
+				t.Error("noCgoTestProblem accepted a recipe without the no-cgo run of every wanted package")
+			}
+		})
 	}
 
 	for _, tc := range []struct{ name, recipe string }{
