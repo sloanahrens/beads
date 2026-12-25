@@ -1232,6 +1232,19 @@ func setupBareParentInitWorktree(t *testing.T) (string, string) {
 	return bareDir, featureWorktreeDir
 }
 
+// initTestDatabase returns a fresh database name for a bd init --database call
+// and drops that database from the shared server when the test ends.
+func initTestDatabase(t *testing.T) string {
+	t.Helper()
+	dbName := uniqueTestDBName(t)
+	t.Cleanup(func() {
+		if err := dropDatabaseOnServer(dbName, testDoltServerPort, false); err != nil {
+			t.Errorf("Failed to drop test database %s: %v", dbName, err)
+		}
+	})
+	return dbName
+}
+
 // TestInitDatabaseFlag tests the --database flag for bd init.
 // Uses subprocess execution because:
 //   - init manipulates extensive Cobra global state that's difficult to reset
@@ -1244,12 +1257,7 @@ func TestInitDatabaseFlag(t *testing.T) {
 
 	t.Run("metadata_written", func(t *testing.T) {
 		tmpDir := t.TempDir()
-		dbName := newCLITestDatabaseName(t, t.Name())
-		t.Cleanup(func() {
-			if err := dropDatabaseOnServer(dbName, testDoltServerPort, false); err != nil {
-				t.Errorf("Failed to drop test database %s: %v", dbName, err)
-			}
-		})
+		dbName := initTestDatabase(t)
 
 		// Run init with --database to specify a pre-existing database name
 		cmd := exec.Command(bd, "init", "--database", dbName, "--quiet")
@@ -1329,12 +1337,7 @@ func TestInitDatabaseFlag(t *testing.T) {
 
 	t.Run("with_prefix", func(t *testing.T) {
 		tmpDir := t.TempDir()
-		dbName := newCLITestDatabaseName(t, t.Name())
-		t.Cleanup(func() {
-			if err := dropDatabaseOnServer(dbName, testDoltServerPort, false); err != nil {
-				t.Errorf("Failed to drop test database %s: %v", dbName, err)
-			}
-		})
+		dbName := initTestDatabase(t)
 
 		// Run init with both --database and --prefix
 		// --database should override prefix for DB name, but prefix still sets issue_prefix
