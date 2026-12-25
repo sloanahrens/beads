@@ -511,14 +511,12 @@ func RunRelationsLeavesTheCallersRequestAlone(t *testing.T, ctx context.Context,
 // decides: "It is an ISSUE and can be nothing else ... Related leaves it out,
 // with no placeholder row and no error" (relations.go:12-17).
 //
-// The two seeds are the two shapes issueops.IsExternalDepTarget names — an
-// "external:" reference and a target whose id prefix belongs to another
-// repository — because each reaches depends_on_external by a different rule and
-// a backend can implement one and miss the other, which is exactly what
-// bd-ocrn7 was. DependencyEditor accepts both
-// (RunDependencyEditorAcceptsAnExternalTarget, ...AcceptsAForeignRepoTarget),
-// which is what makes an unanswerable edge a state a workspace really reaches
-// rather than a hypothetical.
+// Both seeds are "external:" references, the shape issueops.IsExternalDepTarget
+// names. A bare id from another repository is refused at write (be-39t0), so
+// the external form is the only spelling such an edge can take. DependencyEditor
+// accepts both (RunDependencyEditorAcceptsAnExternalTarget,
+// ...AcceptsAForeignRepoTarget), which is what makes an unanswerable edge a state
+// a workspace really reaches rather than a hypothetical.
 //
 // The resolvable neighbor is what keeps the case from passing vacuously: an
 // implementation that answered nothing at all would satisfy an assertion about
@@ -536,7 +534,7 @@ func RunRelationsLeavesAnExternalTargetOutOfTheAnswer(t *testing.T, ctx context.
 	anchor := fixture.IssuePrefix + "-ext-anchor"
 	neighbor := fixture.IssuePrefix + "-ext-n"
 	external := "external:" + fixture.IssuePrefix + "-ext-tracker"
-	const foreign = "otherrig-9001"
+	const foreign = "external:otherrig:9001"
 	seedRelationsIssue(t, ctx, fixture, anchor)
 	seedRelationsIssue(t, ctx, fixture, neighbor)
 
