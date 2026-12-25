@@ -1,5 +1,8 @@
 //go:build windows
 
+// Not compiled or run by any town check: the gate lint skips test files
+// (.golangci.yml tests: false) and no runner is Windows, so a break here goes
+// unnoticed. Kept because the code is shared with upstream, which ships Windows.
 package procid
 
 import (
