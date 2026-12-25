@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	mysql "github.com/go-sql-driver/mysql"
 )
 
 func TestRunRefusesInvalidArgumentsWithoutWriting(t *testing.T) {
@@ -24,7 +25,13 @@ func TestRunRefusesInvalidArgumentsWithoutWriting(t *testing.T) {
 		{"missing out", "--out", func(string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:3306)/beads"} }},
 		{"unreadable dsn", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "not-a-dsn", "--out", out} }},
 		{"unreadable address", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "user@tcp4(127.0.0.1)/beads", "--out", out} }},
+		{"blank host", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "user@tcp(:3306)/beads", "--out", out} }},
+		{"non-numeric port", "unreadable --dsn", func(out string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:mysql)/beads", "--out", out} }},
 		{"production port", "3307", func(out string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:3307)/beads", "--out", out} }},
+		{"unsupported tls", "tls=skip-verify", func(out string) []string {
+			return []string{"--dsn", "user@tcp(127.0.0.1:3306)/beads?tls=skip-verify", "--out", out}
+		}},
+		{"no database", "no database", func(out string) []string { return []string{"--dsn", "user@tcp(127.0.0.1:3306)/", "--out", out} }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -35,6 +42,36 @@ func TestRunRefusesInvalidArgumentsWithoutWriting(t *testing.T) {
 			}
 			if entries, err := os.ReadDir(out); err != nil || len(entries) != 0 {
 				t.Fatalf("os.ReadDir(%q) = %v, %v; want no files", out, entries, err)
+			}
+		})
+	}
+}
+
+func TestParseArgsRebuildsDSN(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, dsn, net, addr, user, passwd, database, tls string
+	}{
+		{"no parameters", "user:secret@tcp(127.0.0.1:3306)/beads", "tcp", "127.0.0.1:3306", "user", "secret", "beads", "false"},
+		{"unix socket", "user@unix(/tmp/dolt.sock)/beads", "unix", "/tmp/dolt.sock", "user", "", "beads", "false"},
+		{"tls true", "user@tcp(127.0.0.1:3306)/beads?tls=true", "tcp", "127.0.0.1:3306", "user", "", "beads", "true"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dsn, database, _, err := parseArgs([]string{"--dsn", tt.dsn, "--out", "/out"})
+			if err != nil || database != tt.database {
+				t.Fatalf("parseArgs() database = %q, err = %v; want database %q", database, err, tt.database)
+			}
+			cfg, err := mysql.ParseDSN(dsn)
+			if err != nil {
+				t.Fatalf("ParseDSN(%q) error = %v", dsn, err)
+			}
+			if !cfg.MultiStatements || !cfg.ParseTime {
+				t.Errorf("parsed DSN multiStatements = %v, parseTime = %v; want both true", cfg.MultiStatements, cfg.ParseTime)
+			}
+			if cfg.Net != tt.net || cfg.Addr != tt.addr || cfg.User != tt.user || cfg.Passwd != tt.passwd || cfg.DBName != tt.database || cfg.TLSConfig != tt.tls {
+				t.Errorf("parsed DSN = {net %q addr %q user %q db %q tls %q}, want net %q addr %q user %q db %q tls %q", cfg.Net, cfg.Addr, cfg.User, cfg.DBName, cfg.TLSConfig, tt.net, tt.addr, tt.user, tt.database, tt.tls)
 			}
 		})
 	}
@@ -207,13 +244,44 @@ func TestGenerateRefusesExistingTableBeforeMigrating(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
 	mock.ExpectQuery(regexp.QuoteMeta(listTablesQuery)).WillReturnRows(sqlmock.NewRows([]string{"TABLE_NAME"}).AddRow("issues"))
 	out := t.TempDir()
-	if err := generate(context.Background(), db, out, os.WriteFile, os.Rename); err == nil || !strings.Contains(err.Error(), "already holds table") {
+	if err := generate(ctx, conn, "beads", out, os.WriteFile, os.Rename); err == nil || !strings.Contains(err.Error(), "already holds table") {
 		t.Fatalf("generate() error = %v, want the table refusal", err)
 	}
 	if entries, err := os.ReadDir(out); err != nil || len(entries) != 0 {
 		t.Fatalf("os.ReadDir(%q) = %v, %v; want no files", out, entries, err)
+	}
+}
+
+func TestGenerateMigratesWithLock(t *testing.T) {
+	t.Parallel()
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	mock.ExpectQuery(regexp.QuoteMeta(listTablesQuery)).WillReturnRows(sqlmock.NewRows([]string{"TABLE_NAME"}))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT DATABASE()")).WillReturnRows(sqlmock.NewRows([]string{"DATABASE()"}).AddRow("other"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT GET_LOCK(?, ?)")).WithArgs("bd_schema_init:beads", 5).WillReturnRows(sqlmock.NewRows([]string{"locked"}).AddRow(0))
+	out := t.TempDir()
+	if err := generate(ctx, conn, "beads", out, os.WriteFile, os.Rename); err == nil || !strings.Contains(err.Error(), "acquire migration lock") {
+		t.Fatalf("generate() error = %v, want the migration lock refusal", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet SQL expectations: %v", err)
 	}
 }
 
