@@ -17,7 +17,6 @@ import (
 
 	"github.com/steveyegge/beads/internal/routing"
 	"github.com/steveyegge/beads/internal/storage/dolt"
-	"github.com/steveyegge/beads/internal/testutil"
 	"github.com/steveyegge/beads/internal/types"
 )
 
@@ -101,11 +100,7 @@ func TestContributorRoutingTracer(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 
-		projectStore, err := dolt.New(ctx, &dolt.Config{Path: projectDBPath, CreateIfMissing: true})
-		if err != nil {
-			testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
-		}
-		defer projectStore.Close()
+		projectStore := newTestStoreWithPrefix(t, projectDBPath, "proj-")
 
 		// Set routing config in project store (canonical keys)
 		if err := projectStore.SetConfig(ctx, "routing.mode", "auto"); err != nil {
@@ -152,11 +147,7 @@ func TestContributorRoutingTracer(t *testing.T) {
 
 		// Initialize planning database and verify we can create issues there
 		planningDBPath := filepath.Join(planningBeadsDir, "beads.db")
-		planningStore, err := dolt.New(ctx, &dolt.Config{Path: planningDBPath, CreateIfMissing: true})
-		if err != nil {
-			testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
-		}
-		defer planningStore.Close()
+		planningStore := newTestStoreWithPrefix(t, planningDBPath, "plan-")
 
 		// Initialize planning store with required config
 		if err := planningStore.SetConfig(ctx, "issue_prefix", "plan-"); err != nil {
@@ -206,11 +197,7 @@ func TestBackwardCompatContributorConfig(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := dolt.New(ctx, &dolt.Config{Path: dbPath, CreateIfMissing: true})
-	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
-	}
-	defer store.Close()
+	store := newTestStoreWithPrefix(t, dbPath, "test")
 
 	// Set LEGACY contributor.* keys (what old versions of bd init --contributor would set)
 	if err := store.SetConfig(ctx, "contributor.auto_route", "true"); err != nil {
@@ -310,10 +297,7 @@ func (env *contributorRoutingEnv) cleanup() {
 func (env *contributorRoutingEnv) initProjectStore(syncMode string) *dolt.DoltStore {
 	env.t.Helper()
 	projectDBPath := filepath.Join(env.projectDir, ".beads", "beads.db")
-	store, err := dolt.New(env.ctx, &dolt.Config{Path: projectDBPath, CreateIfMissing: true})
-	if err != nil {
-		testutil.SkipOrFailUnavailable(env.t, "skipping: Dolt server not available: %v", err)
-	}
+	store := newTestStoreWithPrefix(env.t, projectDBPath, "proj-")
 
 	// Set routing config
 	if err := store.SetConfig(env.ctx, "routing.mode", "auto"); err != nil {
@@ -351,10 +335,7 @@ func (env *contributorRoutingEnv) initProjectStore(syncMode string) *dolt.DoltSt
 func (env *contributorRoutingEnv) initPlanningStore() *dolt.DoltStore {
 	env.t.Helper()
 	planningDBPath := filepath.Join(env.planningDir, ".beads", "beads.db")
-	store, err := dolt.New(env.ctx, &dolt.Config{Path: planningDBPath, CreateIfMissing: true})
-	if err != nil {
-		testutil.SkipOrFailUnavailable(env.t, "skipping: Dolt server not available: %v", err)
-	}
+	store := newTestStoreWithPrefix(env.t, planningDBPath, "plan-")
 
 	if err := store.SetConfig(env.ctx, "issue_prefix", "plan-"); err != nil {
 		env.t.Fatalf("failed to set issue_prefix in planning store: %v", err)
@@ -420,10 +401,8 @@ func TestContributorRoutingDirect(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("direct")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Build routing config from stored values
 	mode, _ := projectStore.GetConfig(env.ctx, "routing.mode")
@@ -448,10 +427,8 @@ func TestContributorRoutingSyncBranch(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("sync-branch")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Verify sync.branch is set
 	syncBranch, _ := projectStore.GetConfig(env.ctx, "sync.branch")
@@ -482,10 +459,8 @@ func TestContributorRoutingNoDb(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("no-db")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Verify no-db is set
 	nodb, _ := projectStore.GetConfig(env.ctx, "sync.nodb")
@@ -518,10 +493,8 @@ func TestContributorRoutingDaemon(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("direct")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Build routing config
 	mode, _ := projectStore.GetConfig(env.ctx, "routing.mode")
@@ -565,10 +538,8 @@ func TestContributorRoutingLocalOnly(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("local-only")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Verify local-only is set
 	localOnly, _ := projectStore.GetConfig(env.ctx, "sync.local-only")
@@ -599,10 +570,8 @@ func TestMaintainerRoutingUnaffected(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("direct")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Build routing config
 	mode, _ := projectStore.GetConfig(env.ctx, "routing.mode")
@@ -651,10 +620,8 @@ func TestExplicitRepoOverride(t *testing.T) {
 	defer env.cleanup()
 
 	projectStore := env.initProjectStore("direct")
-	defer projectStore.Close()
 
 	planningStore := env.initPlanningStore()
-	defer planningStore.Close()
 
 	// Create a third "override" directory
 	overrideDir := filepath.Join(env.tmpDir, "override")
@@ -664,11 +631,7 @@ func TestExplicitRepoOverride(t *testing.T) {
 	}
 
 	overrideDBPath := filepath.Join(overrideBeadsDir, "beads.db")
-	overrideStore, err := dolt.New(env.ctx, &dolt.Config{Path: overrideDBPath, CreateIfMissing: true})
-	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
-	}
-	defer overrideStore.Close()
+	overrideStore := newTestStoreWithPrefix(t, overrideDBPath, "over-")
 
 	if err := overrideStore.SetConfig(env.ctx, "issue_prefix", "over-"); err != nil {
 		t.Fatalf("failed to set issue_prefix in override store: %v", err)
@@ -739,11 +702,7 @@ func TestBEADS_DIRPrecedence(t *testing.T) {
 	}
 
 	externalDBPath := filepath.Join(externalBeadsDir, "beads.db")
-	externalStore, err := dolt.New(env.ctx, &dolt.Config{Path: externalDBPath, CreateIfMissing: true})
-	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
-	}
-	defer externalStore.Close()
+	externalStore := newTestStoreWithPrefix(t, externalDBPath, "ext-")
 
 	if err := externalStore.SetConfig(env.ctx, "issue_prefix", "ext-"); err != nil {
 		t.Fatalf("failed to set issue_prefix in external store: %v", err)
@@ -782,7 +741,6 @@ func TestBEADS_DIRPrecedence(t *testing.T) {
 
 	// Initialize project store (should be ignored when BEADS_DIR is set)
 	projectStore := env.initProjectStore("direct")
-	defer projectStore.Close()
 
 	// Verify issue does NOT exist in project store
 	projectIssue, _ := projectStore.GetIssue(env.ctx, issue.ID)
@@ -892,10 +850,8 @@ func TestRoutingWithAllOperationalModes(t *testing.T) {
 			defer env.cleanup()
 
 			projectStore := env.initProjectStore(om.mode)
-			defer projectStore.Close()
 
-			planningStore := env.initPlanningStore()
-			defer planningStore.Close()
+			env.initPlanningStore()
 
 			// Run extra check if provided
 			if om.extraCheck != nil {
