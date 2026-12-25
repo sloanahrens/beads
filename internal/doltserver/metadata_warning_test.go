@@ -32,8 +32,8 @@ func TestDeprecatedMetadataPortNoticeOncePerProcess(t *testing.T) {
 	writeMetadataPort(t, beadsDir, 5001)
 	notice, buf := newTestNotice()
 
-	first := defaultConfig(beadsDir, notice)
-	second := defaultConfig(beadsDir, notice)
+	first := defaultConfig(beadsDir, notice, nothingListening)
+	second := defaultConfig(beadsDir, notice, nothingListening)
 
 	for i, cfg := range []*Config{first, second} {
 		if cfg.Port != 5001 || cfg.PortSource != PortSourceMetadataJSON {
@@ -45,36 +45,36 @@ func TestDeprecatedMetadataPortNoticeOncePerProcess(t *testing.T) {
 	}
 }
 
-// stubPortProbe makes port resolution report that nothing is listening, so
-// tests resolving fixture ports never depend on listeners elsewhere on the
-// host (such as an ssh forward on 5001). The original probe is restored at
-// cleanup; tests calling it must not run in parallel.
-func stubPortProbe(t *testing.T) {
-	t.Helper()
-	orig := probePort
-	probePort = func(string, int) bool { return false }
-	t.Cleanup(func() { probePort = orig })
+// nothingListening is the fake probe for tests whose fixture ports must not
+// depend on the host, such as an ssh forward on 5001: every port reads as dead.
+func nothingListening(string, int) bool { return false }
+
+// probeLiveOnly returns a fake probe that reports only port as listening.
+func probeLiveOnly(port int) func(string, int) bool {
+	return func(_ string, p int) bool { return p == port }
 }
 
-// TestStubbedProbeKeepsDeadPortFileDespiteLiveMetadataPort pins the probe
-// seam: a real listener on the metadata.json port with a dead port file would
-// let metadata_json displace the port file, while the stub reports nothing
-// listening and the port file stands.
-func TestStubbedProbeKeepsDeadPortFileDespiteLiveMetadataPort(t *testing.T) {
+// TestDefaultConfigUsesInjectedProbe pins that the be-60t reconciliation asks the
+// probe it is handed: with a dead port file and metadata.json on 5001, a probe
+// reporting only 5001 live gives metadata_json, and one reporting nothing live
+// keeps the port file.
+func TestDefaultConfigUsesInjectedProbe(t *testing.T) {
 	isolateDoltConfig(t)
-	stubPortProbe(t)
 	beadsDir := t.TempDir()
-	_, livePort := startLiveListener(t)
-	writeMetadataPort(t, beadsDir, livePort)
-	if err := writePortFile(beadsDir, closedPort(t)); err != nil {
+	writeMetadataPort(t, beadsDir, 5001)
+	if err := writePortFile(beadsDir, 5002); err != nil {
 		t.Fatal(err)
 	}
 	notice, _ := newTestNotice()
 
-	cfg := defaultConfig(beadsDir, notice)
+	cfg := defaultConfig(beadsDir, notice, probeLiveOnly(5001))
+	if cfg.Port != 5001 || cfg.PortSource != PortSourceMetadataJSON {
+		t.Fatalf("metadata port live: port=%d source=%q, want 5001/%q", cfg.Port, cfg.PortSource, PortSourceMetadataJSON)
+	}
 
-	if cfg.PortSource != PortSourcePortFile {
-		t.Fatalf("source=%q, want %q", cfg.PortSource, PortSourcePortFile)
+	cfg = defaultConfig(beadsDir, notice, nothingListening)
+	if cfg.Port != 5002 || cfg.PortSource != PortSourcePortFile {
+		t.Fatalf("nothing live: port=%d source=%q, want 5002/%q", cfg.Port, cfg.PortSource, PortSourcePortFile)
 	}
 }
 
@@ -84,7 +84,6 @@ func TestStubbedProbeKeepsDeadPortFileDespiteLiveMetadataPort(t *testing.T) {
 // at the metadata arm; the notice must stay silent on that look too.
 func TestDeprecatedMetadataPortSilentWithPortFile(t *testing.T) {
 	isolateDoltConfig(t)
-	stubPortProbe(t)
 	beadsDir := t.TempDir()
 	writeMetadataPort(t, beadsDir, 5001)
 	if err := writePortFile(beadsDir, 5002); err != nil {
@@ -92,7 +91,7 @@ func TestDeprecatedMetadataPortSilentWithPortFile(t *testing.T) {
 	}
 	notice, buf := newTestNotice()
 
-	cfg := defaultConfig(beadsDir, notice)
+	cfg := defaultConfig(beadsDir, notice, nothingListening)
 
 	if cfg.PortSource != PortSourcePortFile {
 		t.Fatalf("source=%q, want the port file %q", cfg.PortSource, PortSourcePortFile)
@@ -146,7 +145,6 @@ func TestDeprecatedMetadataPortNoticeBySource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolateDoltConfig(t)
-			stubPortProbe(t)
 			beadsDir := t.TempDir()
 			if tt.env != "" {
 				t.Setenv("BEADS_DOLT_SERVER_PORT", tt.env)
@@ -163,7 +161,7 @@ func TestDeprecatedMetadataPortNoticeBySource(t *testing.T) {
 			}
 			notice, buf := newTestNotice()
 
-			cfg := defaultConfig(beadsDir, notice)
+			cfg := defaultConfig(beadsDir, notice, nothingListening)
 
 			if cfg.Port != tt.wantPort || cfg.PortSource != tt.wantSource {
 				t.Fatalf("port=%d source=%q, want %d/%q", cfg.Port, cfg.PortSource, tt.wantPort, tt.wantSource)
@@ -186,17 +184,16 @@ func TestDeprecatedMetadataPortNoticeBySource(t *testing.T) {
 func TestDeprecatedMetadataPortNoticeWhenLiveMetadataWinsOverDeadPortFile(t *testing.T) {
 	isolateDoltConfig(t)
 	beadsDir := t.TempDir()
-	_, livePort := startLiveListener(t)
-	writeMetadataPort(t, beadsDir, livePort)
-	if err := writePortFile(beadsDir, closedPort(t)); err != nil {
+	writeMetadataPort(t, beadsDir, 5001)
+	if err := writePortFile(beadsDir, 5002); err != nil {
 		t.Fatal(err)
 	}
 	notice, buf := newTestNotice()
 
-	cfg := defaultConfig(beadsDir, notice)
+	cfg := defaultConfig(beadsDir, notice, probeLiveOnly(5001))
 
-	if cfg.Port != livePort || cfg.PortSource != PortSourceMetadataJSON {
-		t.Fatalf("port=%d source=%q, want the live metadata port %d/%q", cfg.Port, cfg.PortSource, livePort, PortSourceMetadataJSON)
+	if cfg.Port != 5001 || cfg.PortSource != PortSourceMetadataJSON {
+		t.Fatalf("port=%d source=%q, want the live metadata port 5001/%q", cfg.Port, cfg.PortSource, PortSourceMetadataJSON)
 	}
 	if got := buf.String(); got != metadataPortNoticeText {
 		t.Fatalf("output = %q, want the notice once: %q", got, metadataPortNoticeText)
@@ -213,7 +210,7 @@ func TestDeprecatedMetadataPortNoticeQuiet(t *testing.T) {
 	notice, buf := newTestNotice()
 	notice.quiet.Store(true)
 
-	cfg := defaultConfig(beadsDir, notice)
+	cfg := defaultConfig(beadsDir, notice, nothingListening)
 
 	if cfg.Port != 5001 || cfg.PortSource != PortSourceMetadataJSON {
 		t.Fatalf("port=%d source=%q, want 5001/%q", cfg.Port, cfg.PortSource, PortSourceMetadataJSON)
