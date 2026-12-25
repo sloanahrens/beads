@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -107,18 +106,13 @@ func newDatabase(t *testing.T, ctx context.Context, admin *sql.Conn, name string
 }
 func buildBaselineDatabase(t *testing.T, ctx context.Context, conn *sql.Conn, db string) {
 	t.Helper()
-	_, err := seedDoltIgnorePatterns(ctx, conn)
-	check(t, "build baseline: seed dolt_ignore patterns", db, err)
-	script, err := os.ReadFile(filepath.Join("baseline", "baseline.sql"))
-	check(t, "build baseline: read baseline.sql", db, err)
-	_, err = conn.ExecContext(ctx, string(script))
-	check(t, "build baseline: execute baseline.sql", db, err)
-	_, err = conn.ExecContext(ctx, "SET FOREIGN_KEY_CHECKS=1")
-	check(t, "build baseline: restore FOREIGN_KEY_CHECKS", db, err)
+	err := applyBaseline(ctx, conn, baselineSpec{script: baselineSQL, manifest: baselineManifestJSON})
+	check(t, "build baseline: apply", db, err)
 	_, err = MigrateUp(ctx, conn)
 	check(t, "build baseline: MigrateUp", db, err)
-	doltCall(t, ctx, conn, db, "build baseline: commit: add", "CALL DOLT_ADD('-A')")
-	doltCall(t, ctx, conn, db, "build baseline: commit: commit", "CALL DOLT_COMMIT('-m', 'schema: baseline from committed script')")
+	if n := countQuery(t, ctx, conn, db, "build baseline: baseline commit", "SELECT COUNT(*) FROM dolt_log WHERE message = 'schema: apply baseline'"); n != 1 {
+		fatalf(t, "build baseline: baseline commit", db, "baseline commit count = %d, want 1", n)
+	}
 }
 
 // runSameLineageClonePushPull adds and pushes to a remote derived from db,
