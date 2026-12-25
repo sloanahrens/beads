@@ -1424,15 +1424,17 @@ func RunBatchApplyRefusesACrossPlaneEdgeBetweenRowsItCreated(t *testing.T, ctx c
 // an id whose prefix names another repository. Both are stored as external
 // references exactly as DependencyEditor stores them."
 //
-// Both spellings are asserted because they are one rule with two shapes, and a
+// Both shapes are asserted because they are one rule with two spellings, and a
 // role that refused either would make a plan naming work in a sibling rig
-// unappliable.
+// unappliable. The second target is a dangling id carrying no prefix, which is
+// still stored as external because its empty prefix differs from the source's;
+// a bare cross-prefix target would be refused (be-39t0).
 func RunBatchApplyAcceptsAnExternalEdgeTarget(t *testing.T, ctx context.Context, fixture BatchApplyFixture) {
 	t.Helper()
 	external := fixture.IssuePrefix + "-extedge-external"
 	foreign := fixture.IssuePrefix + "-extedge-foreign"
 	const externalTarget = "external:JIRA-4471"
-	const foreignTarget = "otherrig-9910"
+	const foreignTarget = "otherrig9910"
 	batchApplySeedIssue(t, ctx, fixture, external, types.StatusOpen)
 	batchApplySeedIssue(t, ctx, fixture, foreign, types.StatusOpen)
 
