@@ -32,6 +32,7 @@ type testResult struct {
 type pkgSummary struct {
 	outcome  string // package-level pass, fail or skip; empty if the package never finished
 	finished []testResult
+	active   map[string]bool // tests with no result yet; value is true while paused
 }
 
 func main() {
@@ -62,8 +63,18 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	}
 	s := pkgs[ev.Package]
 	if s == nil {
-		s = &pkgSummary{}
+		s = &pkgSummary{active: map[string]bool{}}
 		pkgs[ev.Package] = s
+	}
+	if ev.Test != "" {
+		switch ev.Action {
+		case "run", "cont":
+			s.active[ev.Test] = false
+			return
+		case "pause":
+			s.active[ev.Test] = true
+			return
+		}
 	}
 	if ev.Action != "pass" && ev.Action != "fail" && ev.Action != "skip" {
 		return
@@ -72,6 +83,7 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 		s.outcome = ev.Action
 		return
 	}
+	delete(s.active, ev.Test)
 	if !strings.Contains(ev.Test, "/") {
 		s.finished = append(s.finished, testResult{ev.Test, ev.Elapsed})
 	}
@@ -93,6 +105,22 @@ func report(pkgs map[string]*pkgSummary) string {
 			total += t.seconds
 		}
 		fmt.Fprintf(&b, "%s (%s): %d finished top-level tests, %.3fs total\n", name, state, len(s.finished), total)
+		var running []string
+		paused := 0
+		for test, isPaused := range s.active {
+			if isPaused {
+				paused++
+			} else {
+				running = append(running, test)
+			}
+		}
+		sort.Strings(running)
+		if len(running) > 0 {
+			fmt.Fprintf(&b, "  running at cut: %s\n", strings.Join(running, ", "))
+		}
+		if paused > 0 {
+			fmt.Fprintf(&b, "  paused and never resumed: %d\n", paused)
+		}
 		slowest := append([]testResult(nil), s.finished...)
 		sort.SliceStable(slowest, func(i, j int) bool { return slowest[i].seconds > slowest[j].seconds })
 		for _, t := range slowest[:min(len(slowest), slowestCount)] {
