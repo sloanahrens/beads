@@ -29,6 +29,7 @@ func TestCheckRepoFingerprint_UsesTargetRepoOutsideCWD(t *testing.T) {
 	cfg := &configfile.Config{
 		Database: "dolt",
 		Backend:  configfile.BackendDolt,
+		DoltMode: configfile.DoltModeServer,
 	}
 	if err := cfg.Save(beadsDir); err != nil {
 		t.Fatalf("failed to save config: %v", err)

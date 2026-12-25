@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/steveyegge/beads/internal/beads"
+	"github.com/steveyegge/beads/internal/configfile"
 )
 
 // TestIntegrityChecks_NoBeadsDir verifies all integrity check functions handle
@@ -152,6 +153,34 @@ func TestCheckRepoFingerprint_NoDatabase(t *testing.T) {
 	}
 	if !strings.Contains(check.Message, "N/A") {
 		t.Errorf("Message = %q, want it to contain 'N/A'", check.Message)
+	}
+}
+
+// TestCheckRepoFingerprint_ServerModeNoLocalDir verifies a server-mode workspace
+// with no local dolt directory opens the store instead of answering "N/A (no database)".
+func TestCheckRepoFingerprint_ServerModeNoLocalDir(t *testing.T) {
+	t.Parallel()
+	tmpDir := t.TempDir()
+	beadsDir := filepath.Join(tmpDir, ".beads")
+	if err := os.MkdirAll(beadsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &configfile.Config{
+		Backend:        configfile.BackendDolt,
+		DoltMode:       configfile.DoltModeServer,
+		DoltServerHost: "127.0.0.1",
+		DoltServerPort: 1,
+		DoltDatabase:   "doctor_fingerprint_absent",
+	}
+	if err := cfg.Save(beadsDir); err != nil {
+		t.Fatalf("failed to save config: %v", err)
+	}
+
+	check := CheckRepoFingerprint(tmpDir)
+
+	if check.Status != StatusWarning || check.Message != "Unable to open database" {
+		t.Fatalf("Status = %q, Message = %q, want %q and %q", check.Status, check.Message, StatusWarning, "Unable to open database")
 	}
 }
 

@@ -554,11 +554,15 @@ func CheckDeletionsManifest(path string) DoctorCheck {
 func CheckRepoFingerprint(path string) DoctorCheck {
 	_, beadsDir := getBackendAndBeadsDir(path)
 
-	if info, err := os.Stat(getDatabasePath(beadsDir)); err != nil || !info.IsDir() {
-		return DoctorCheck{
-			Name:    "Repo Fingerprint",
-			Status:  StatusOK,
-			Message: "N/A (no database)",
+	// A server-mode workspace has no local dolt directory, so it opens the store.
+	// An unreadable config keeps the local check.
+	if sharedStoreNeedsLocalDoltDir(beadsDir) {
+		if info, err := os.Stat(getDatabasePath(beadsDir)); err != nil || !info.IsDir() {
+			return DoctorCheck{
+				Name:    "Repo Fingerprint",
+				Status:  StatusOK,
+				Message: "N/A (no database)",
+			}
 		}
 	}
 
