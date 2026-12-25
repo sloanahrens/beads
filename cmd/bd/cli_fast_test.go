@@ -477,8 +477,8 @@ func TestSetupCLITestDBIsolatesDatabases(t *testing.T) {
 	}
 	first := setupCLITestDBFor(t, t.Name()+"/first")
 	second := setupCLITestDBFor(t, t.Name()+"/second")
-	if cliTemplateBuilds != 1 {
-		t.Fatalf("template build count = %d, want 1 shared by both workspaces", cliTemplateBuilds)
+	if cliTemplate.builds != 1 {
+		t.Fatalf("template build count = %d, want 1 shared by both workspaces", cliTemplate.builds)
 	}
 	firstCfg, firstErr := configfile.Load(filepath.Join(first, ".beads"))
 	secondCfg, secondErr := configfile.Load(filepath.Join(second, ".beads"))
