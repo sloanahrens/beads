@@ -1232,6 +1232,19 @@ func setupBareParentInitWorktree(t *testing.T) (string, string) {
 	return bareDir, featureWorktreeDir
 }
 
+// initTestDatabase returns a fresh database name for a bd init --database call
+// and drops that database from the shared server when the test ends.
+func initTestDatabase(t *testing.T) string {
+	t.Helper()
+	dbName := uniqueTestDBName(t)
+	t.Cleanup(func() {
+		if err := dropDatabaseOnServer(dbName, testDoltServerPort, false); err != nil {
+			t.Errorf("Failed to drop test database %s: %v", dbName, err)
+		}
+	})
+	return dbName
+}
+
 // TestInitDatabaseFlag tests the --database flag for bd init.
 // Uses subprocess execution because:
 //   - init manipulates extensive Cobra global state that's difficult to reset
@@ -1244,9 +1257,10 @@ func TestInitDatabaseFlag(t *testing.T) {
 
 	t.Run("metadata_written", func(t *testing.T) {
 		tmpDir := t.TempDir()
+		dbName := initTestDatabase(t)
 
 		// Run init with --database to specify a pre-existing database name
-		cmd := exec.Command(bd, "init", "--database", "myapp_production", "--quiet")
+		cmd := exec.Command(bd, "init", "--database", dbName, "--quiet")
 		cmd.Dir = tmpDir
 		cmd.Env = os.Environ()
 		out, err := cmd.CombinedOutput()
@@ -1264,11 +1278,14 @@ func TestInitDatabaseFlag(t *testing.T) {
 			t.Fatal("metadata.json not found")
 		}
 
-		if cfg.DoltDatabase != "myapp_production" {
-			t.Errorf("Expected DoltDatabase %q, got %q", "myapp_production", cfg.DoltDatabase)
+		if cfg.DoltDatabase != dbName {
+			t.Errorf("Expected DoltDatabase %q, got %q", dbName, cfg.DoltDatabase)
 		}
 		if cfg.DoltMode != configfile.DoltModeServer {
 			t.Errorf("Expected DoltMode %q, got %q", configfile.DoltModeServer, cfg.DoltMode)
+		}
+		if cfg.Backend != configfile.BackendDolt {
+			t.Errorf("Expected Backend %q, got %q", configfile.BackendDolt, cfg.Backend)
 		}
 	})
 
@@ -1320,10 +1337,11 @@ func TestInitDatabaseFlag(t *testing.T) {
 
 	t.Run("with_prefix", func(t *testing.T) {
 		tmpDir := t.TempDir()
+		dbName := initTestDatabase(t)
 
 		// Run init with both --database and --prefix
 		// --database should override prefix for DB name, but prefix still sets issue_prefix
-		cmd := exec.Command(bd, "init", "--database", "shared_db", "--prefix", "team-alpha", "--quiet")
+		cmd := exec.Command(bd, "init", "--database", dbName, "--prefix", "team-alpha", "--quiet")
 		cmd.Dir = tmpDir
 		cmd.Env = os.Environ()
 		out, err := cmd.CombinedOutput()
@@ -1342,8 +1360,8 @@ func TestInitDatabaseFlag(t *testing.T) {
 		}
 
 		// --database overrides the SQL database name
-		if cfg.DoltDatabase != "shared_db" {
-			t.Errorf("Expected DoltDatabase %q (from --database), got %q", "shared_db", cfg.DoltDatabase)
+		if cfg.DoltDatabase != dbName {
+			t.Errorf("Expected DoltDatabase %q (from --database), got %q", dbName, cfg.DoltDatabase)
 		}
 
 		// Verify the database was opened and issue_prefix was set
@@ -1362,39 +1380,6 @@ func TestInitDatabaseFlag(t *testing.T) {
 		}
 		if issuePrefix != "team-alpha" {
 			t.Errorf("Expected issue_prefix %q (from --prefix), got %q", "team-alpha", issuePrefix)
-		}
-	})
-
-	t.Run("server_config_in_metadata", func(t *testing.T) {
-		tmpDir := t.TempDir()
-
-		// Run init with --database
-		cmd := exec.Command(bd, "init", "--database", "test_server_cfg", "--quiet")
-		cmd.Dir = tmpDir
-		cmd.Env = os.Environ()
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("bd init --database failed: %v\n%s", err, out)
-		}
-
-		// Verify metadata.json has both dolt_database and dolt_mode: server
-		beadsDir := filepath.Join(tmpDir, ".beads")
-		cfg, err := configfile.Load(beadsDir)
-		if err != nil {
-			t.Fatalf("Failed to load metadata.json: %v", err)
-		}
-		if cfg == nil {
-			t.Fatal("metadata.json not found")
-		}
-
-		if cfg.DoltDatabase != "test_server_cfg" {
-			t.Errorf("Expected DoltDatabase %q, got %q", "test_server_cfg", cfg.DoltDatabase)
-		}
-		if cfg.DoltMode != configfile.DoltModeServer {
-			t.Errorf("Expected DoltMode %q, got %q", configfile.DoltModeServer, cfg.DoltMode)
-		}
-		if cfg.Backend != configfile.BackendDolt {
-			t.Errorf("Expected Backend %q, got %q", configfile.BackendDolt, cfg.Backend)
 		}
 	})
 
