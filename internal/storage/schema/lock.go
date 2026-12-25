@@ -396,7 +396,7 @@ func appendSchemaInitLine(path, pkg string, elapsed time.Duration, failed bool, 
 		pkg = "-"
 	}
 	pkg = strings.NewReplacer("\t", " ", "\r", " ", "\n", " ").Replace(pkg)
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 -- path comes from the BD_SCHEMA_INIT_LOG environment variable, set by whoever runs the tests
 	if err != nil {
 		return err
 	}

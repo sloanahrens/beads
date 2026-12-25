@@ -29,7 +29,7 @@ func TestSchemaInitLogLine(t *testing.T) {
 	if err := appendSchemaInitLine(path, "a\tb\nc", 0, false, schemaInitEntryUnreadable); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(path)
+	got, err := os.ReadFile(path) // #nosec G304 -- path is the test's own file under t.TempDir()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestSchemaInitLogEntryState(t *testing.T) {
 				t.Fatalf("warning = %q, want it to contain %q", got, tt.wantWarn)
 			}
 
-			got, readErr := os.ReadFile(logPath)
+			got, readErr := os.ReadFile(logPath) // #nosec G304 -- logPath is the test's own file under t.TempDir()
 			if tt.wantEntry == "" {
 				if !os.IsNotExist(readErr) {
 					t.Fatalf("init log = %q (%v), want no file", got, readErr)
