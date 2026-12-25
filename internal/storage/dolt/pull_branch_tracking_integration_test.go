@@ -75,7 +75,9 @@ func TestPullWithAutoResolve_BranchTrackingSuccess(t *testing.T) {
 
 	// Add the remote via DOLT_REMOTE SQL — NOT via dolt clone. This leaves
 	// repo_state.json with an empty 'branches' map: the prerequisite for GH#3144.
-	remoteURL := fmt.Sprintf("doltremoteapi://127.0.0.1:%d/beads", remotesAPIPort)
+	// remotesapi speaks HTTP, and its URL path is the served database's name,
+	// which is the server directory's basename ("remote").
+	remoteURL := fmt.Sprintf("http://127.0.0.1:%d/remote", remotesAPIPort)
 	if _, err := localStore.db.ExecContext(ctx, "CALL DOLT_REMOTE('add', 'origin', ?)", remoteURL); err != nil {
 		t.Fatalf("failed to add remote: %v", err)
 	}
@@ -97,7 +99,7 @@ func TestPullWithAutoResolve_BranchTrackingSuccess(t *testing.T) {
 		t.Skip("DOLT_PULL succeeded without tracking config — GH#3144 may be fixed upstream; skipping fallback test")
 	}
 	if !isBranchTrackingError(rawPullErr) {
-		t.Skipf("DOLT_PULL failed with unexpected error (not a tracking error) — skipping: %v", rawPullErr)
+		t.Fatalf("DOLT_PULL failed with unexpected error (not a tracking error): %v", rawPullErr)
 	}
 	t.Logf("confirmed GH#3144 scenario: DOLT_PULL produced tracking error: %v", rawPullErr)
 

@@ -57,7 +57,7 @@ func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 		t.Fatal("expected an error from DOLT_FETCH (no remote configured), got nil")
 	}
 	if strings.Contains(err.Error(), "inject_tracking_error") && strings.Contains(err.Error(), "does not exist") {
-		t.Skipf("stored procedure is not visible to pull long-timeout connection on this Dolt version: %v", err)
+		t.Fatalf("stored procedure is not visible to pull long-timeout connection: %v", err)
 	}
 	if !strings.Contains(err.Error(), "fetch from") {
 		t.Errorf("expected 'fetch from' error confirming fallback was triggered; got: %v", err)
@@ -92,7 +92,11 @@ func TestPullWithAutoResolve_BranchTrackingFallbackSuccess(t *testing.T) {
 	ctx, cancel := testContext(t)
 	defer cancel()
 
-	remoteURL := "file://" + remoteDir
+	// A working repo directory is not a pullable file:// remote ("branch main
+	// not found on remote"); fill a bare remote with a dolt push instead.
+	remoteURL := "file://" + filepath.Join(t.TempDir(), "remote-bare")
+	runDoltCmdForBranchTracking(t, remoteDir, "remote", "add", "origin", remoteURL)
+	runDoltCmdForBranchTracking(t, remoteDir, "push", "origin", "main")
 	if _, err := store.db.ExecContext(ctx, "CALL DOLT_REMOTE('add', 'origin', ?)", remoteURL); err != nil {
 		t.Fatalf("add remote via DOLT_REMOTE: %v", err)
 	}
@@ -109,7 +113,7 @@ func TestPullWithAutoResolve_BranchTrackingFallbackSuccess(t *testing.T) {
 		t.Skip("DOLT_PULL succeeded without tracking config; fallback path is not needed for this Dolt version")
 	}
 	if !isBranchTrackingError(rawPullErr) {
-		t.Skipf("DOLT_PULL failed with an unexpected non-tracking error: %v", rawPullErr)
+		t.Fatalf("DOLT_PULL failed with an unexpected non-tracking error: %v", rawPullErr)
 	}
 
 	if err := store.pullWithAutoResolve(ctx, "origin", "CALL DOLT_PULL(?, ?)", "origin", "main"); err != nil {
