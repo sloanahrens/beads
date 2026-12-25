@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/steveyegge/beads/internal/storage/schema"
@@ -57,6 +58,7 @@ func TestCLIBundleMatchesRuntimeCommittedSchema(t *testing.T) {
 	if diff := firstSchemaSnapshotDiff(cliSnapshot, runtimeSnapshot); diff != "" {
 		t.Fatalf("CLI bundle schema does not match runtime committed schema:\n%s", diff)
 	}
+	assertCLIOnUpdateClauses(t, cliDir, store.db)
 }
 
 func cliCommittedSchemaSnapshot(t *testing.T, dir string) []string {
@@ -120,6 +122,16 @@ func sortedSnapshotQueryNames(queries map[string]string) []string {
 	return names
 }
 
+// excludedSchemaTablePredicate returns the SQL predicate selecting the
+// main-stream tables of the committed-schema parity oracle, for the named
+// qualified table_name column (for example "t.table_name" or "c.table_name").
+func excludedSchemaTablePredicate(tableColumn string) string {
+	return fmt.Sprintf(`
+  AND %[1]s NOT IN ('ignored_schema_migrations', 'local_metadata', 'repo_mtimes', 'wisps')
+  AND LEFT(%[1]s, 5) <> 'wisp_'
+  AND LEFT(%[1]s, 5) <> 'dolt_'`, tableColumn)
+}
+
 func committedSchemaSnapshotQueries() map[string]string {
 	// The ignored-migration stream owns objects at two levels: whole tables
 	// (wisps, excluded below by name/prefix) and individual columns bolted
@@ -149,22 +161,16 @@ func committedSchemaSnapshotQueries() map[string]string {
 		"tables": `
 SELECT CONCAT('table|', t.table_name, '|', t.table_type) AS line
 FROM information_schema.tables t
-WHERE t.table_schema = DATABASE()
-  AND t.table_name NOT IN ('ignored_schema_migrations', 'local_metadata', 'repo_mtimes', 'wisps')
-  AND LEFT(t.table_name, 5) <> 'wisp_'
-  AND LEFT(t.table_name, 5) <> 'dolt_'`,
+WHERE t.table_schema = DATABASE()` + excludedSchemaTablePredicate("t.table_name"),
 		"columns": `
 SELECT CONCAT('column|', c.table_name, '|', LPAD(c.ordinal_position, 3, '0'), '|',
   c.column_name, '|', c.column_type, '|', c.is_nullable, '|',
-  COALESCE(c.column_default, '<NULL>'), '|', c.extra, '|',
+  COALESCE(c.column_default, '<NULL>'), '|', TRIM(SUBSTRING_INDEX(LOWER(COALESCE(c.extra, '')), 'on update', 1)), '|',
   COALESCE(c.generation_expression, '')) AS line
 FROM information_schema.columns c
 JOIN information_schema.tables t
   ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-WHERE c.table_schema = DATABASE()
-  AND t.table_name NOT IN ('ignored_schema_migrations', 'local_metadata', 'repo_mtimes', 'wisps')
-  AND LEFT(t.table_name, 5) <> 'wisp_'
-  AND LEFT(t.table_name, 5) <> 'dolt_'
+WHERE c.table_schema = DATABASE()` + excludedSchemaTablePredicate("t.table_name") + `
   AND NOT (c.table_name = 'leases' AND c.column_name = 'granted_node')`,
 		"indexes": `
 SELECT CONCAT('index|', s.table_name, '|', s.index_name, '|', LPAD(s.seq_in_index, 3, '0'), '|',
@@ -173,10 +179,7 @@ SELECT CONCAT('index|', s.table_name, '|', s.index_name, '|', LPAD(s.seq_in_inde
 FROM information_schema.statistics s
 JOIN information_schema.tables t
   ON t.table_schema = s.table_schema AND t.table_name = s.table_name
-WHERE s.table_schema = DATABASE()
-  AND t.table_name NOT IN ('ignored_schema_migrations', 'local_metadata', 'repo_mtimes', 'wisps')
-  AND LEFT(t.table_name, 5) <> 'wisp_'
-  AND LEFT(t.table_name, 5) <> 'dolt_'`,
+WHERE s.table_schema = DATABASE()` + excludedSchemaTablePredicate("t.table_name"),
 		"constraints": `
 SELECT CONCAT('constraint|', tc.table_name, '|', tc.constraint_name, '|', tc.constraint_type, '|',
   LPAD(COALESCE(kcu.ordinal_position, 0), 3, '0'), '|',
@@ -193,12 +196,54 @@ LEFT JOIN information_schema.key_column_usage kcu
 LEFT JOIN information_schema.referential_constraints rc
   ON rc.constraint_schema = tc.constraint_schema
  AND rc.constraint_name = tc.constraint_name
-WHERE tc.constraint_schema = DATABASE()
-  AND t.table_name NOT IN ('ignored_schema_migrations', 'local_metadata', 'repo_mtimes', 'wisps')
-  AND LEFT(t.table_name, 5) <> 'wisp_'
-  AND LEFT(t.table_name, 5) <> 'dolt_'`,
+WHERE tc.constraint_schema = DATABASE()` + excludedSchemaTablePredicate("t.table_name"),
 		"version": `
 SELECT CONCAT('version|', COALESCE(MAX(version), 0)) AS line
 FROM schema_migrations`,
+	}
+}
+
+// assertCLIOnUpdateClauses queries the columns whose runtime extra carries
+// ON UPDATE CURRENT_TIMESTAMP and checks each against the CLI SHOW CREATE
+// TABLE text through cliOnUpdateViolations. The older CLI keeping the clause
+// in SHOW CREATE TABLE while omitting it from information_schema.columns.extra
+// is inferred from go-mysql-server, not observed locally; the next post-land
+// integration run is what observes it.
+func assertCLIOnUpdateClauses(t *testing.T, cliDir string, db *sql.DB) {
+	t.Helper()
+	ctx, cancel := testContext(t)
+	defer cancel()
+	rows, err := db.QueryContext(ctx, `SELECT c.table_name, c.column_name FROM information_schema.columns c
+WHERE c.table_schema = DATABASE()`+excludedSchemaTablePredicate("c.table_name")+`
+  AND NOT (c.table_name = 'leases' AND c.column_name = 'granted_node')
+  AND LOWER(c.extra) LIKE '%on update current_timestamp%'
+ORDER BY c.table_name, c.column_name`)
+	if err != nil {
+		t.Fatalf("query runtime on update columns: %v", err)
+	}
+	defer rows.Close()
+	runtimeColumns := make(map[string][]string)
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			t.Fatalf("scan runtime on update column: %v", err)
+		}
+		runtimeColumns[table] = append(runtimeColumns[table], column)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate runtime on update columns: %v", err)
+	}
+	cliShowCreate := make(map[string]string, len(runtimeColumns))
+	for table := range runtimeColumns {
+		var ddl string
+		for _, row := range queryCSV(t, cliDir, "SHOW CREATE TABLE `"+strings.ReplaceAll(table, "`", "``")+"`") {
+			for _, value := range row {
+				ddl += value + "\n"
+			}
+		}
+		cliShowCreate[table] = ddl
+	}
+	for _, msg := range cliOnUpdateViolations(runtimeColumns, cliShowCreate) {
+		t.Errorf("%s", msg)
 	}
 }
