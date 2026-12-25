@@ -97,13 +97,26 @@ func generate(ctx context.Context, db schema.DBConn, out string, write func(stri
 }
 
 // writeOutputs writes baseline.sql then manifest.json through 0600 temp names in out,
-// renames them in order after both writes, and removes them naming the file on error.
+// renames them into place after both writes succeed (baseline.sql first), and on a
+// failed manifest.json rename puts the earlier baseline.sql back: its saved bytes are
+// written to the temporary name and renamed into place, or the new file is removed when
+// there was none. If that put-back fails the error joins both causes and reports a torn
+// pair. A process killed between the two renames is not covered: the files are in git,
+// and the step that runs this commits only after exit 0. On any error writeOutputs
+// removes its temporary files and names the file in the error.
 func writeOutputs(out string, baseline, manifest []byte, write func(string, []byte, os.FileMode) error, rename func(string, string) error) error {
 	names, datas := []string{baselineName, manifestName}, [][]byte{baseline, manifest}
+	target := func(name string) string { return filepath.Join(out, name) }
 	temp := func(name string) string { return filepath.Join(out, "."+name+".tmp") }
+	remove := func(path string) error {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
 	cleanup := func(cause error) error {
 		for _, name := range names {
-			if err := os.Remove(temp(name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := remove(temp(name)); err != nil {
 				cause = fmt.Errorf("%w; removing temporary file %s: %w", cause, temp(name), err)
 			}
 		}
@@ -114,10 +127,30 @@ func writeOutputs(out string, baseline, manifest []byte, write func(string, []by
 			return cleanup(fmt.Errorf("baselinegen: writing %s: %w", name, err))
 		}
 	}
-	for _, name := range names {
-		if err := rename(temp(name), filepath.Join(out, name)); err != nil {
-			return cleanup(fmt.Errorf("baselinegen: renaming %s into place: %w", name, err))
+	earlier, readErr := os.ReadFile(target(baselineName))
+	hadEarlier := readErr == nil
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return cleanup(fmt.Errorf("baselinegen: reading existing %s: %w", baselineName, readErr))
+	}
+	if err := rename(temp(baselineName), target(baselineName)); err != nil {
+		return cleanup(fmt.Errorf("baselinegen: renaming %s into place: %w", baselineName, err))
+	}
+	if err := rename(temp(manifestName), target(manifestName)); err != nil {
+		cause := fmt.Errorf("baselinegen: renaming %s into place: %w", manifestName, err)
+		var putBackErr error
+		if hadEarlier {
+			if putBackErr = write(temp(baselineName), earlier, 0o600); putBackErr == nil {
+				putBackErr = rename(temp(baselineName), target(baselineName))
+			}
+		} else {
+			putBackErr = remove(target(baselineName))
 		}
+		if putBackErr != nil {
+			return cleanup(errors.Join(cause,
+				fmt.Errorf("baselinegen: putting %s back: %w", baselineName, putBackErr),
+				errors.New("torn pair: baseline.sql is new, manifest.json is old")))
+		}
+		return cleanup(cause)
 	}
 	return nil
 }
