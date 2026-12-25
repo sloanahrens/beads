@@ -61,7 +61,7 @@ func TestPullFromSettlesFKCascadeViolations(t *testing.T) {
 	// dedicated single-connection pool keeps the peer's session database from
 	// leaking into the store's pool.
 	peerConn, err := sql.Open("mysql", doltutil.ServerDSN{
-		Host: "127.0.0.1", Port: testServerPort, User: "root", Database: peerDB,
+		Host: "127.0.0.1", Port: store.cfg.ServerPort, User: "root", Database: peerDB,
 	}.String())
 	if err != nil {
 		t.Fatalf("open peer connection: %v", err)
@@ -153,7 +153,7 @@ func TestPullFromReportsOperatorConflicts(t *testing.T) {
 	}
 
 	peerConn, err := sql.Open("mysql", doltutil.ServerDSN{
-		Host: "127.0.0.1", Port: testServerPort, User: "root", Database: peerDB,
+		Host: "127.0.0.1", Port: store.cfg.ServerPort, User: "root", Database: peerDB,
 	}.String())
 	if err != nil {
 		t.Fatalf("open peer connection: %v", err)

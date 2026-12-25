@@ -194,15 +194,18 @@ func setupTestStore(t *testing.T) (*DoltStore, func()) {
 	return store, cleanup
 }
 
-// setupConcurrentTestStore creates a test store with its own database for
-// concurrent tests that need multiple connections. Branch-per-test isolation
-// requires MaxOpenConns=1, which prevents concurrent transactions.
-// MaxOpenConns is limited to 3 to avoid overwhelming the test container.
+// setupConcurrentTestStore creates a test store with its own database on a
+// Dolt server started for this test alone, for concurrent tests that need
+// multiple connections. Branch-per-test isolation requires MaxOpenConns=1,
+// which prevents concurrent transactions. The testSem slot is held until the
+// container is terminated, bounding the extra containers to two at once.
 func setupConcurrentTestStore(t *testing.T) (*DoltStore, func()) {
 	t.Helper()
 	skipIfNoDolt(t)
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
+
+	port := isolatedDoltPort(t)
 
 	ctx, cancel := testContext(t)
 	defer cancel()
@@ -218,6 +221,8 @@ func setupConcurrentTestStore(t *testing.T) (*DoltStore, func()) {
 		Path:            tmpDir,
 		CommitterName:   "test",
 		CommitterEmail:  "test@example.com",
+		ServerHost:      "127.0.0.1",
+		ServerPort:      port, // explicit: outranks the shared suite's env port
 		Database:        dbName,
 		MaxOpenConns:    2,    // limit to avoid overwhelming the test container
 		CreateIfMissing: true, // tests create fresh databases
@@ -246,6 +251,19 @@ func setupConcurrentTestStore(t *testing.T) (*DoltStore, func()) {
 	}
 
 	return store, cleanup
+}
+
+// TestSetupConcurrentTestStoreUsesOwnServer pins that setupConcurrentTestStore
+// serves its store from a server of its own, never the suite's shared server.
+func TestSetupConcurrentTestStoreUsesOwnServer(t *testing.T) {
+	t.Parallel()
+	store, cleanup := setupConcurrentTestStore(t)
+	defer cleanup()
+
+	if store.cfg.ServerPort <= 0 || store.cfg.ServerPort == testServerPort {
+		t.Fatalf("setupConcurrentTestStore ServerPort = %d, want its own server, not shared %d",
+			store.cfg.ServerPort, testServerPort)
+	}
 }
 
 func TestNewDoltStore(t *testing.T) {
