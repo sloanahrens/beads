@@ -1,6 +1,8 @@
 // Command testsummary reads a go test -json stream on stdin and prints, per package
 // that failed or did not finish, its finished top-level tests, never-started count
-// and slowest. Passed packages print nothing.
+// and slowest. Passed packages print nothing. With -schema-log it also prints, per
+// package in that BD_SCHEMA_INIT_LOG file, the empty builds count and total seconds
+// and the unreadable count.
 package main
 
 import (
@@ -20,6 +22,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"golang.org/x/mod/modfile"
@@ -30,8 +33,8 @@ const slowestCount = 40
 var testName = regexp.MustCompile(`^Test([^a-z].*)?$`)
 
 type config struct {
-	root, module, tags, summary string
-	open                        func(string) (io.WriteCloser, error) // nil opens summary with mode 0o600
+	root, module, tags, summary, schemaLog string
+	open                                   func(string) (io.WriteCloser, error) // nil opens summary with mode 0o600
 }
 
 type event struct {
@@ -64,6 +67,7 @@ func run(args []string, summary string, r io.Reader, w io.Writer) error {
 	fs := flag.NewFlagSet("testsummary", flag.ContinueOnError)
 	root := fs.String("root", ".", "module root holding go.mod")
 	tags := fs.String("tags", "", "comma- or space-separated build tags for test files")
+	schemaLog := fs.String("schema-log", "", "BD_SCHEMA_INIT_LOG file to summarize")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -71,7 +75,7 @@ func run(args []string, summary string, r io.Reader, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return summarize(r, w, config{root: *root, module: module, tags: *tags, summary: summary})
+	return summarize(r, w, config{root: *root, module: module, tags: *tags, summary: summary, schemaLog: *schemaLog})
 }
 
 func modulePath(root string) (string, error) {
@@ -97,6 +101,13 @@ func summarize(r io.Reader, w io.Writer, cfg config) error {
 		return err
 	}
 	text := report(pkgs, cfg)
+	if cfg.schemaLog != "" {
+		schema, err := schemaSummary(cfg.schemaLog)
+		if err != nil {
+			return err
+		}
+		text += schema
+	}
 	if _, err := io.WriteString(w, text); err != nil {
 		return err
 	}
@@ -196,6 +207,61 @@ func report(pkgs map[string]*pkgSummary, cfg config) string {
 		}
 	}
 	return b.String()
+}
+
+// schemaSummary reads a BD_SCHEMA_INIT_LOG file of tab-separated package,
+// milliseconds, failed and entry lines and prints, per package, the count and
+// total seconds of its empty entries and its unreadable count. migrated lines
+// count nothing; any other shape, or an unreadable file, is an error.
+func schemaSummary(path string) (string, error) {
+	data, err := os.ReadFile(path) // #nosec G304 -- path comes from the -schema-log flag, which scripts/test.sh sets to the BD_SCHEMA_INIT_LOG file
+	if err != nil {
+		return "", err
+	}
+	type totals struct{ empty, emptyMS, unreadable int64 }
+	pkgs := map[string]*totals{}
+	sc := bufio.NewScanner(strings.NewReader(string(data)))
+	sc.Buffer(nil, 64<<20) // a longer line fails the read instead of being cut
+	for n := 1; sc.Scan(); n++ {
+		f := strings.Split(sc.Text(), "\t")
+		if len(f) != 4 || f[0] == "" {
+			return "", fmt.Errorf("%s:%d: want 4 tab-separated fields, got %d", path, n, len(f))
+		}
+		ms, msErr := strconv.ParseInt(f[1], 10, 64)
+		if msErr != nil || ms < 0 {
+			return "", fmt.Errorf("%s:%d: bad milliseconds %q", path, n, f[1])
+		}
+		if f[2] != "true" && f[2] != "false" {
+			return "", fmt.Errorf("%s:%d: bad failed flag %q", path, n, f[2])
+		}
+		if f[3] != "empty" && f[3] != "migrated" && f[3] != "unreadable" {
+			return "", fmt.Errorf("%s:%d: bad entry %q", path, n, f[3])
+		}
+		t := pkgs[f[0]]
+		if t == nil {
+			t = &totals{}
+			pkgs[f[0]] = t
+		}
+		if f[3] == "empty" {
+			t.empty++
+			t.emptyMS += ms
+		} else if f[3] == "unreadable" {
+			t.unreadable++
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	if len(pkgs) == 0 {
+		return "", nil
+	}
+	var b strings.Builder
+	b.WriteString("schema init:\n")
+	for _, name := range slices.Sorted(maps.Keys(pkgs)) {
+		t := pkgs[name]
+		fmt.Fprintf(&b, "  %s: %d empty, %.3fs, %d unreadable\n", name, t.empty, float64(t.emptyMS)/1000, t.unreadable)
+	}
+	return b.String(), nil
 }
 
 func neverStarted(pkg string, cfg config, started map[string]struct{}) (int, error) {

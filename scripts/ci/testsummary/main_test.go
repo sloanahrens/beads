@@ -88,6 +88,81 @@ func TestSummaryReadErrorIsReturned(t *testing.T) {
 	}
 }
 
+func TestSchemaInitSummary(t *testing.T) {
+	t.Parallel()
+	root := fixtureModule(t, map[string]string{"cut/cut_test.go": "package cut\n"})
+	log := filepath.Join(t.TempDir(), "init.log")
+	content := "example/cut\t1500\tfalse\tempty\n" +
+		"example/cut\t2500\tfalse\tmigrated\n" +
+		"example/cut\t500\ttrue\tunreadable\n" +
+		"example/migrated\t9000\tfalse\tmigrated\n" +
+		"example/passed\t400\tfalse\tempty\n" +
+		"example/passed\t600\ttrue\tempty\n"
+	if err := os.WriteFile(log, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stream := `{"Action":"pass","Package":"example/passed"}` + "\n" + `{"Action":"fail","Package":"example/cut"}` + "\n"
+	var out strings.Builder
+	if err := run([]string{"-root", root, "-schema-log", log}, "", strings.NewReader(stream), &out); err != nil {
+		t.Fatal(err)
+	}
+	want := "example/cut (failed): 0 finished top-level tests, 0.000s total, 0 never started\n" +
+		"schema init:\n" +
+		"  example/cut: 1 empty, 1.500s, 1 unreadable\n" +
+		"  example/migrated: 0 empty, 0.000s, 0 unreadable\n" +
+		"  example/passed: 2 empty, 1.000s, 0 unreadable\n"
+	if got := out.String(); got != want {
+		t.Errorf("summary =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestSchemaInitSummaryErrors(t *testing.T) {
+	t.Parallel()
+	root := fixtureModule(t, map[string]string{"cut/cut_test.go": "package cut\n"})
+	failCut := `{"Action":"fail","Package":"example/cut"}` + "\n"
+	notDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(notDir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, content, want string }{
+		{"too few fields", "example/cut\t10\tfalse\n", "want 4 tab-separated fields"},
+		{"empty package", "\t10\tfalse\tempty\n", "want 4 tab-separated fields"},
+		{"bad milliseconds", "example/cut\tx\tfalse\tempty\n", "bad milliseconds"},
+		{"negative milliseconds", "example/cut\t-1\tfalse\tempty\n", "bad milliseconds"},
+		{"bad failed flag", "example/cut\t10\tyes\tempty\n", "bad failed flag"},
+		{"unknown entry", "example/cut\t10\tfalse\tother\n", "bad entry"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			log := filepath.Join(t.TempDir(), "init.log")
+			if err := os.WriteFile(log, []byte(tc.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			err := run([]string{"-root", root, "-schema-log", log}, "", strings.NewReader(failCut), &out)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || out.Len() != 0 {
+				t.Errorf("err = %v, out = %q; want error containing %q and no output", err, out.String(), tc.want)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name, path string
+		want       error
+	}{
+		{"missing file", filepath.Join(t.TempDir(), "missing.log"), os.ErrNotExist},
+		{"unreadable file", filepath.Join(notDir, "init.log"), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var out strings.Builder
+			err := run([]string{"-root", root, "-schema-log", tc.path}, "", strings.NewReader(failCut), &out)
+			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) || out.Len() != 0 {
+				t.Errorf("err = %v, out = %q; want %v and no output", err, out.String(), tc.want)
+			}
+		})
+	}
+}
+
 func TestSummaryNeverStarted(t *testing.T) {
 	t.Parallel()
 	root := fixtureModule(t, map[string]string{
