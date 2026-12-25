@@ -48,10 +48,12 @@ const (
 	postLandIntegrationMinutes = "30"
 	// The head job skips the tier for a commit main has moved past, so a
 	// queue of runs drains to the newest one.
-	postLandHeadJobKey   = "head"
-	postLandHeadMinutes  = "5"
-	postLandHeadOutput   = "${{ steps.main.outputs.superseded }}"
-	postLandSupersededIf = "needs.head.outputs.superseded != 'true'"
+	postLandHeadJobKey  = "head"
+	postLandHeadMinutes = "5"
+	postLandHeadOutput  = "${{ steps.main.outputs.superseded }}"
+	// always() is load-bearing: without a status function the runner adds
+	// success(), and a failed head job would skip the tier.
+	postLandSupersededIf = "always() && (needs.head.result != 'success' || needs.head.outputs.superseded != 'true')"
 )
 
 // postLandWorkflow is the parsed workflow document plus the bytes it came from.
@@ -358,6 +360,9 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 		}, "cancel-in-progress"},
 		{"wrong runner", func(r *yaml.Node) { postLandSetScalar(job(r), "runs-on", "ci-base") }, "runs-on"},
 		{"no bound", func(r *yaml.Node) { postLandSetScalar(job(r), "timeout-minutes", "90") }, "timeout-minutes"},
+		{"skipped when head fails", func(r *yaml.Node) {
+			postLandSetScalar(job(r), "if", "needs.head.outputs.superseded != 'true'")
+		}, "integration if"},
 		{"skipped by another condition", func(r *yaml.Node) { postLandSetScalar(job(r), "if", "false") }, "integration if"},
 		{"shallow checkout", func(r *yaml.Node) {
 			postLandSetScalar(postLandField(postLandSteps(job(r))[0], "with"), "fetch-depth", "1")
@@ -382,8 +387,8 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 	}
 }
 
-// TestPostLandIntegrationLiveCopyMatches fails once the live integration
-// workflow exists and drifts from the reviewed text.
+// TestPostLandIntegrationLiveCopyMatches fails when the live integration
+// workflow is missing or drifts from the reviewed text.
 func TestPostLandIntegrationLiveCopyMatches(t *testing.T) {
 	repoRoot := sourceRepoRoot(t)
 
@@ -392,9 +397,6 @@ func TestPostLandIntegrationLiveCopyMatches(t *testing.T) {
 		t.Fatalf("read %s: %v", postLandIntegrationPath, err)
 	}
 	live, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(postLandIntegrationLivePath)))
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("%s does not exist yet", postLandIntegrationLivePath)
-	}
 	if err != nil {
 		t.Fatalf("read %s: %v", postLandIntegrationLivePath, err)
 	}

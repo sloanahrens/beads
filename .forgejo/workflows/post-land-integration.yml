@@ -13,7 +13,9 @@
 # So that a streak of landings does not build a queue of old commits, the `head`
 # job looks up main when a run's turn comes. If main has moved on, the `check`
 # job is skipped: that commit was NOT tested, and a skipped status is not a
-# pass. The newer head has its own run. If the lookup fails, the run tests.
+# pass. The newer head has its own run. `check` is skipped only when `head`
+# succeeded and said superseded: a failed lookup, or a failed `head` job, runs
+# the tier.
 #
 # The live copy is .forgejo/workflows/post-land-integration.yml. Committing it
 # is a HUMAN step: the workflow-protect hook refuses an agent push into that
@@ -45,7 +47,7 @@ jobs:
           fi
   check:
     needs: head
-    if: needs.head.outputs.superseded != 'true'
+    if: always() && (needs.head.result != 'success' || needs.head.outputs.superseded != 'true')
     runs-on: ci-aux
     timeout-minutes: 30
     steps:
