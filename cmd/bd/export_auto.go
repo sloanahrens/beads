@@ -25,8 +25,9 @@ import (
 // incrementalExportThreshold caps the number of changed issue IDs we'll
 // incrementally re-encode before falling back to a full export. At high
 // change counts the per-issue SQL work (bulk loaders × changed set) stops
-// being cheaper than one `SearchIssues(Limit:0)` sweep.
-const incrementalExportThreshold = 5000
+// being cheaper than one `SearchIssues(Limit:0)` sweep. It is a var only so
+// tests can lower it; production never assigns it.
+var incrementalExportThreshold = 5000
 
 // doltWorkingRef is the literal dolt_diff() accepts as an endpoint meaning
 // "the current working set", including uncommitted writes. Passing this

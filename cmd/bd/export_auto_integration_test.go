@@ -353,7 +353,18 @@ func TestTryIncrementalExport_FallsBackWhenFileMissing(t *testing.T) {
 	}
 }
 
+// setIncrementalExportThresholdForTest lowers incrementalExportThreshold to n
+// for the rest of t and restores the production value at cleanup. The var is
+// package state, so callers must not be parallel.
+func setIncrementalExportThresholdForTest(t *testing.T, n int) {
+	t.Helper()
+	prev := incrementalExportThreshold
+	incrementalExportThreshold = n
+	t.Cleanup(func() { incrementalExportThreshold = prev })
+}
+
 func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
+	setIncrementalExportThresholdForTest(t, 4)
 	h, ctx := setupIncrementalExportTestWithReadTimeout(t, bulkSeedPoolReadTimeout)
 
 	// Seed one issue so the file exists; baseline commit.
@@ -369,12 +380,9 @@ func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create more issues than the threshold in a single transaction/commit
-	// (not incrementalExportThreshold+1 separate CreateIssue round trips —
-	// be-fgd round-2: holding one connection open across 5001 sequential
-	// writes intermittently tripped a mid-stream TCP read timeout ["write
-	// commit result indeterminate after connection loss"], at a different
-	// point in the loop on each of two consecutive runs).
+	// One more change than the lowered threshold, written as a single batch
+	// rather than one CreateIssue per row: long runs of sequential writes over
+	// one held connection tripped read timeouts (be-fgd).
 	h.mustCreateBatch(t, ctx, incrementalExportThreshold+1, "thr-")
 	c2 := h.mustCommit(t, ctx, "flood")
 
@@ -393,6 +401,32 @@ func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
 	}
 	if len(sizeBefore) != len(sizeAfter) {
 		t.Errorf("file was touched on fallback (size %d → %d)", len(sizeBefore), len(sizeAfter))
+	}
+}
+
+// Exactly threshold changes must stay incremental; only more than the threshold
+// falls back. A '>' check turned into '>=' fails this test.
+func TestTryIncrementalExport_ThresholdBoundaryTakesIncrementalPath(t *testing.T) {
+	setIncrementalExportThresholdForTest(t, 4)
+	h, ctx := setupIncrementalExportTest(t)
+
+	h.mustCreate(t, ctx, "thr-0", "seed")
+	c1 := h.mustCommit(t, ctx, "seed")
+
+	exportPath := filepath.Join(h.beadsDir, "issues.jsonl")
+	if _, _, err := exportToFile(ctx, exportPath, true); err != nil {
+		t.Fatalf("exportToFile: %v", err)
+	}
+
+	h.mustCreateBatch(t, ctx, incrementalExportThreshold, "thr-")
+	c2 := h.mustCommit(t, ctx, "flood")
+
+	_, _, _, didIncremental, err := tryIncrementalExport(ctx, exportPath, c1, c2, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !didIncremental {
+		t.Fatal("expected incremental path when change count equals threshold")
 	}
 }
 

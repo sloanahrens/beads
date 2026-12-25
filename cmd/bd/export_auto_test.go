@@ -1321,6 +1321,15 @@ func TestLoadExistingIssueLines_MissingFileReturnsEmpty(t *testing.T) {
 	}
 }
 
+// TestIncrementalExportThreshold_DefaultIs5000 pins the production cap. The
+// integration tests lower the var, so nothing else checks the default.
+func TestIncrementalExportThreshold_DefaultIs5000(t *testing.T) {
+	t.Parallel()
+	if incrementalExportThreshold != 5000 {
+		t.Errorf("incrementalExportThreshold = %d, want 5000", incrementalExportThreshold)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Integration tests — require the shared Dolt test server.
 // ---------------------------------------------------------------------------
