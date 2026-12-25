@@ -36,8 +36,8 @@ func expectShow(mock sqlmock.Sqlmock, stmt, name string, rows *sqlmock.Rows) {
 }
 
 // TestBaselineWriteOrdersTablesAndViews pins the order: tables by name, then
-// views by name. The exact match also proves the script has no CREATE
-// DATABASE and no USE.
+// their rows, then views by name. The exact match also proves the script has
+// no CREATE DATABASE and no USE.
 func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 	t.Parallel()
 	db, mock := baselineMock(t)
@@ -47,6 +47,12 @@ func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 		expectShow(mock, "SHOW CREATE TABLE", table,
 			sqlmock.NewRows([]string{"Table", "Create Table"}).AddRow(table, "CREATE TABLE `"+table+"` (...)"))
 	}
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `issues`")).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "title"}).AddRow("i-1", "it's").AddRow("i-2", nil))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `schema_migrations`")).
+		WillReturnRows(sqlmock.NewRows([]string{"version"}).AddRow(67))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `wisps`")).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	for _, view := range []string{"a_view", "v_open"} {
 		expectShow(mock, "SHOW CREATE VIEW", view,
 			sqlmock.NewRows([]string{"View", "Create View", "cs", "coll"}).AddRow(view, "CREATE VIEW `"+view+"` AS SELECT 1 FROM `issues`", "utf8mb4", "utf8mb4_bin"))
@@ -59,6 +65,9 @@ func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 		"CREATE TABLE `issues` (...);\n" +
 		"CREATE TABLE `schema_migrations` (...);\n" +
 		"CREATE TABLE `wisps` (...);\n" +
+		"INSERT INTO `issues` (`id`, `title`) VALUES ('i-1', 'it''s');\n" +
+		"INSERT INTO `issues` (`id`, `title`) VALUES ('i-2', NULL);\n" +
+		"INSERT INTO `schema_migrations` (`version`) VALUES ('67');\n" +
 		"CREATE VIEW `a_view` AS SELECT 1 FROM `issues`;\n" +
 		"CREATE VIEW `v_open` AS SELECT 1 FROM `issues`;\n"
 	if got := out.String(); got != want {

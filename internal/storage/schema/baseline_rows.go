@@ -1,0 +1,129 @@
+package schema
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+)
+
+// rowSource is the part of *sql.Rows the row writer reads, so tests can fail
+// Columns, ColumnTypes, Scan and Err without a server.
+type rowSource interface {
+	Columns() ([]string, error)
+	ColumnTypes() ([]*sql.ColumnType, error)
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+}
+
+// writeRows appends one INSERT per row of table, naming its columns.
+func writeRows(ctx context.Context, db DBConn, out *bytes.Buffer, table string) error {
+	rows, err := db.QueryContext(ctx, "SELECT * FROM "+quoteIdent(table))
+	if err != nil {
+		return fmt.Errorf("baseline: reading rows of %s: %w", table, err)
+	}
+	defer rows.Close()
+	return writeTableRows(out, table, rows)
+}
+
+// writeTableRows writes one INSERT per row of table from src, naming its
+// columns. Lines are sorted by their text so server row order does not show.
+// Nothing reaches out unless every row was read; every error names table.
+func writeTableRows(out *bytes.Buffer, table string, src rowSource) error {
+	fail := func(err error) error { return fmt.Errorf("baseline: reading rows of %s: %w", table, err) }
+	cols, err := src.Columns()
+	if err != nil {
+		return fail(err)
+	}
+	types, err := src.ColumnTypes()
+	if err != nil {
+		return fail(err)
+	}
+	if len(types) != len(cols) {
+		return fail(fmt.Errorf("column types: got %d, want %d", len(types), len(cols)))
+	}
+	names := make([]string, len(cols))
+	for i, c := range cols {
+		names[i] = quoteIdent(c)
+	}
+	prefix := "INSERT INTO " + quoteIdent(table) + " (" + strings.Join(names, ", ") + ") VALUES ("
+	var lines []string
+	for src.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := src.Scan(ptrs...); err != nil {
+			return fail(err)
+		}
+		lits := make([]string, len(vals))
+		for i, v := range vals {
+			lits[i] = sqlLiteral(v, types[i].DatabaseTypeName())
+		}
+		lines = append(lines, prefix+strings.Join(lits, ", ")+");\n")
+	}
+	if err := src.Err(); err != nil {
+		return fail(err)
+	}
+	sort.Strings(lines)
+	for _, line := range lines {
+		out.WriteString(line)
+	}
+	return nil
+}
+
+// isDateTime reports whether a driver type is written with the fixed time.
+func isDateTime(dbType string) bool {
+	base := baseType(dbType)
+	return base == "DATETIME" || base == "TIMESTAMP"
+}
+
+// isBinary reports whether a driver type holds raw bytes, which need hex literals.
+func isBinary(dbType string) bool {
+	base := baseType(dbType)
+	return strings.Contains(base, "BINARY") || strings.Contains(base, "BLOB") || base == "BIT" || base == "GEOMETRY"
+}
+
+func baseType(dbType string) string {
+	base := strings.ToUpper(dbType)
+	if i := strings.IndexByte(base, '('); i >= 0 {
+		base = base[:i]
+	}
+	return base
+}
+
+func sqlLiteral(v any, dbType string) string {
+	if v == nil {
+		return "NULL"
+	}
+	if isDateTime(dbType) {
+		return "'2000-01-01 00:00:00'"
+	}
+	switch x := v.(type) {
+	case []byte:
+		if isBinary(dbType) {
+			return "X'" + hex.EncodeToString(x) + "'"
+		}
+		return quoteString(string(x))
+	case time.Time:
+		return quoteString(x.Format("2006-01-02 15:04:05.999999"))
+	default:
+		return quoteString(fmt.Sprint(x))
+	}
+}
+
+func quoteString(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "'", "''")
+	s = strings.ReplaceAll(s, "\x00", `\0`)
+	s = strings.ReplaceAll(s, "\n", `\n`)
+	s = strings.ReplaceAll(s, "\r", `\r`)
+	s = strings.ReplaceAll(s, "\x1a", `\Z`)
+	return "'" + s + "'"
+}
