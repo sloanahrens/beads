@@ -353,18 +353,8 @@ func TestTryIncrementalExport_FallsBackWhenFileMissing(t *testing.T) {
 	}
 }
 
-// setIncrementalExportThresholdForTest lowers incrementalExportThreshold to n
-// for the rest of t and restores the production value at cleanup. The var is
-// package state, so callers must not be parallel.
-func setIncrementalExportThresholdForTest(t *testing.T, n int) {
-	t.Helper()
-	prev := incrementalExportThreshold
-	incrementalExportThreshold = n
-	t.Cleanup(func() { incrementalExportThreshold = prev })
-}
-
 func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
-	setIncrementalExportThresholdForTest(t, 4)
+	const threshold = 4
 	h, ctx := setupIncrementalExportTestWithReadTimeout(t, bulkSeedPoolReadTimeout)
 
 	// Seed one issue so the file exists; baseline commit.
@@ -383,10 +373,10 @@ func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
 	// One more change than the lowered threshold, written as a single batch
 	// rather than one CreateIssue per row: long runs of sequential writes over
 	// one held connection tripped read timeouts (be-fgd).
-	h.mustCreateBatch(t, ctx, incrementalExportThreshold+1, "thr-")
+	h.mustCreateBatch(t, ctx, threshold+1, "thr-")
 	c2 := h.mustCommit(t, ctx, "flood")
 
-	_, _, _, didIncremental, err := tryIncrementalExport(ctx, exportPath, c1, c2, nil)
+	_, _, _, didIncremental, err := tryIncrementalExportWithThreshold(ctx, exportPath, c1, c2, nil, threshold)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -407,7 +397,7 @@ func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
 // Exactly threshold changes must stay incremental; only more than the threshold
 // falls back. A '>' check turned into '>=' fails this test.
 func TestTryIncrementalExport_ThresholdBoundaryTakesIncrementalPath(t *testing.T) {
-	setIncrementalExportThresholdForTest(t, 4)
+	const threshold = 4
 	h, ctx := setupIncrementalExportTest(t)
 
 	h.mustCreate(t, ctx, "thr-0", "seed")
@@ -418,10 +408,10 @@ func TestTryIncrementalExport_ThresholdBoundaryTakesIncrementalPath(t *testing.T
 		t.Fatalf("exportToFile: %v", err)
 	}
 
-	h.mustCreateBatch(t, ctx, incrementalExportThreshold, "thr-")
+	h.mustCreateBatch(t, ctx, threshold, "thr-")
 	c2 := h.mustCommit(t, ctx, "flood")
 
-	_, _, _, didIncremental, err := tryIncrementalExport(ctx, exportPath, c1, c2, nil)
+	_, _, _, didIncremental, err := tryIncrementalExportWithThreshold(ctx, exportPath, c1, c2, nil, threshold)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

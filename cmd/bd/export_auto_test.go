@@ -1322,11 +1322,14 @@ func TestLoadExistingIssueLines_MissingFileReturnsEmpty(t *testing.T) {
 }
 
 // TestIncrementalExportThreshold_DefaultIs5000 pins the production cap. The
-// integration tests lower the var, so nothing else checks the default.
+// const declaration below fails to compile if incrementalExportThreshold ever
+// becomes a variable, and the threshold tests pass their own value, so nothing
+// else checks the default.
 func TestIncrementalExportThreshold_DefaultIs5000(t *testing.T) {
 	t.Parallel()
-	if incrementalExportThreshold != 5000 {
-		t.Errorf("incrementalExportThreshold = %d, want 5000", incrementalExportThreshold)
+	const threshold = incrementalExportThreshold
+	if threshold != 5000 {
+		t.Errorf("incrementalExportThreshold = %d, want 5000", threshold)
 	}
 }
 
