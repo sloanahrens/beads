@@ -21,7 +21,6 @@ import (
 	"runtime"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -41,8 +40,8 @@ var (
 	bdErr  error
 )
 
-// testDoltPort is set by TestMain when a test Dolt server is available.
-// Passed to bd subprocesses via BEADS_DOLT_PORT so they never hit prod.
+// testDoltPort is set by TestMain when the shared test Dolt server is
+// available; workspaces pass their own isolated server's port instead.
 var testDoltPort int
 
 func TestMain(m *testing.M) {
@@ -229,6 +228,9 @@ type workspace struct {
 	// interchange tests need it to mint well-formed ids in hand-written
 	// JSONL fixtures.
 	prefix string
+	// doltPort is the host port of this workspace's own Dolt server; empty
+	// means no server was started.
+	doltPort string
 }
 
 // testPrefix returns a unique prefix with a random suffix to ensure each test
@@ -242,19 +244,30 @@ func testPrefix(t *testing.T) string {
 	return "t" + hex.EncodeToString(b[:]) // e.g. "t1a2b3c4d" — 9 chars, valid SQL identifier
 }
 
+// newWorkspaceOnServer returns an empty workspace whose env pins the port
+// start returns as its own Dolt server, never testDoltPort.
+func newWorkspaceOnServer(t *testing.T, start func(*testing.T) string) *workspace {
+	t.Helper()
+	return &workspace{t: t, dir: t.TempDir(), doltPort: start(t)}
+}
+
 func newWorkspace(t *testing.T) *workspace {
 	t.Helper()
 	testutil.RequireDoltBinary(t)
 	requireDoltStore(t, "protocol workspace")
-	bd := buildBD(t)
-	dir := t.TempDir()
-	w := &workspace{dir: dir, bd: bd, t: t}
+	// requireDoltStore above fails the test in the integration tier and skips
+	// it only in the unit tier; TestMain exits in the integration tier when no
+	// container starts, so the isolated helper cannot skip there.
+	w := newWorkspaceOnServer(t, func(t *testing.T) string {
+		return testutil.StartIsolatedDoltContainerHandle(t).Port
+	})
+	w.bd = buildBD(t)
 
 	w.git("init")
 	w.git("config", "user.name", "protocol-test")
 	w.git("config", "user.email", "test@protocol.test")
 
-	if err := os.WriteFile(filepath.Join(dir, ".gitkeep"), nil, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(w.dir, ".gitkeep"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	w.git("add", ".")
@@ -273,12 +286,12 @@ func (w *workspace) env() []string {
 		"GIT_CONFIG_NOSYSTEM=1",
 		"BEADS_TEST_MODE=1",
 		// This env is a whitelist, so the process-level opt-in does not reach
-		// the child. Workspaces init their own databases on the one shared
-		// test server (be-d4v).
+		// the child. A workspace's own test server already serves beads_test,
+		// so creating its database still needs the opt-in (be-d4v).
 		"BD_ALLOW_NEW_DATABASE=1",
 	}
-	if testDoltPort > 0 {
-		env = append(env, "BEADS_DOLT_PORT="+strconv.Itoa(testDoltPort))
+	if w.doltPort != "" {
+		env = append(env, "BEADS_DOLT_PORT="+w.doltPort)
 	}
 	if v := os.Getenv("TMPDIR"); v != "" {
 		env = append(env, "TMPDIR="+v)

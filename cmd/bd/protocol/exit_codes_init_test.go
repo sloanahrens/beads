@@ -27,11 +27,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/steveyegge/beads/internal/testutil"
 )
 
 // Literal exit codes frozen by §E3. Deliberately NOT bd's Go constants: the
@@ -43,15 +44,28 @@ const (
 	exitPromptCanceled          = 130
 )
 
+// initWorkspacePort returns the Dolt port for a bd init workspace's own
+// server, or "" when no harness test server is available so these tests keep
+// their pre-existing no-server behavior (codes 10 and 12 refuse before
+// opening a store, and 130 runs against its owned store). testDoltPort is 0
+// only in the unit tier: TestMain exits in the integration tier when no
+// container starts.
+func initWorkspacePort(t *testing.T) string {
+	t.Helper()
+	if testDoltPort == 0 {
+		return ""
+	}
+	return testutil.StartIsolatedDoltContainerHandle(t).Port
+}
+
 // initEnv is a clean environment for a bd init subprocess. It strips any
 // ambient beads workspace so the init under test resolves only from the
-// process's working directory, and pins the test Dolt server when one is
-// running so a successful init can never reach a real database.
+// process's working directory, and pins BEADS_DOLT_PORT to port when given.
 //
 // home MUST NOT be the repo the init runs in: bd keeps a user-level ~/.beads
 // alongside the workspace-level one, so pointing HOME at the repo would make
 // "did the refusal create .beads/?" unanswerable.
-func initEnv(home string, extra ...string) []string {
+func initEnv(home, port string, extra ...string) []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + home,
@@ -66,8 +80,8 @@ func initEnv(home string, extra ...string) []string {
 		// successful init needs the shared-server opt-in (be-d4v).
 		"BD_ALLOW_NEW_DATABASE=1",
 	}
-	if testDoltPort > 0 {
-		env = append(env, "BEADS_DOLT_PORT="+strconv.Itoa(testDoltPort))
+	if port != "" {
+		env = append(env, "BEADS_DOLT_PORT="+port)
 	}
 	if v := os.Getenv("TMPDIR"); v != "" {
 		env = append(env, "TMPDIR="+v)
@@ -81,7 +95,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	cmd.Env = initEnv(t.TempDir())
+	cmd.Env = initEnv(t.TempDir(), "")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
@@ -118,7 +132,7 @@ func runInitExpectRefusal(t *testing.T, dir string, args ...string) (string, int
 	t.Helper()
 	cmd := exec.Command(buildBD(t), append([]string{"init"}, args...)...)
 	cmd.Dir = dir
-	cmd.Env = initEnv(t.TempDir())
+	cmd.Env = initEnv(t.TempDir(), initWorkspacePort(t))
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatalf("bd init %s: expected refusal, got success\n%s", strings.Join(args, " "), out)
@@ -223,7 +237,7 @@ func TestProtocol_ExitCode130_PromptCanceled(t *testing.T) {
 	cmd.Stderr = outW
 	// BD_NON_INTERACTIVE=0 keeps the prompt alive in a pipe-driven subprocess;
 	// without it bd would take the non-interactive path and never prompt.
-	cmd.Env = initEnv(t.TempDir(), "BD_NON_INTERACTIVE=0", "CI=")
+	cmd.Env = initEnv(t.TempDir(), initWorkspacePort(t), "BD_NON_INTERACTIVE=0", "CI=")
 
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start bd init: %v", err)
