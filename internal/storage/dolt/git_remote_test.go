@@ -103,7 +103,9 @@ func startLocalDoltServer(t *testing.T, dataDir string) (int, func()) {
 // newSeededGitRemote creates a bare git repo at baseDir/remote.git whose main
 // branch holds one empty commit, pushed from a seed repo at baseDir/seed. The
 // seed repo sets its own identity in its local config, so the commit never
-// depends on the runner's global or system git config. baseDir is removed when
+// depends on the runner's global or system git config, and commits with the
+// identity variables removed, so it does not depend on the runner's
+// environment either. baseDir is removed when
 // the test ends, including when a step here fails. Returns the bare repo path.
 func newSeededGitRemote(t *testing.T, baseDir string) string {
 	t.Helper()
@@ -118,27 +120,85 @@ func newSeededGitRemote(t *testing.T, baseDir string) string {
 	runCmd(t, seedDir, "git", "init", "-b", "main")
 	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.email", "test@example.com")
 	runCmd(t, baseDir, "git", "-C", seedDir, "config", "user.name", "test")
-	runCmd(t, seedDir, "git", "commit", "--allow-empty", "-m", "init")
+	gitWithoutIdentityEnv(t, seedDir, "commit", "--allow-empty", "-m", "init")
 	runCmd(t, seedDir, "git", "remote", "add", "origin", remoteDir)
 	runCmd(t, seedDir, "git", "push", "-u", "origin", "main")
 	return remoteDir
 }
 
-// assertSeedIdentity fails unless the seed commit on main in the bare remote
-// carries the identity newSeededGitRemote sets, as author and as committer.
-// Without the seed's config lines git would fall back to a host-derived
-// identity, so this also fails on hosts where that fallback succeeds.
-func assertSeedIdentity(t *testing.T, remoteDir string) {
+// gitWithoutIdentityEnv runs git in dir with the author and committer name
+// and email variables removed from its environment. Git reads those before
+// any config, so a runner or shell that exports them would otherwise decide
+// the identity of a commit whose repo config sets one.
+func gitWithoutIdentityEnv(t *testing.T, dir string, args ...string) {
 	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	for _, kv := range os.Environ() {
+		switch key, _, _ := strings.Cut(kv, "="); key {
+		case "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL":
+		default:
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed in %s: %v\nOutput: %s", args, dir, err, output)
+	}
+}
+
+// seedIdentity is what newSeededGitRemote's seed commit carries: author name
+// and email, then committer name and email, one per line.
+const seedIdentity = "test\ntest@example.com\ntest\ntest@example.com\n"
+
+// seedIdentityMismatch returns why the commit on main in the git repo at dir
+// does not carry seedIdentity as author and committer, or "" when it does.
+// Without the seed's config lines git falls back to a host-derived identity,
+// which is never seedIdentity, so this reports that too.
+func seedIdentityMismatch(dir string) string {
 	cmd := exec.Command("git", "log", "-1", "--format=%an%n%ae%n%cn%n%ce", "main")
-	cmd.Dir = remoteDir
+	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git log main failed in %s: %v", remoteDir, err)
+		return fmt.Sprintf("git log main failed in %s: %v", dir, err)
 	}
-	const want = "test\ntest@example.com\ntest\ntest@example.com\n"
-	if got := string(out); got != want {
-		t.Fatalf("seed commit identity (author name, email, committer name, email) = %q, want %q", got, want)
+	if got := string(out); got != seedIdentity {
+		return fmt.Sprintf("seed commit identity (author name, email, committer name, email) = %q, want %q", got, seedIdentity)
+	}
+	return ""
+}
+
+// assertSeedIdentity fails unless the seed commit on main in the bare remote
+// carries the identity newSeededGitRemote sets, as author and as committer.
+func assertSeedIdentity(t *testing.T, remoteDir string) {
+	t.Helper()
+	if msg := seedIdentityMismatch(remoteDir); msg != "" {
+		t.Fatal(msg)
+	}
+}
+
+// TestSeedIdentityMismatchNamesAnotherIdentity commits under an identity that
+// is not the seed's and checks the mismatch is reported with that identity,
+// so assertSeedIdentity cannot pass on a commit a host-derived or any other
+// identity made.
+func TestSeedIdentityMismatchNamesAnotherIdentity(t *testing.T) {
+	skipIfNoGit(t)
+	dir := t.TempDir()
+	runCmd(t, dir, "git", "init", "-b", "main")
+	gitWithoutIdentityEnv(t, dir, "-c", "user.name=other", "-c", "user.email=other@example.com",
+		"commit", "--allow-empty", "-m", "init")
+	msg := seedIdentityMismatch(dir)
+	if !strings.Contains(msg, "other@example.com") {
+		t.Fatalf("seedIdentityMismatch = %q, want a report naming other@example.com", msg)
+	}
+}
+
+// TestSeedIdentityMismatchReportsAnUnreadableRepo: a directory with no main
+// branch is a mismatch naming the directory, never a pass.
+func TestSeedIdentityMismatchReportsAnUnreadableRepo(t *testing.T) {
+	skipIfNoGit(t)
+	dir := t.TempDir()
+	if msg := seedIdentityMismatch(dir); !strings.Contains(msg, dir) {
+		t.Fatalf("seedIdentityMismatch = %q, want a report naming %s", msg, dir)
 	}
 }
 
