@@ -4,11 +4,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
-// TestServerState_RecordWritesPortBeforePID pins the write order: the port
-// file first, so IsRunning never sees a live PID without its port.
+// TestServerState_RecordWritesPortBeforePID pins the port-first write order.
 func TestServerState_RecordWritesPortBeforePID(t *testing.T) {
 	t.Parallel()
 	beadsDir := t.TempDir()
@@ -25,8 +25,7 @@ func TestServerState_RecordWritesPortBeforePID(t *testing.T) {
 	}
 }
 
-// TestServerState_RecordStopsOnWriteError checks each failed write is returned
-// under its label and stops the sequence.
+// TestServerState_RecordStopsOnWriteError checks a failed write is returned and stops the sequence.
 func TestServerState_RecordStopsOnWriteError(t *testing.T) {
 	t.Parallel()
 	errDisk := errors.New("disk full")
@@ -60,8 +59,23 @@ func TestServerState_RecordStopsOnWriteError(t *testing.T) {
 	}
 }
 
-// TestServerState_WriteStateFileReplacesContent checks the production writer
-// replaces a state file whole, leaving no stale tail from a longer value.
+// TestServerState_WriteStateFileMode0600 checks state files are owner-only.
+func TestServerState_WriteStateFileMode0600(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), PIDFileName)
+	if err := writeStateFile(path, []byte("4242")); err != nil {
+		t.Fatalf("writeStateFile: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
+		t.Fatalf("state file mode = %o, want 0600", info.Mode().Perm())
+	}
+}
+
+// TestServerState_WriteStateFileReplacesContent checks no stale tail survives a rewrite.
 func TestServerState_WriteStateFileReplacesContent(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), PIDFileName)

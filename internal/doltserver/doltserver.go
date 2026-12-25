@@ -607,8 +607,7 @@ func writePortFile(beadsDir string, port int) error {
 }
 
 // writeStateFile replaces a state file (port or PID) atomically, mode 0600.
-// A plain os.WriteFile truncates in place, and a reader that sees an empty
-// PID file treats it as corrupt and clears the port file too.
+// A plain os.WriteFile truncates in place; readers must never see it empty.
 func writeStateFile(path string, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
@@ -630,9 +629,9 @@ func writeStateFile(path string, data []byte) error {
 	return os.Rename(tmpName, path)
 }
 
-// recordServer writes the port file, then the PID file. IsRunning stops a live
-// PID that has no port, so the port must land first. Every path that records a
-// server calls this; on error the caller cleans up what was written.
+// recordServer writes the port file, then the PID file: IsRunning stops a live
+// PID with no port. Every path that records a server calls this; on error the
+// caller calls abandonServer.
 func recordServer(beadsDir string, pid, port int, writeFile func(path string, data []byte) error) error {
 	if err := writeFile(portPath(beadsDir), []byte(strconv.Itoa(port))); err != nil {
 		return fmt.Errorf("writing port file: %w", err)
@@ -641,6 +640,16 @@ func recordServer(beadsDir string, pid, port int, writeFile func(path string, da
 		return fmt.Errorf("writing PID file: %w", err)
 	}
 	return nil
+}
+
+// abandonServer kills a server whose state was not recorded, then removes the
+// state files.
+func abandonServer(beadsDir string, pid int) {
+	if proc, findErr := os.FindProcess(pid); findErr == nil {
+		_ = proc.Kill()
+	}
+	_ = os.Remove(pidPath(beadsDir))
+	_ = os.Remove(portPath(beadsDir))
 }
 
 // EnsurePortFile makes the repo-local port file match the connected server port.
@@ -1615,6 +1624,7 @@ func Start(beadsDir string) (*State, error) {
 			if adoptPID > 0 {
 				_ = logFile.Close()
 				if err := recordServer(beadsDir, adoptPID, actualPort, writeStateFile); err != nil {
+					abandonServer(beadsDir, adoptPID)
 					return nil, fmt.Errorf("recording adopted dolt server: %w", err)
 				}
 				return &State{Running: true, PID: adoptPID, Port: actualPort, DataDir: doltDir}, nil
@@ -1729,13 +1739,8 @@ func Start(beadsDir string) (*State, error) {
 		}
 	}
 
-	// Record the server: port file, then PID file (see recordServer).
 	if err := recordServer(beadsDir, pid, actualPort, writeStateFile); err != nil {
-		if proc, findErr := os.FindProcess(pid); findErr == nil {
-			_ = proc.Kill()
-		}
-		_ = os.Remove(pidPath(beadsDir))
-		_ = os.Remove(portPath(beadsDir))
+		abandonServer(beadsDir, pid)
 		return nil, err
 	}
 
