@@ -64,6 +64,8 @@ GO_TEST_PKG_PARALLEL="${GO_TEST_PKG_PARALLEL:-4}"
 GO_TEST_PARALLEL="${GO_TEST_PARALLEL:-4}"
 SKIP_PATTERN=$(build_skip_pattern)
 VERBOSE="${TEST_VERBOSE:-}"
+# TEST_JSON asks go test for the -json event stream (the integration tier).
+JSON="${TEST_JSON:-}"
 RUN_PATTERN="${TEST_RUN:-}"
 COVERAGE="${TEST_COVER:-}"
 # TEST_COVERPROFILE is an explicit caller choice: use it as given and never
@@ -217,6 +219,9 @@ fi
 
 if [[ -n "$VERBOSE" ]]; then
     CMD+=(-v)
+fi
+if [[ -n "$JSON" ]]; then
+    CMD+=(-json)
 fi
 
 if [[ -n "$SKIP_PATTERN" ]]; then
