@@ -25,9 +25,8 @@ import (
 // incrementalExportThreshold caps the number of changed issue IDs we'll
 // incrementally re-encode before falling back to a full export. At high
 // change counts the per-issue SQL work (bulk loaders × changed set) stops
-// being cheaper than one `SearchIssues(Limit:0)` sweep. It is a var only so
-// tests can lower it; production never assigns it.
-var incrementalExportThreshold = 5000
+// being cheaper than one `SearchIssues(Limit:0)` sweep.
+const incrementalExportThreshold = 5000
 
 // doltWorkingRef is the literal dolt_diff() accepts as an endpoint meaning
 // "the current working set", including uncommitted writes. Passing this
@@ -1041,6 +1040,12 @@ func pathInsideDir(path, dir string) bool {
 // no-op cycle self-heal: a carried id that produces no new diff simply
 // drops out instead of accumulating forever.
 func tryIncrementalExport(ctx context.Context, fullPath, fromCommit, toCommit string, carryIDs []string) (issueCount, memoryCount int, dirtyIDs []string, didIncremental bool, err error) {
+	return tryIncrementalExportWithThreshold(ctx, fullPath, fromCommit, toCommit, carryIDs, incrementalExportThreshold)
+}
+
+// tryIncrementalExportWithThreshold is tryIncrementalExport with the change
+// cap passed in, so tests can exercise the fallback at a small count.
+func tryIncrementalExportWithThreshold(ctx context.Context, fullPath, fromCommit, toCommit string, carryIDs []string, threshold int) (issueCount, memoryCount int, dirtyIDs []string, didIncremental bool, err error) {
 	if fromCommit == "" {
 		debug.Logf("auto-export: incremental skipped — no prior commit hash recorded\n")
 		return 0, 0, nil, false, nil
@@ -1082,9 +1087,9 @@ func tryIncrementalExport(ctx context.Context, fullPath, fromCommit, toCommit st
 		}
 		return issueCount, memoryCount, changed.Upserted, true, nil
 	}
-	if total > incrementalExportThreshold {
+	if total > threshold {
 		debug.Logf("auto-export: %d changes exceeds threshold %d; full export\n",
-			total, incrementalExportThreshold)
+			total, threshold)
 		return 0, 0, nil, false, nil
 	}
 
