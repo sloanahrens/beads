@@ -78,8 +78,10 @@ func TestSchemaInitLogEntryState(t *testing.T) {
 			defer conn.Close()
 
 			tt.entry(mock)
-			// The call body fails at its first read and at GET_LOCK, so the
-			// observed work is the entry read and the log line.
+			// The sqlmock queue is the entry read (tt.entry) and then the
+			// call body's own two statements. The body fails at its first read
+			// and at GET_LOCK, so the observed work is the entry read and the
+			// log line.
 			mock.ExpectQuery(regexp.QuoteMeta("SELECT DATABASE()")).WillReturnError(errBoom)
 			mock.ExpectQuery(regexp.QuoteMeta("SELECT GET_LOCK(?, ?)")).WillReturnError(errBoom)
 

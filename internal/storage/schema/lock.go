@@ -342,6 +342,9 @@ func migrateUpWithLockLogged(ctx context.Context, conn *sql.Conn, databaseName, 
 		opt(&o)
 	}
 	start := time.Now()
+	// The entry state is read before the lock is taken, so under contention
+	// the logged entry is approximate: another migrator may apply migrations
+	// between this read and the lock this call takes.
 	entry, entryErr := schemaInitEntry(ctx, conn, databaseName, o.databaseSelector)
 	if entryErr != nil {
 		fmt.Fprintf(warn, "warning: %s: entry state unreadable: %v\n", schemaInitLogEnv, entryErr)
