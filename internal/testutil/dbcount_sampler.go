@@ -9,12 +9,13 @@ import (
 
 // DatabaseCountSampler calls count per tick and writes "dbcount n=<count>" or "dbcount error=<err>" to w; nil on ctx end or closed ticks; write error on write failure.
 func DatabaseCountSampler(ctx context.Context, count func(context.Context) (int, error), ticks <-chan time.Time, w io.Writer) error {
-	for ctx.Err() == nil {
+	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case _, ok := <-ticks:
-			if !ok {
+			// select picks at random when a tick and ctx.Done are both ready; a tick that lost to a cancel is not counted.
+			if !ok || ctx.Err() != nil {
 				return nil
 			}
 		}
@@ -27,5 +28,4 @@ func DatabaseCountSampler(ctx context.Context, count func(context.Context) (int,
 			return werr
 		}
 	}
-	return nil
 }
