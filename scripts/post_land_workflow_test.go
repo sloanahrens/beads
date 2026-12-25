@@ -40,7 +40,7 @@ const (
 	postLandIntegrationLivePath = ".forgejo/workflows/post-land-integration.yml"
 	postLandIntegrationName     = "post-land-integration"
 	postLandIntegrationJobKey   = "check"
-	postLandIntegrationGroup    = "post-land-integration-${{ github.sha }}"
+	postLandIntegrationGroup    = "post-land-integration"
 	postLandIntegrationCommand  = "make test-integration"
 	// The container suites fail, not skip, when the runner holds another tag of
 	// the Dolt image, so the job pulls the pinned one first.
@@ -234,7 +234,7 @@ func postLandIntegrationFaults(root *yaml.Node) []string {
 	}
 	concurrency := postLandField(root, "concurrency")
 	if group := postLandScalar(postLandField(concurrency, "group")); group != postLandIntegrationGroup {
-		faults = append(faults, fmt.Sprintf("concurrency group = %s, want one per commit", group))
+		faults = append(faults, fmt.Sprintf("concurrency group = %s, want one group for every run", group))
 	}
 	if cancel := postLandScalar(postLandField(concurrency, "cancel-in-progress")); cancel != "false" {
 		faults = append(faults, fmt.Sprintf("cancel-in-progress = %s, want false", cancel))
@@ -289,8 +289,8 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 	}{
 		{"reviewed text", func(*yaml.Node) {}, ""},
 		{"wrong name", func(r *yaml.Node) { postLandSetScalar(r, "name", "post-land") }, "name ="},
-		{"shared group", func(r *yaml.Node) {
-			postLandSetScalar(postLandField(r, "concurrency"), "group", "one")
+		{"group per commit", func(r *yaml.Node) {
+			postLandSetScalar(postLandField(r, "concurrency"), "group", "post-land-integration-${{ github.sha }}")
 		}, "concurrency group"},
 		{"cancels older runs", func(r *yaml.Node) {
 			postLandSetScalar(postLandField(r, "concurrency"), "cancel-in-progress", "true")
