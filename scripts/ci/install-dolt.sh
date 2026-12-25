@@ -17,12 +17,13 @@ set -euo pipefail
 # "Error 1105 (HY000): context canceled" on every connection, from any
 # session, for the life of the server process. Measured 2026-08-20 by
 # creating fresh databases and immediately calling the procedure: 2.1.8 0/40
-# broken, 2.2.0 0/60, 2.3.0 3/60, 2.3.1 3/100. That is what made
-# TestFreshBootstrapHealIncarnation fail on a coin flip the day
-# releases/latest moved to 2.3.x, and it also puts bd dolt compact/flatten
+# broken, 2.2.0 0/60, 2.3.0 3/60, 2.3.1 3/100. Re-measured 2026-12-24:
+# 2.3.1 14/100 broken (control still reproduces the defect), 2.7.5 0/300.
+# That is what made TestFreshBootstrapHealIncarnation fail on a coin flip the
+# day releases/latest moved to 2.3.x, and it also puts bd dolt compact/flatten
 # and the #4566 fresh-bootstrap heal at risk on 2.3.x. Raise this pin only
 # once a Dolt release is confirmed clean by that same measurement.
-readonly version="2.2.0"
+readonly version="2.7.5"
 readonly max_attempts=3
 readonly retry_delay_seconds=5
 
@@ -70,8 +71,8 @@ sudo install -m 0755 "$workdir/dolt-${os}-${arch}/bin/dolt" /usr/local/bin/dolt
 # Fail loudly if PATH resolves to some other dolt: a stale runner-image copy
 # earlier on PATH would silently put the suite back on an unpinned binary.
 # No `| head` here: pipefail turns dolt's SIGPIPE into a failed install.
-# Compare the version token exactly rather than as a substring: `*"2.2.0"*`
-# also matches 12.2.0 and 2.2.0-rc1, so a substring test would wave through
+# Compare the version token exactly rather than as a substring: `*"2.7.5"*`
+# also matches 12.7.5 and 2.7.5-rc1, so a substring test would wave through
 # releases the pin exists to keep out.
 installed="$(dolt version)"
 installed="${installed%%$'\n'*}"
