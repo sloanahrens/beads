@@ -28,7 +28,20 @@ func TestDoctorCheckHealthReportsVersionMismatchOnRepoLocalPort(t *testing.T) {
 		t.Skip("skipping: Dolt test container not available")
 	}
 
-	env := append(os.Environ(), "BEADS_TEST_MODE=1")
+	// This test covers a repo-local port, so the shared test server's port
+	// must not reach its bd commands.
+	env := append(filteredEnv("BEADS_DOLT_PORT", "BEADS_DOLT_SERVER_PORT"), "BEADS_TEST_MODE=1")
+	// Stop this workspace's server if one is running, so no server outlives
+	// the test. bd dolt stop fails when nothing runs, so check status first.
+	t.Cleanup(func() {
+		statusOut, _ := runBDExecAllowErrorWithEnv(t, tmpDir, env, "dolt", "status")
+		if !strings.Contains(statusOut, "Dolt server: running") {
+			return
+		}
+		if stopOut, stopErr := runBDExecAllowErrorWithEnv(t, tmpDir, env, "dolt", "stop"); stopErr != nil {
+			t.Errorf("bd dolt stop cleanup failed: %v\n%s", stopErr, stopOut)
+		}
+	})
 
 	initOut, initErr := runBDExecAllowErrorWithEnv(t, tmpDir, env, "init", "--backend", "dolt", "--prefix", "test", "--quiet")
 	if initErr != nil {

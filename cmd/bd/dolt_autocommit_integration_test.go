@@ -4,10 +4,8 @@ package main
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -61,62 +59,31 @@ func doltHeadCommit(t *testing.T, dir string, env []string) string {
 	return commit
 }
 
-func runCommandInDirCombinedOutput(dir string, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...) // #nosec G204 -- test helper executes trusted binaries
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
-}
-
-func findDoltRepoDir(t *testing.T, dir string) string {
+// doltHeadAuthor reads the author of HEAD through bd, so it works on a
+// workspace whose database lives on the shared server and has no local
+// Dolt repository. dolt_log starts at HEAD, so LIMIT 1 is the newest commit.
+func doltHeadAuthor(t *testing.T, dir string, env []string) string {
 	t.Helper()
 
-	// Embedded driver may create either:
-	// - a dolt repo directly at .beads/dolt/
-	// - a dolt environment at .beads/dolt/ with a db subdir containing .dolt/
-	base := filepath.Join(dir, ".beads", "dolt")
-	candidates := []string{
-		base,
-		filepath.Join(base, "beads"),
-	}
-	for _, c := range candidates {
-		if _, err := os.Stat(filepath.Join(c, ".dolt")); err == nil {
-			return c
-		}
-	}
-
-	var found string
-	_ = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() && d.Name() == ".dolt" {
-			found = filepath.Dir(path)
-			return fs.SkipDir
-		}
-		return nil
-	})
-	if found == "" {
-		t.Fatalf("could not find Dolt repo dir under %s", base)
-	}
-	return found
-}
-
-func doltHeadAuthor(t *testing.T, dir string) string {
-	t.Helper()
-
-	doltDir := findDoltRepoDir(t, dir)
-	out, err := runCommandInDirCombinedOutput(doltDir, "dolt", "log", "-n", "1")
+	out, err := runBDExecAllowErrorWithEnv(t, dir, env, "--json", "sql", "SELECT committer, email FROM dolt_log LIMIT 1")
 	if err != nil {
-		t.Fatalf("dolt log failed: %v\n%s", err, out)
+		t.Fatalf("bd sql over dolt_log failed: %v\n%s", err, out)
 	}
-	for _, line := range strings.Split(out, "\n") {
-		if strings.HasPrefix(line, "Author:") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "Author:"))
-		}
+	jsonStart := strings.Index(out, "{")
+	if jsonStart < 0 {
+		t.Fatalf("no JSON envelope in bd sql output:\n%s", out)
 	}
-	t.Fatalf("missing Author in dolt log output:\n%s", out)
-	return ""
+	var rows []struct {
+		Committer string `json:"committer"`
+		Email     string `json:"email"`
+	}
+	if err := unmarshalEnvelope([]byte(out[jsonStart:]), &rows); err != nil {
+		t.Fatalf("parse dolt_log rows: %v\n%s", err, out)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("expected 1 dolt_log row, got %d:\n%s", len(rows), out)
+	}
+	return fmt.Sprintf("%s <%s>", rows[0].Committer, rows[0].Email)
 }
 
 func TestDoltAutoCommit_On_WritesAdvanceHead(t *testing.T) {
@@ -163,7 +130,7 @@ func TestDoltAutoCommit_On_WritesAdvanceHead(t *testing.T) {
 		expectedEmail = "beads@local"
 	}
 	expectedAuthor := fmt.Sprintf("%s <%s>", expectedName, expectedEmail)
-	if got := doltHeadAuthor(t, tmpDir); got != expectedAuthor {
+	if got := doltHeadAuthor(t, tmpDir, env); got != expectedAuthor {
 		t.Fatalf("expected Dolt commit author %q, got %q", expectedAuthor, got)
 	}
 
