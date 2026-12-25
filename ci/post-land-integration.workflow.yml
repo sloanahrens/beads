@@ -1,0 +1,38 @@
+# The integration tier for this rig: every test the landing gate skips, against
+# a Dolt container in the runner's Docker engine, on main after every landing.
+#
+# It posts its own status, `post-land-integration / check (push)`, which the
+# rig setting merge_queue.post_land_status_context does not name: a red run is
+# visible and neither blocks nor reverts a landing.
+#
+# It is separate from post-land.yml so that a newer push does not cancel it:
+# the concurrency group names the commit, so no two runs share a group. Each
+# landing therefore costs one run of up to 30 minutes on ci-aux, and runs queue
+# when the runner is busy.
+#
+# The live copy is .forgejo/workflows/post-land-integration.yml. Committing it
+# is a HUMAN step: the workflow-protect hook refuses an agent push into that
+# directory. scripts/post_land_workflow_test.go fails if the two copies differ.
+name: post-land-integration
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: post-land-integration-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ci-aux
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned so the runner reads it from its action cache (dv-edlch)
+        with:
+          fetch-depth: 0
+      - name: Fetch tags
+        run: git fetch --force --tags
+      - name: Pull the Dolt image
+        run: ./scripts/ci/pull-dolt-image.sh
+      - name: Integration tier
+        run: make test-integration

@@ -14,11 +14,8 @@
 # either orphans the rig setting merge_queue.post_land_status_context, and the
 # check would stop reporting for this rig.
 #
-# The integration job is separate so it posts its own status,
-# `post-land / integration (push)`, which that setting does not name: a red
-# integration run is visible and neither blocks nor reverts a landing. It runs
-# the tier the gate skips, against a Dolt container in the runner's Docker
-# engine.
+# The integration tier is its own workflow, ci/post-land-integration.workflow.yml:
+# a newer push cancels this run, and must not cancel that one.
 #
 # There is no `concurrency` block on purpose: a cancelled or replaced run would
 # leave a false red, or no status at all, for the landing it superseded.
@@ -44,16 +41,3 @@ jobs:
         run: git fetch --force --tags
       - name: Gate
         run: make gate
-  integration:
-    runs-on: ci-aux
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned so the runner reads it from its action cache (dv-edlch)
-        with:
-          fetch-depth: 0
-      - name: Fetch tags
-        run: git fetch --force --tags
-      - name: Pull the Dolt image
-        run: ./scripts/ci/pull-dolt-image.sh
-      - name: Integration tier
-        run: make test-integration
