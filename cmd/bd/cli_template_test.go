@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,18 +17,26 @@ import (
 	"github.com/steveyegge/beads/internal/storage/doltutil"
 )
 
-// cliTemplateState is the once-per-run migrated workspace and Dolt backup that
-// restoreCLITemplate hands out isolated copies of.
+// cliTemplateState is the migrated workspace and Dolt backup restoreCLITemplate copies.
 type cliTemplateState struct {
 	root, workspace, backupURL, srcDB string
 	err                               error
 }
 
-var (
-	cliTemplateOnce   sync.Once
-	cliTemplate       cliTemplateState
-	cliTemplateBuilds int
-)
+// cliTemplateBuilder builds the template once; initStep and backupStep are fields so tests can fail them.
+type cliTemplateBuilder struct {
+	once                              sync.Once
+	builds                            int
+	root, workspace, backupURL, srcDB string
+	err                               error
+	initStep                          func(dir, dbName string) error
+	backupStep                        func(dbName, backupURL string) error
+}
+
+var cliTemplate = cliTemplateBuilder{
+	initStep:   runCLITestInit,
+	backupStep: func(dbName, url string) error { return cliTemplateExec(dbName, "CALL DOLT_BACKUP('sync-url', ?)", url) },
+}
 
 func init() { cliTemplateCleanup = cleanupCLITemplate }
 
@@ -45,7 +54,6 @@ func cleanupCLITemplate() {
 			fmt.Fprintf(os.Stderr, "WARN: removing CLI template workspace %s: %v\n", cliTemplate.root, err)
 		}
 	}
-	cliTemplate = cliTemplateState{}
 }
 
 func cliTemplateExec(dbName, query string, args ...any) error {
@@ -61,32 +69,36 @@ func cliTemplateExec(dbName, query string, args ...any) error {
 	return err
 }
 
-// buildCLITemplate builds the template workspace and backup once. A failed build
-// returns the same error to every caller, the bd init output included.
-func buildCLITemplate(t *testing.T) (cliTemplateState, error) {
-	cliTemplateOnce.Do(func() {
-		cliTemplateBuilds++
-		root, err := testTempDir("bd-cli-template-*")
+// build runs the build once; a failed build removes its root and shares its error with every caller.
+func (b *cliTemplateBuilder) build(srcDB string) (cliTemplateState, error) {
+	b.once.Do(func() {
+		b.builds++
+		if b.root == "" {
+			root, err := testTempDir("bd-cli-template-*")
+			if err != nil {
+				b.err = err
+				return
+			}
+			b.root = root
+		}
+		b.srcDB, b.workspace, b.backupURL = srcDB, filepath.Join(b.root, "workspace"), "file://"+filepath.Join(b.root, "backup")
+		err := os.MkdirAll(b.workspace, 0o750)
+		if err == nil {
+			err = b.initStep(b.workspace, srcDB)
+		}
+		if err == nil {
+			if err = b.backupStep(srcDB, b.backupURL); err != nil {
+				err = fmt.Errorf("backing up template database %s: %w", srcDB, err)
+			}
+		}
 		if err != nil {
-			cliTemplate.err = err
-			return
+			if rmErr := os.RemoveAll(b.root); rmErr != nil {
+				err = fmt.Errorf("%w; removing %s: %v", err, b.root, rmErr)
+			}
 		}
-		cliTemplate = cliTemplateState{root: root, workspace: filepath.Join(root, "workspace")}
-		if err := os.MkdirAll(cliTemplate.workspace, 0o750); err != nil {
-			cliTemplate.err = err
-			return
-		}
-		cliTemplate.backupURL = "file://" + filepath.Join(root, "backup")
-		cliTemplate.srcDB = newCLITestDatabaseName(t, "cli-template")
-		if err := runCLITestInit(cliTemplate.workspace, cliTemplate.srcDB); err != nil {
-			cliTemplate.err = err
-			return
-		}
-		if err := cliTemplateExec(cliTemplate.srcDB, "CALL DOLT_BACKUP('sync-url', ?)", cliTemplate.backupURL); err != nil {
-			cliTemplate.err = fmt.Errorf("backing up template database %s: %w", cliTemplate.srcDB, err)
-		}
+		b.err = err
 	})
-	return cliTemplate, cliTemplate.err
+	return cliTemplateState{b.root, b.workspace, b.backupURL, b.srcDB, b.err}, b.err
 }
 
 // restoreCLITemplate restores the template backup into dbName and copies the
@@ -97,7 +109,7 @@ func restoreCLITemplate(t *testing.T, dir, dbName string) {
 	if testDoltServerPort == 0 {
 		t.Skip("skipping: Dolt test container not available")
 	}
-	tpl, err := buildCLITemplate(t)
+	tpl, err := cliTemplate.build(newCLITestDatabaseName(t, "cli-template"))
 	if err != nil {
 		t.Fatalf("building CLI template: %v", err)
 	}
@@ -147,8 +159,8 @@ func TestRestoreCLITemplateIsolatesDatabases(t *testing.T) {
 	}
 	restoreCLITemplate(t, firstDir, firstDB)
 	restoreCLITemplate(t, secondDir, secondDB)
-	if cliTemplateBuilds != 1 {
-		t.Fatalf("template build count = %d, want 1", cliTemplateBuilds)
+	if cliTemplate.builds != 1 {
+		t.Fatalf("template build count = %d, want 1", cliTemplate.builds)
 	}
 	for _, tc := range []struct{ dir, wantDB string }{{firstDir, firstDB}, {secondDir, secondDB}} {
 		cfg, err := configfile.Load(filepath.Join(tc.dir, ".beads"))
@@ -171,5 +183,31 @@ func TestRunCLITestInitReturnsCommandOutput(t *testing.T) {
 	err := runCLITestInit(t.TempDir(), "bad name/with spaces")
 	if _, out, ok := strings.Cut(fmt.Sprint(err), "\n"); err == nil || !ok || strings.TrimSpace(out) == "" {
 		t.Fatalf("runCLITestInit error %v, want one with the command output", err)
+	}
+}
+
+// TestCLITemplateBuildFailureReachesEveryCaller fails either step: the second caller gets the first error, once, root removed.
+func TestCLITemplateBuildFailureReachesEveryCaller(t *testing.T) {
+	t.Parallel()
+	const injected = "injected template step failure"
+	fail := func(string, string) error { return errors.New(injected) }
+	pass := func(string, string) error { return nil }
+	for _, tc := range []struct {
+		name                 string
+		initStep, backupStep func(string, string) error
+	}{{"init step", fail, pass}, {"backup step", pass, fail}} {
+		root := filepath.Join(t.TempDir(), "template")
+		b := cliTemplateBuilder{root: root, initStep: tc.initStep, backupStep: tc.backupStep}
+		_, firstErr := b.build("cli_template_unit")
+		_, secondErr := b.build("cli_template_unit")
+		if firstErr == nil || secondErr == nil || secondErr.Error() != firstErr.Error() || !strings.Contains(secondErr.Error(), injected) {
+			t.Fatalf("%s: first returned %v, second %v; want the same error containing %q", tc.name, firstErr, secondErr, injected)
+		}
+		if b.builds != 1 {
+			t.Fatalf("%s: build ran %d times, want 1", tc.name, b.builds)
+		}
+		if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s: failed build left %s behind: %v", tc.name, root, err)
+		}
 	}
 }
