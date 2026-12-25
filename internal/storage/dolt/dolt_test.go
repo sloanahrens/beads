@@ -967,7 +967,7 @@ func TestDoltStoreSearch(t *testing.T) {
 			IssueType:   types.TypeBug,
 		},
 		{
-			ID:          "test-search-3",
+			ID:          "seed-third-3",
 			Title:       "Third Issue",
 			Description: "Different content",
 			Status:      types.StatusClosed,
