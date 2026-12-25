@@ -2,11 +2,12 @@ package dolt
 
 import (
 	"context"
-	"os"
-	"os/exec"
-	"path/filepath"
+	"database/sql"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/steveyegge/beads/internal/storage/doltutil"
 )
 
 // TestPullWithAutoResolve_BranchTrackingFallback verifies that when DOLT_PULL
@@ -16,10 +17,9 @@ import (
 // fallback path.
 //
 // This test covers the fallback error leg (DOLT_FETCH fails because the test
-// store has no configured remote). The full success path — where DOLT_FETCH
-// and DOLT_MERGE both succeed — is exercised by
-// TestPullWithAutoResolve_BranchTrackingSuccess in the integration test file
-// (//go:build integration), which requires a remotesapi-accessible Dolt server.
+// store has no configured remote). The success path — where DOLT_FETCH and
+// DOLT_MERGE both succeed — is exercised by
+// TestPullWithAutoResolve_BranchTrackingFallbackSuccess in this file.
 func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -64,42 +64,66 @@ func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 	}
 }
 
+// TestPullWithAutoResolve_BranchTrackingFallbackSuccess covers the fallback's
+// success leg. It runs no binary: it is SQL on the Dolt test server that
+// TestMain starts for every untagged test in this package, with
+// setupConcurrentTestStore starting an isolated server for this test.
 func TestPullWithAutoResolve_BranchTrackingFallbackSuccess(t *testing.T) {
-	// The fallback assertion needs a real file:// remote, which is built with the
-	// dolt CLI (runDoltCmdForBranchTracking / runDoltSQLForBranchTracking). Skip when
-	// the binary is absent, matching the existing guard in this package
-	// (bootstrap_test.go, fsck_test.go). The store itself talks the MySQL protocol
-	// and needs no local dolt binary.
-	if _, err := exec.LookPath("dolt"); err != nil {
-		t.Skip("dolt CLI not available")
-	}
-
-	remoteDir := filepath.Join(t.TempDir(), "remote")
-	if err := os.MkdirAll(remoteDir, 0o755); err != nil {
-		t.Fatalf("mkdir remote: %v", err)
-	}
-	runDoltCmdForBranchTracking(t, remoteDir, "init")
-	runDoltSQLForBranchTracking(t, remoteDir, `
-		CREATE TABLE branch_tracking_marker (id INT PRIMARY KEY, value TEXT);
-		INSERT INTO branch_tracking_marker VALUES (1, 'from remote');
-		CALL DOLT_ADD('.');
-		CALL DOLT_COMMIT('-Am', 'init: branch tracking marker');
-	`)
-
-	store, cleanup := setupTestStore(t)
-	defer cleanup()
+	store, cleanup := setupConcurrentTestStore(t)
+	t.Cleanup(cleanup)
 
 	ctx, cancel := testContext(t)
 	defer cancel()
 
-	// A working repo directory is not a pullable file:// remote ("branch main
-	// not found on remote"); fill a bare remote with a dolt push instead.
-	remoteURL := "file://" + filepath.Join(t.TempDir(), "remote-bare")
-	runDoltCmdForBranchTracking(t, remoteDir, "remote", "add", "origin", remoteURL)
-	runDoltCmdForBranchTracking(t, remoteDir, "push", "origin", "main")
+	// The test server is a container that cannot see host paths, so the
+	// file:// remote lives in its /tmp. Build it from the store's main, then a
+	// cloned peer commits the marker and pushes it back.
+	peerDB := uniqueTestDBName(t)
+	remoteURL := "file:///tmp/" + peerDB + "_remote"
+	for _, q := range []string{
+		"CALL DOLT_ADD('-A')",
+		"CALL DOLT_COMMIT('--allow-empty', '-m', 'test: baseline')",
+	} {
+		if _, err := store.db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("store %q: %v", q, err)
+		}
+	}
 	if _, err := store.db.ExecContext(ctx, "CALL DOLT_REMOTE('add', 'origin', ?)", remoteURL); err != nil {
 		t.Fatalf("add remote via DOLT_REMOTE: %v", err)
 	}
+	if _, err := store.db.ExecContext(ctx, "CALL DOLT_PUSH('origin', 'main')"); err != nil {
+		t.Fatalf("push baseline to remote: %v", err)
+	}
+	if _, err := store.db.ExecContext(ctx, "CALL DOLT_CLONE(?, ?)", remoteURL, peerDB); err != nil {
+		t.Fatalf("clone peer database: %v", err)
+	}
+	t.Cleanup(func() {
+		dropCtx, dropCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer dropCancel()
+		if _, err := store.db.ExecContext(dropCtx, "DROP DATABASE IF EXISTS `"+peerDB+"`"); err != nil {
+			t.Errorf("drop peer database: %v", err)
+		}
+	})
+	peer, err := sql.Open("mysql", doltutil.ServerDSN{
+		Host: "127.0.0.1", Port: store.cfg.ServerPort, User: "root", Database: peerDB,
+	}.String())
+	if err != nil {
+		t.Fatalf("open peer connection: %v", err)
+	}
+	defer peer.Close()
+	peer.SetMaxOpenConns(1)
+	for _, q := range []string{
+		"CREATE TABLE branch_tracking_marker (id INT PRIMARY KEY, value TEXT)",
+		"INSERT INTO branch_tracking_marker VALUES (1, 'from remote')",
+		"CALL DOLT_ADD('.')",
+		"CALL DOLT_COMMIT('-Am', 'init: branch tracking marker')",
+		"CALL DOLT_PUSH('origin', 'main')",
+	} {
+		if _, err := peer.ExecContext(ctx, q); err != nil {
+			t.Fatalf("peer %q: %v", q, err)
+		}
+	}
+
 	store.remote = "origin"
 	store.branch = "main"
 
@@ -126,23 +150,5 @@ func TestPullWithAutoResolve_BranchTrackingFallbackSuccess(t *testing.T) {
 	}
 	if got != "from remote" {
 		t.Fatalf("pulled marker value = %q, want %q", got, "from remote")
-	}
-}
-
-func runDoltCmdForBranchTracking(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	cmd := exec.Command("dolt", args...)
-	cmd.Dir = dir
-	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("dolt %v failed in %s: %v\n%s", args, dir, err, output)
-	}
-}
-
-func runDoltSQLForBranchTracking(t *testing.T, dir, query string) {
-	t.Helper()
-	cmd := exec.Command("dolt", "sql", "-q", query)
-	cmd.Dir = dir
-	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("dolt sql failed in %s: %v\nQuery: %.200s...\n%s", dir, err, query, output)
 	}
 }
