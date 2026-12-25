@@ -1749,9 +1749,9 @@ func TestSearchIssues_ByTitle(t *testing.T) {
 	}
 }
 
-// TestSearchIssues_ByDescription verifies that DescriptionContains filter finds
-// issues by description text. Free-text search no longer scans descriptions
-// (hq-319 optimization) — use DescriptionContains for explicit description search.
+// TestSearchIssues_ByDescription verifies that free-text search matches the
+// words in the description (be-xwu), that the QueryPhrase form stays title-only,
+// and that the DescriptionContains filter finds issues by description text.
 func TestSearchIssues_ByDescription(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -1771,13 +1771,22 @@ func TestSearchIssues_ByDescription(t *testing.T) {
 		t.Fatalf("failed to create issue: %v", err)
 	}
 
-	// Free-text query should NOT match description-only content (hq-319).
+	// Free-text query matches each word in the description (be-xwu).
 	results, err := store.SearchIssues(ctx, "Special unique description", types.IssueFilter{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if len(results) != 1 {
+		t.Fatalf("free-text search should match description words (be-xwu), got %d results", len(results))
+	}
+
+	// The phrase form is title-only, so the description-only phrase matches nothing.
+	results, err = store.SearchIssues(ctx, "Special unique description", types.IssueFilter{QueryPhrase: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(results) != 0 {
-		t.Fatalf("free-text search should not scan descriptions (hq-319), got %d results", len(results))
+		t.Fatalf("phrase search should be title-only, got %d results", len(results))
 	}
 
 	// DescriptionContains filter should still find it.
