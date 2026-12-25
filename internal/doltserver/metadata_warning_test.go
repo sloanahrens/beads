@@ -45,12 +45,46 @@ func TestDeprecatedMetadataPortNoticeOncePerProcess(t *testing.T) {
 	}
 }
 
+// stubPortProbe makes port resolution report that nothing is listening, so
+// tests resolving fixture ports never depend on listeners elsewhere on the
+// host (such as an ssh forward on 5001). The original probe is restored at
+// cleanup; tests calling it must not run in parallel.
+func stubPortProbe(t *testing.T) {
+	t.Helper()
+	orig := probePort
+	probePort = func(string, int) bool { return false }
+	t.Cleanup(func() { probePort = orig })
+}
+
+// TestStubbedProbeKeepsDeadPortFileDespiteLiveMetadataPort pins the probe
+// seam: a real listener on the metadata.json port with a dead port file would
+// let metadata_json displace the port file, while the stub reports nothing
+// listening and the port file stands.
+func TestStubbedProbeKeepsDeadPortFileDespiteLiveMetadataPort(t *testing.T) {
+	isolateDoltConfig(t)
+	stubPortProbe(t)
+	beadsDir := t.TempDir()
+	_, livePort := startLiveListener(t)
+	writeMetadataPort(t, beadsDir, livePort)
+	if err := writePortFile(beadsDir, closedPort(t)); err != nil {
+		t.Fatal(err)
+	}
+	notice, _ := newTestNotice()
+
+	cfg := defaultConfig(beadsDir, notice)
+
+	if cfg.PortSource != PortSourcePortFile {
+		t.Fatalf("source=%q, want %q", cfg.PortSource, PortSourcePortFile)
+	}
+}
+
 // TestDeprecatedMetadataPortSilentWithPortFile pins that a workspace whose port
 // file is present stays silent even when metadata.json still carries the key.
 // The port file is not listening here, so the be-60t reconciliation also looks
 // at the metadata arm; the notice must stay silent on that look too.
 func TestDeprecatedMetadataPortSilentWithPortFile(t *testing.T) {
 	isolateDoltConfig(t)
+	stubPortProbe(t)
 	beadsDir := t.TempDir()
 	writeMetadataPort(t, beadsDir, 5001)
 	if err := writePortFile(beadsDir, 5002); err != nil {
@@ -112,6 +146,7 @@ func TestDeprecatedMetadataPortNoticeBySource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolateDoltConfig(t)
+			stubPortProbe(t)
 			beadsDir := t.TempDir()
 			if tt.env != "" {
 				t.Setenv("BEADS_DOLT_SERVER_PORT", tt.env)

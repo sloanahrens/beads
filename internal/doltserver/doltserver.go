@@ -500,6 +500,11 @@ func portAcceptsConnections(host string, port int) bool {
 	return true
 }
 
+// probePort is the liveness dial used by port resolution. Tests that resolve
+// fixed fixture ports on a host with unrelated listeners replace it through
+// stubPortProbe so they never dial real host ports; non-parallel tests only.
+var probePort = portAcceptsConnections
+
 // reclaimPort ensures an explicit (user-configured) port is available for use.
 // Only called for explicit ports (env var, config.yaml, metadata.json).
 // If the port is busy:
@@ -983,7 +988,7 @@ func liveAuthoritativePort(beadsDir, host string) (int, PortSource, bool) {
 			continue
 		}
 		port, ok := src.resolve(beadsDir)
-		if !ok || !portAcceptsConnections(host, port) {
+		if !ok || !probePort(host, port) {
 			continue
 		}
 		return port, src.source, true
@@ -1055,7 +1060,7 @@ func defaultConfig(beadsDir string, notice *metadataPortNotice) *Config {
 	// live listener, the live configured port wins. When no configured port
 	// is live, the port file keeps its place: with nothing to prefer, the
 	// entry is still the best guess, and auto-start is free to reuse it.
-	if cfg.PortSource == PortSourcePortFile && !portAcceptsConnections(cfg.Host, cfg.Port) {
+	if cfg.PortSource == PortSourcePortFile && !probePort(cfg.Host, cfg.Port) {
 		if port, source, ok := liveAuthoritativePort(beadsDir, cfg.Host); ok {
 			cfg.Port = port
 			cfg.PortSource = source

@@ -81,6 +81,7 @@ func TestClearAmbientDoltEnv(t *testing.T) {
 // config.yaml > Beads config.yaml > metadata.json (GH#4511).
 func TestDefaultConfigPrecedenceChain(t *testing.T) {
 	clearAmbientDoltEnv(t)
+	stubPortProbe(t)
 
 	beadsDir := t.TempDir()
 
@@ -146,6 +147,7 @@ func TestDefaultConfigPrecedenceChain(t *testing.T) {
 // user's behalf, explicitly asserted the port).
 func TestDefaultConfigPortSource(t *testing.T) {
 	clearAmbientDoltEnv(t)
+	stubPortProbe(t)
 
 	beadsDir := t.TempDir()
 
