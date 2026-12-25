@@ -14,12 +14,21 @@ var workspaceEnvVars = []string{"BEADS_DIR", "BEADS_DB", "BD_DB"}
 // restores it, so an in-process init test must call this first: otherwise it
 // inherits the value an earlier test left in the process. A test that sets
 // BEADS_DIR on purpose sets it after this call.
+//
+// Cobra keeps flag values across rootCmd.Execute calls, so cleanup also puts
+// every flag in the command tree back to its default. Without that, a test
+// that sets --contributor leaves it set for the init tests that run after it.
 func isolateInitCommand(t *testing.T) {
 	t.Helper()
 	for _, key := range workspaceEnvVars {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
+	t.Cleanup(func() {
+		if err := resetCommandTreeFlags(rootCmd); err != nil {
+			t.Errorf("reset command flags: %v", err)
+		}
+	})
 }
 
 // TestIsolateInitCommandRestoresWorkspaceEnv checks that a subtest that
@@ -50,5 +59,29 @@ func TestIsolateInitCommandRestoresWorkspaceEnv(t *testing.T) {
 	}
 	if v, ok := os.LookupEnv("BD_DB"); ok {
 		t.Errorf("BD_DB after the subtest = %q, want it still unset", v)
+	}
+}
+
+// TestIsolateInitCommandResetsInitFlags checks that a subtest which sets an
+// initCmd flag leaves it at its default and not Changed, so the next in-process
+// init run does not inherit the value. It goes red if isolateInitCommand stops
+// resetting the command tree's flags at cleanup.
+func TestIsolateInitCommandResetsInitFlags(t *testing.T) {
+	t.Run("subtest sets the contributor flag", func(t *testing.T) {
+		isolateInitCommand(t)
+		if err := initCmd.Flags().Set("contributor", "true"); err != nil {
+			t.Fatalf("set --contributor: %v", err)
+		}
+	})
+
+	flag := initCmd.Flags().Lookup("contributor")
+	if flag == nil {
+		t.Fatal("initCmd has no --contributor flag")
+	}
+	if got := flag.Value.String(); got != flag.DefValue {
+		t.Errorf("--contributor after the subtest = %q, want default %q", got, flag.DefValue)
+	}
+	if flag.Changed {
+		t.Error("--contributor still marked Changed after the subtest")
 	}
 }

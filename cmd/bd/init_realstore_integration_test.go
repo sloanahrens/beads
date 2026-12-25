@@ -450,6 +450,9 @@ func TestInitPromptExistingRole(t *testing.T) {
 
 func TestInitContributorSetsBeadsRoleContributor(t *testing.T) {
 	isolateInitCommand(t)
+	// The wizard needs interactive mode. Stdin here is a pipe, which would
+	// otherwise make isNonInteractiveInit report non-interactive.
+	t.Setenv("BD_NON_INTERACTIVE", "0")
 	skipIfNoDolt(t)
 
 	origDBPath := dbPath
