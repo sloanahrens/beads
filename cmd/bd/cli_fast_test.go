@@ -405,6 +405,14 @@ func TestResetCommandFlagsRestoresDefaults(t *testing.T) {
 // (init_realstore_integration_test.go).
 func initCLITestDatabase(t *testing.T, dir, dbName string) {
 	t.Helper()
+	if err := runCLITestInit(dir, dbName); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// runCLITestInit is initCLITestDatabase without t: its error carries the command's
+// combined output, for callers that cannot call t.Fatal (the shared template build).
+func runCLITestInit(dir, dbName string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), cliTestInitTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, testBD, "init",
@@ -417,11 +425,12 @@ func initCLITestDatabase(t *testing.T, dir, dbName string) {
 	cmd.Env = withoutWorkspaceEnv(os.Environ())
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
-		t.Fatalf("bd init for database %s did not finish within %v\n%s", dbName, cliTestInitTimeout, out)
+		return fmt.Errorf("bd init for database %s did not finish within %v\n%s", dbName, cliTestInitTimeout, out)
 	}
 	if err != nil {
-		t.Fatalf("bd init for database %s failed: %v\n%s", dbName, err, out)
+		return fmt.Errorf("bd init for database %s failed: %v\n%s", dbName, err, out)
 	}
+	return nil
 }
 
 // TestUniqueCLITestDatabaseName checks the name rules without a Dolt server:
