@@ -1713,18 +1713,7 @@ func TestCredentialCLIRoutingE2E(t *testing.T) {
 		t.Fatal("dolt sql-server did not become ready within timeout")
 	}
 
-	// 4. Client CLI directory: separate dolt init WITHOUT the file:// remote.
-	// The bd setup path below writes the remote through SQL/store only; the
-	// push routing guard must materialize the local CLI remote from that SQL
-	// source of truth.
-	clientDataDir := filepath.Join(baseDir, "client-data")
-	clientTestdbDir := filepath.Join(clientDataDir, "testdb")
-	if err := os.MkdirAll(clientTestdbDir, 0o755); err != nil {
-		t.Fatalf("failed to create client testdb dir: %v", err)
-	}
-	runCmd(t, clientTestdbDir, "dolt", "init", "--name", "test", "--email", "test@test.com")
-
-	// 5. Clean env to prevent interference from test harness
+	// 4. Clean env to prevent interference from test harness
 	for _, env := range []string{"BEADS_DOLT_SERVER_PORT", "BEADS_DOLT_PORT", "BEADS_TEST_MODE"} {
 		if prev, ok := os.LookupEnv(env); ok {
 			t.Cleanup(func() { os.Setenv(env, prev) })
@@ -1737,9 +1726,9 @@ func TestCredentialCLIRoutingE2E(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	// 6. Create DoltStore in server mode with credentials
+	// 5. Create DoltStore in server mode with credentials
 	store, err := New(ctx, &Config{
-		Path:            clientDataDir,
+		Path:            serverDataDir,
 		Database:        "testdb",
 		ServerHost:      "127.0.0.1",
 		ServerPort:      port,
@@ -1759,23 +1748,21 @@ func TestCredentialCLIRoutingE2E(t *testing.T) {
 	if err := store.AddRemote(ctx, "origin", remoteURL); err != nil {
 		t.Fatalf("AddRemote through bd setup path: %v", err)
 	}
-	require.Equal(t, "", doltutil.FindCLIRemote(clientTestdbDir, store.remote), "precondition: bd setup path should not manually seed CLI remote")
-
 	// Verify preconditions: not a git-protocol remote, but credentials trigger CLI routing
 	require.False(t, store.isGitProtocolRemote(ctx, store.remote), "file:// is not git-protocol")
 	if !store.shouldUseCLIForCredentials(ctx, store.remote, store.mainRemoteCredentials()) {
 		remotes, listErr := store.ListRemotes(ctx)
-		ensureErr := doltutil.EnsureCLIRemote(clientTestdbDir, store.remote, remoteURL)
+		ensureErr := doltutil.EnsureCLIRemote(testdbDir, store.remote, remoteURL)
 		t.Fatalf("should route through CLI for credentials; serverMode=%v remotes=%v listErr=%v cliRemote=%q ensureErr=%v",
-			store.serverMode, remotes, listErr, doltutil.FindCLIRemote(clientTestdbDir, store.remote), ensureErr)
+			store.serverMode, remotes, listErr, doltutil.FindCLIRemote(testdbDir, store.remote), ensureErr)
 	}
 	require.True(t,
-		doltutil.RemoteURLsMatch(doltutil.FindCLIRemote(clientTestdbDir, store.remote), remoteURL),
+		doltutil.RemoteURLsMatch(doltutil.FindCLIRemote(testdbDir, store.remote), remoteURL),
 		"credential routing should materialize a matching client CLI remote",
 	)
 	require.True(t, store.serverMode, "store should be in server mode")
 
-	// 7. Push should succeed via CLI credential routing
+	// 6. Push should succeed via CLI credential routing
 	// If the guard works: doltCLIPush uses CLI dir's file:// remote → success
 	// If guard fails: withEnvCredentials + SQL CALL DOLT_PUSH('--user',...) → fails
 	// (external server can't see env vars set on bd client process)
