@@ -1,12 +1,13 @@
-//go:build integration
+//go:build integration && cgo
 
 // Tests for the MIGRATION-FREEZE write gate (dc-6jaq): bd write commands must
 // refuse to run while a MIGRATION-FREEZE sentinel sits at the town root, the
 // same gate the gt CLI already applies to gt mail send/nudge/sling/assign.
 //
-// This file MUST NOT carry a cgo build tag: it exercises the default sqlite
-// backend via a bd binary built with the gms_pure_go tag (mirrors
-// update_multi_id_exit_test.go's convention).
+// This file carries the cgo tag because each workspace is initialized through
+// serverInitArgs, which needs the shared test Dolt server that TestMain starts
+// under cgo. The bd binary under test is still built with the gms_pure_go tag
+// by buildBDForInitTests; only the test process needs cgo.
 
 package main
 
@@ -21,8 +22,10 @@ import (
 )
 
 // migrationFreezeEnv returns a hermetic environment for bd subprocess runs:
-// no inherited BEADS_* variables, HOME pinned to the test dir, metrics and
-// daemons disabled.
+// no inherited BEADS_* or GT_* variables, HOME pinned to the test dir, metrics
+// and daemons disabled, and the shared test Dolt server environment layered
+// back on (sharedServerEnvExtras), since the stripped variables included the
+// server opt-in.
 func migrationFreezeEnv(dir string) []string {
 	var env []string
 	for _, e := range os.Environ() {
@@ -31,13 +34,14 @@ func migrationFreezeEnv(dir string) []string {
 		}
 		env = append(env, e)
 	}
-	return append(env,
+	env = append(env,
 		"HOME="+dir,
 		"USERPROFILE="+dir,
 		"BD_NON_INTERACTIVE=1",
 		"BEADS_NO_DAEMON=1",
 		"BEADS_DOLT_AUTO_START=0",
 	)
+	return append(env, sharedServerEnvExtras()...)
 }
 
 // runBDMigrationFreeze runs the bd binary and returns stdout, stderr, and the
@@ -69,8 +73,9 @@ func runBDMigrationFreezeWithEnv(t *testing.T, bd, dir string, extraEnv []string
 	return outBuf.String(), errBuf.String(), 0
 }
 
-// setupMigrationFreezeWorkspace builds bd and initializes a fresh sqlite-
-// backed database in a temp dir that also carries mayor/town.json, so the
+// setupMigrationFreezeWorkspace builds bd and initializes a fresh database on
+// the shared test Dolt server (serverInitArgs gives it a database of its own,
+// dropped on cleanup) in a temp dir that also carries mayor/town.json, so the
 // same directory doubles as a bd workspace and a fake town root — findTownRoot
 // finds it at walk-up distance 0.
 func setupMigrationFreezeWorkspace(t *testing.T) (bd, dir string) {
@@ -87,8 +92,8 @@ func setupMigrationFreezeWorkspace(t *testing.T) (bd, dir string) {
 		t.Fatalf("writing mayor/town.json: %v", err)
 	}
 
-	stdout, stderr, code := runBDMigrationFreeze(t, bd, dir,
-		"init", "--prefix", "test", "--quiet", "--non-interactive", "--skip-hooks", "--skip-agents")
+	initArgs := append([]string{"init", "--prefix", "test", "--quiet", "--non-interactive", "--skip-hooks", "--skip-agents"}, serverInitArgs(t)...)
+	stdout, stderr, code := runBDMigrationFreeze(t, bd, dir, initArgs...)
 	if code != 0 {
 		t.Fatalf("bd init failed (exit %d):\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
