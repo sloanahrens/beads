@@ -60,6 +60,8 @@ func TestSchemaInitLogEntryState(t *testing.T) {
 		{"unwritable log warns and does not fail the call", "no-dir", expectEntryMissing, "", "warning: BD_SCHEMA_INIT_LOG: open "},
 		{"unreadable entry state warns and writes an unreadable line", "", expectEntryUnreadable, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: probing database"},
 		{"session off the database warns and writes an unreadable line", "", expectEntryOffDatabase, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: session is not on database"},
+		{"database read fails warns and writes an unreadable line", "", expectEntryDatabaseFails, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: reading current database"},
+		{"version read fails warns and writes an unreadable line", "", expectEntryVersionFails, schemaInitEntryUnreadable, "warning: BD_SCHEMA_INIT_LOG: entry state unreadable: reading schema_migrations version: version read failed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,6 +144,22 @@ func expectEntryUnreadable(mock sqlmock.Sqlmock) {
 func expectEntryOffDatabase(mock sqlmock.Sqlmock) {
 	expectEntryExists(mock, 1)
 	expectCurrentDatabase(mock, "other")
+}
+
+// expectEntryDatabaseFails mocks an existing database whose session cannot read
+// its current database name.
+func expectEntryDatabaseFails(mock sqlmock.Sqlmock) {
+	expectEntryExists(mock, 1)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT DATABASE()")).WillReturnError(errors.New("database read failed"))
+}
+
+// expectEntryVersionFails mocks an entry read on a session on the database whose
+// version query fails.
+func expectEntryVersionFails(mock sqlmock.Sqlmock) {
+	expectEntryExists(mock, 1)
+	expectCurrentDatabase(mock, "testdb")
+	expectCursorProbe(mock, "schema_migrations", true)
+	mock.ExpectQuery(maxVersionQuery).WillReturnError(errors.New("version read failed"))
 }
 
 func expectEntryExists(mock sqlmock.Sqlmock, exists int) {
