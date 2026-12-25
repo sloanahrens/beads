@@ -38,9 +38,7 @@ import (
 // sharing a Dolt server (either intentionally or via port collision).
 func setupTwoProjectStores(t *testing.T, prefixA, prefixB string) (storeA, storeB *DoltStore, cleanup func()) {
 	t.Helper()
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	port := isolatedDoltPort(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
@@ -62,6 +60,7 @@ func setupTwoProjectStores(t *testing.T, prefixA, prefixB string) (storeA, store
 		Path:            tmpDirA,
 		CommitterName:   "project-a",
 		CommitterEmail:  "a@test.com",
+		ServerPort:      port,
 		Database:        dbNameA,
 		CreateIfMissing: true,
 	}
@@ -69,6 +68,7 @@ func setupTwoProjectStores(t *testing.T, prefixA, prefixB string) (storeA, store
 		Path:            tmpDirB,
 		CommitterName:   "project-b",
 		CommitterEmail:  "b@test.com",
+		ServerPort:      port,
 		Database:        dbNameB,
 		CreateIfMissing: true,
 	}
@@ -206,9 +206,7 @@ func TestCrossProject_ReadIsolation_DifferentPrefixes(t *testing.T) {
 // =============================================================================
 
 func TestCrossProject_PortCollision_SameDatabase(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	port := isolatedDoltPort(t)
 
 	ctx, cancel := concurrentTestContext(t)
 	defer cancel()
@@ -229,6 +227,7 @@ func TestCrossProject_PortCollision_SameDatabase(t *testing.T) {
 		Path:            tmpDirA,
 		CommitterName:   "project-a",
 		CommitterEmail:  "a@test.com",
+		ServerPort:      port,
 		Database:        sharedDB,
 		CreateIfMissing: true,
 	}
@@ -236,6 +235,7 @@ func TestCrossProject_PortCollision_SameDatabase(t *testing.T) {
 		Path:            tmpDirB,
 		CommitterName:   "project-b",
 		CommitterEmail:  "b@test.com",
+		ServerPort:      port,
 		Database:        sharedDB,
 		CreateIfMissing: true,
 	}
@@ -710,10 +710,12 @@ type identityTestFixture struct {
 	tmpDir   string
 	beadsDir string
 	dbName   string
+	port     int
 }
 
 func newIdentityTestFixture(t *testing.T, namePrefix string) *identityTestFixture {
 	t.Helper()
+	port := isolatedDoltPort(t)
 	tmpDir, err := os.MkdirTemp("", "dolt-identity-"+namePrefix+"-*")
 	if err != nil {
 		t.Fatalf("mkdir temp: %v", err)
@@ -728,6 +730,7 @@ func newIdentityTestFixture(t *testing.T, namePrefix string) *identityTestFixtur
 		tmpDir:   tmpDir,
 		beadsDir: beadsDir,
 		dbName:   uniqueTestDBName(t),
+		port:     port,
 	}
 }
 
@@ -745,18 +748,15 @@ func (f *identityTestFixture) config() *Config {
 		CommitterName:   "test",
 		CommitterEmail:  "test@test.com",
 		Database:        f.dbName,
+		ServerPort:      f.port,
 		CreateIfMissing: true,
 	}
 }
 
 func TestCrossProject_IdentityCheck_ExistingDatabase_ForeignRejected(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "foreign")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "foreign")
 	ownerID := "11111111-1111-1111-1111-111111111111"
 	f.saveLocalProjectID(t, ownerID)
 
@@ -794,13 +794,9 @@ func TestCrossProject_IdentityCheck_ExistingDatabase_ForeignRejected(t *testing.
 // This must keep succeeding — the fix must not turn ordinary reconnects
 // (e.g. a second `bd` invocation against the same project) into failures.
 func TestCrossProject_IdentityCheck_ExistingDatabase_MatchingSucceeds(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "matching")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "matching")
 	projectID := "55555555-5555-5555-5555-555555555555"
 	f.saveLocalProjectID(t, projectID)
 
@@ -822,13 +818,9 @@ func TestCrossProject_IdentityCheck_ExistingDatabase_MatchingSucceeds(t *testing
 }
 
 func TestCrossProject_IdentityCheck_NewDatabase_Succeeds(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "new")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "new")
 	f.saveLocalProjectID(t, "33333333-3333-3333-3333-333333333333")
 
 	store, err := New(ctx, f.config())
@@ -843,13 +835,9 @@ func TestCrossProject_IdentityCheck_NewDatabase_Succeeds(t *testing.T) {
 // metadata.json at all (localID == ""): this must not be turned into a hard
 // failure by the CreateIfMissing:true/dbAlreadyExisted gate.
 func TestCrossProject_IdentityCheck_SoftSkip_NoLocalMetadata(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "nolocal")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "nolocal")
 
 	ownerStore, err := New(ctx, f.config())
 	if err != nil {
@@ -876,13 +864,9 @@ func TestCrossProject_IdentityCheck_SoftSkip_NoLocalMetadata(t *testing.T) {
 // either — only a database that records a DIFFERENT non-empty _project_id is
 // rejected.
 func TestCrossProject_IdentityCheck_SoftSkip_EmptyDBProjectID(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "emptydb")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "emptydb")
 
 	// Create the database but never seed _project_id — simulating an
 	// old-style database from before GH#2372.
@@ -913,13 +897,9 @@ func TestCrossProject_IdentityCheck_SoftSkip_EmptyDBProjectID(t *testing.T) {
 // reconciliation flow — this test exists so that change has to update this
 // assertion, not just delete a condition.
 func TestCrossProject_IdentityCheck_Gateway_SkipsVerification(t *testing.T) {
-	skipIfNoDolt(t)
-	acquireTestSlot()
-	t.Cleanup(releaseTestSlot)
+	f := newIdentityTestFixture(t, "gateway")
 	ctx, cancel := testContext(t)
 	defer cancel()
-
-	f := newIdentityTestFixture(t, "gateway")
 	ownerID := "77777777-7777-7777-7777-777777777777"
 	f.saveLocalProjectID(t, ownerID)
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -126,6 +127,31 @@ func skipIfNoServer(t *testing.T) {
 	t.Cleanup(releaseTestSlot)
 }
 
+// isolatedDoltPort starts a Dolt container for this test alone and returns its
+// host port, so a test that creates databases never uses the shared suite
+// server. The container is terminated when the test finishes.
+func isolatedDoltPort(t *testing.T) int {
+	t.Helper()
+	ctr := testutil.StartIsolatedDoltContainerHandle(t)
+	if ctr == nil {
+		t.Fatal("isolated Dolt container returned no handle")
+	}
+	port, err := strconv.Atoi(ctr.Port)
+	if err != nil {
+		t.Fatalf("parse isolated container port %q: %v", ctr.Port, err)
+	}
+	return port
+}
+
+// TestIsolatedDoltPortIsNotShared pins that isolatedDoltPort serves a port
+// distinct from the suite's shared server, never testServerPort.
+func TestIsolatedDoltPortIsNotShared(t *testing.T) {
+	port := isolatedDoltPort(t)
+	if port <= 0 || port == testServerPort {
+		t.Fatalf("isolatedDoltPort = %d, want its own server port, not shared %d", port, testServerPort)
+	}
+}
+
 // --- Guard tests ---
 
 // TestCreateGuard_MissingDB_DefaultConfig verifies that opening a store
@@ -165,18 +191,18 @@ func TestCreateGuard_MissingDB_DefaultConfig(t *testing.T) {
 // a new database when CreateIfMissing=true. This ensures the fix doesn't
 // break the init flow.
 func TestCreateGuard_MissingDB_CreateIfMissing(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
-	dbName := fmt.Sprintf("test_guard_create_%d", testServerPort)
+	dbName := fmt.Sprintf("test_guard_create_%d", port)
 
-	assertDatabaseNotExists(t, testServerPort, dbName)
-	t.Cleanup(func() { dropTestDatabase(t, testServerPort, dbName) })
+	assertDatabaseNotExists(t, port, dbName)
+	t.Cleanup(func() { dropTestDatabase(t, port, dbName) })
 
 	cfg := &Config{
 		Path:            t.TempDir(),
 		ServerHost:      "127.0.0.1",
-		ServerPort:      testServerPort,
+		ServerPort:      port,
 		Database:        dbName,
 		MaxOpenConns:    1,
 		CreateIfMissing: true,
@@ -188,24 +214,24 @@ func TestCreateGuard_MissingDB_CreateIfMissing(t *testing.T) {
 	}
 	defer store.Close()
 
-	assertDatabaseExists(t, testServerPort, dbName)
+	assertDatabaseExists(t, port, dbName)
 }
 
 // TestCreateGuard_ExistingDB_NoFlag verifies that opening an EXISTING database
 // succeeds even when CreateIfMissing=false. Normal happy path.
 func TestCreateGuard_ExistingDB_NoFlag(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
-	dbName := fmt.Sprintf("test_guard_existing_%d", testServerPort)
+	dbName := fmt.Sprintf("test_guard_existing_%d", port)
 
-	createTestDatabase(t, testServerPort, dbName)
-	t.Cleanup(func() { dropTestDatabase(t, testServerPort, dbName) })
+	createTestDatabase(t, port, dbName)
+	t.Cleanup(func() { dropTestDatabase(t, port, dbName) })
 
 	cfg := &Config{
 		Path:         t.TempDir(),
 		ServerHost:   "127.0.0.1",
-		ServerPort:   testServerPort,
+		ServerPort:   port,
 		Database:     dbName,
 		MaxOpenConns: 1,
 	}
@@ -222,22 +248,22 @@ func TestCreateGuard_ExistingDB_NoFlag(t *testing.T) {
 // directory as a side effect. Only explicit init/bootstrap-style flows should
 // create local filesystem state.
 func TestCreateGuard_ExistingDB_DoesNotCreateMissingBeadsDir(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
 	baseDir := t.TempDir()
 	beadsDir := filepath.Join(baseDir, ".beads")
 	dbPath := filepath.Join(beadsDir, "dolt")
-	dbName := fmt.Sprintf("test_guard_missing_beads_%d", testServerPort)
+	dbName := fmt.Sprintf("test_guard_missing_beads_%d", port)
 
-	createTestDatabase(t, testServerPort, dbName)
-	t.Cleanup(func() { dropTestDatabase(t, testServerPort, dbName) })
+	createTestDatabase(t, port, dbName)
+	t.Cleanup(func() { dropTestDatabase(t, port, dbName) })
 
 	cfg := &Config{
 		Path:         dbPath,
 		BeadsDir:     beadsDir,
 		ServerHost:   "127.0.0.1",
-		ServerPort:   testServerPort,
+		ServerPort:   port,
 		Database:     dbName,
 		MaxOpenConns: 1,
 	}
@@ -262,19 +288,19 @@ func TestCreateGuard_ExistingDB_DoesNotCreateMissingBeadsDir(t *testing.T) {
 // TestCreateGuard_ExistingDB_WithData verifies that data is preserved when
 // reconnecting to an existing database. Simulates server restart scenario.
 func TestCreateGuard_ExistingDB_WithData(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
-	dbName := fmt.Sprintf("test_guard_data_%d", testServerPort)
+	dbName := fmt.Sprintf("test_guard_data_%d", port)
 
-	createTestDatabase(t, testServerPort, dbName)
-	t.Cleanup(func() { dropTestDatabase(t, testServerPort, dbName) })
+	createTestDatabase(t, port, dbName)
+	t.Cleanup(func() { dropTestDatabase(t, port, dbName) })
 
 	// First connection: create store and write data
 	store1, err := New(ctx, &Config{
 		Path:            t.TempDir(),
 		ServerHost:      "127.0.0.1",
-		ServerPort:      testServerPort,
+		ServerPort:      port,
 		Database:        dbName,
 		MaxOpenConns:    1,
 		CreateIfMissing: true, // init path
@@ -292,7 +318,7 @@ func TestCreateGuard_ExistingDB_WithData(t *testing.T) {
 	store2, err := New(ctx, &Config{
 		Path:         t.TempDir(),
 		ServerHost:   "127.0.0.1",
-		ServerPort:   testServerPort,
+		ServerPort:   port,
 		Database:     dbName,
 		MaxOpenConns: 1,
 	})
@@ -346,23 +372,23 @@ func TestCreateGuard_ReadOnly_MissingDB(t *testing.T) {
 // naming: "beads_vulcan-clean"). A similar-named database must not cause a
 // false positive.
 func TestCreateGuard_UnderscoreInName(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
 	// Create a database with a name that would match if _ is treated as wildcard
-	similarName := fmt.Sprintf("test1guard1underscore1%d", testServerPort)
-	targetName := fmt.Sprintf("test_guard_underscore_%d", testServerPort)
+	similarName := fmt.Sprintf("test1guard1underscore1%d", port)
+	targetName := fmt.Sprintf("test_guard_underscore_%d", port)
 
-	createTestDatabase(t, testServerPort, similarName)
-	t.Cleanup(func() { dropTestDatabase(t, testServerPort, similarName) })
+	createTestDatabase(t, port, similarName)
+	t.Cleanup(func() { dropTestDatabase(t, port, similarName) })
 
 	// Target database does NOT exist — only the similar-named one does
-	assertDatabaseNotExists(t, testServerPort, targetName)
+	assertDatabaseNotExists(t, port, targetName)
 
 	cfg := &Config{
 		Path:         t.TempDir(),
 		ServerHost:   "127.0.0.1",
-		ServerPort:   testServerPort,
+		ServerPort:   port,
 		Database:     targetName,
 		MaxOpenConns: 1,
 	}
@@ -382,16 +408,16 @@ func TestCreateGuard_UnderscoreInName(t *testing.T) {
 // correctly identifies the target. Uses CreateIfMissing=true because this
 // test focuses on the existence check accuracy, not the guard itself.
 func TestCreateGuard_UnderscoreBothExist(t *testing.T) {
-	skipIfNoServer(t)
+	port := isolatedDoltPort(t)
 
 	ctx := context.Background()
-	similarName := fmt.Sprintf("test1guard1both1%d", testServerPort)
-	targetName := fmt.Sprintf("test_guard_both_%d", testServerPort)
+	similarName := fmt.Sprintf("test1guard1both1%d", port)
+	targetName := fmt.Sprintf("test_guard_both_%d", port)
 
-	createTestDatabase(t, testServerPort, similarName)
+	createTestDatabase(t, port, similarName)
 	t.Cleanup(func() {
-		dropTestDatabase(t, testServerPort, similarName)
-		dropTestDatabase(t, testServerPort, targetName)
+		dropTestDatabase(t, port, similarName)
+		dropTestDatabase(t, port, targetName)
 	})
 
 	// Open targetName with CreateIfMissing — this tests that the LIKE escaping
@@ -400,7 +426,7 @@ func TestCreateGuard_UnderscoreBothExist(t *testing.T) {
 	cfg := &Config{
 		Path:            t.TempDir(),
 		ServerHost:      "127.0.0.1",
-		ServerPort:      testServerPort,
+		ServerPort:      port,
 		Database:        targetName,
 		MaxOpenConns:    1,
 		CreateIfMissing: true,
