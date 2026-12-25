@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/steveyegge/beads/internal/storage/doltutil"
@@ -34,12 +35,8 @@ func TestBaselineClonePushPullMatchesMigration(t *testing.T) {
 	// migration-built one, across independent histories too.
 	t.Parallel()
 	testutil.RequireDoltContainer(t)
-	ctx := context.Background()
-	if dl, ok := t.Deadline(); ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, dl)
-		defer cancel()
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
 	var suffix [4]byte
 	_, err := rand.Read(suffix[:])
 	check(t, "setup: unique suffix", "", err)
@@ -57,7 +54,11 @@ func TestBaselineClonePushPullMatchesMigration(t *testing.T) {
 	remoteA := "file:///tmp/" + tag + "_remote_a"
 	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: add remote", "CALL DOLT_REMOTE('add', 'origin', ?)", remoteA)
 	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: initial push", "CALL DOLT_PUSH('origin', 'main')")
-	t.Cleanup(func() { dropDatabase(t, admin, cloneDB) })
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		dropDatabase(t, ctx, admin, cloneDB)
+	})
 	doltCall(t, ctx, connA, baselineDB, "property 1: clone A: DOLT_CLONE", "CALL DOLT_CLONE(?, ?)", remoteA, cloneDB)
 	connClone := openDoltConn(t, ctx, cloneDB)
 	_, err = connA.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('a-side', 'issue a-side', '', '', '', '')")
@@ -85,24 +86,16 @@ func TestBaselineClonePushPullMatchesMigration(t *testing.T) {
 	if n := countQuery(t, ctx, connClone, cloneDB, "property 1: merge result", "SELECT COUNT(*) FROM issues WHERE id IN (?, ?)", "a-side", "clone-side"); n != 2 {
 		fatalf(t, "property 1: merge result", cloneDB, "merged issue count = %d, want 2", n)
 	}
-	// Property 2: independent A pulls migration-built B, compared with B1 pulling B.
+	// Property 2: independent A and migration-built B1 both pull migration-built B; each is refused as unrelated histories.
 	remoteB := "file:///tmp/" + tag + "_remote_b"
 	doltCall(t, ctx, connB, migrationDB, "property 2: migration B: add remote", "CALL DOLT_REMOTE('add', 'origin', ?)", remoteB)
-	_, err = connB.ExecContext(ctx, "INSERT INTO issues (id, title, description, design, acceptance_criteria, notes) VALUES ('b-side', 'issue b-side', '', '', '', '')")
-	check(t, "property 2: write issue on B", migrationDB, err)
-	doltCall(t, ctx, connB, migrationDB, "property 2: commit issue on B: add", "CALL DOLT_ADD('-A')")
-	doltCall(t, ctx, connB, migrationDB, "property 2: commit issue on B: commit", "CALL DOLT_COMMIT('-m', 'test: issue on migration B')")
 	doltCall(t, ctx, connB, migrationDB, "property 2: migration B: push", "CALL DOLT_PUSH('origin', 'main')")
 	_, err = MigrateUp(ctx, connB1)
 	check(t, "build migration B1: MigrateUp", otherDB, err)
 	doltCall(t, ctx, connA, baselineDB, "property 2: baseline A: add peer remote", "CALL DOLT_REMOTE('add', 'peer', ?)", remoteB)
 	doltCall(t, ctx, connB1, otherDB, "property 2: migration B1: add peer remote", "CALL DOLT_REMOTE('add', 'peer', ?)", remoteB)
-	outA := pullOutcome(t, ctx, connA, baselineDB, "property 2: baseline A pulls B")
-	outB1 := pullOutcome(t, ctx, connB1, otherDB, "property 2: migration B1 pulls B")
-	if outA != outB1 {
-		fatalf(t, "property 2: differential pull", baselineDB+" vs "+otherDB,
-			"pulling migration-built %s ended %s for baseline-built %s, but %s for migration-built %s", migrationDB, outA, baselineDB, outB1, otherDB)
-	}
+	requireUnrelatedPull(t, ctx, connA, baselineDB, "property 2: baseline A pulls B")
+	requireUnrelatedPull(t, ctx, connB1, otherDB, "property 2: migration B1 pulls B")
 }
 func fatalf(t *testing.T, step, db, format string, args ...any) {
 	t.Helper()
@@ -131,8 +124,8 @@ func openDoltConn(t *testing.T, ctx context.Context, database string) *sql.Conn 
 	check(t, "setup: connect", database, conn.PingContext(ctx))
 	return conn
 }
-func dropDatabase(t *testing.T, admin *sql.Conn, name string) {
-	if _, err := admin.ExecContext(context.Background(), "DROP DATABASE IF EXISTS `"+name+"`"); err != nil {
+func dropDatabase(t *testing.T, ctx context.Context, admin *sql.Conn, name string) {
+	if _, err := admin.ExecContext(ctx, "DROP DATABASE IF EXISTS `"+name+"`"); err != nil {
 		t.Logf("cleanup (database %q): DROP DATABASE: %v", name, err)
 	}
 }
@@ -140,7 +133,11 @@ func newDatabase(t *testing.T, ctx context.Context, admin *sql.Conn, name string
 	t.Helper()
 	_, err := admin.ExecContext(ctx, "CREATE DATABASE `"+name+"`")
 	check(t, "setup: create database", name, err)
-	t.Cleanup(func() { dropDatabase(t, admin, name) })
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		dropDatabase(t, ctx, admin, name)
+	})
 	return openDoltConn(t, ctx, name)
 }
 func buildBaselineDatabase(t *testing.T, ctx context.Context, conn *sql.Conn, db string) {
@@ -174,28 +171,27 @@ func countQuery(t *testing.T, ctx context.Context, conn *sql.Conn, db, step, que
 	check(t, step, db, conn.QueryRowContext(ctx, query, args...).Scan(&n))
 	return n
 }
-func pullOutcome(t *testing.T, ctx context.Context, conn *sql.Conn, db, step string) string {
+
+// requireUnrelatedPull pulls peer/main into a database that shares no commit
+// with it, and fails unless the pull is refused as unrelated histories and
+// HEAD stays where it was.
+func requireUnrelatedPull(t *testing.T, ctx context.Context, conn *sql.Conn, db, step string) {
 	t.Helper()
 	head := func() string {
 		var h string
 		check(t, step, db, conn.QueryRowContext(ctx, "SELECT HASHOF('HEAD')").Scan(&h))
 		return h
 	}
-	beforeHead, beforeIssues := head(), countQuery(t, ctx, conn, db, step, "SELECT COUNT(*) FROM issues")
+	before := head()
 	_, pullErr := CallReturningRow(ctx, conn, "CALL DOLT_PULL('peer', 'main')")
-	if pullErr != nil {
-		msg := strings.ToLower(pullErr.Error())
-		if !strings.Contains(msg, "no common ancestor") && !strings.Contains(msg, "can't find common ancestor") && !strings.Contains(msg, "cannot find common ancestor") {
-			fatalf(t, step, db, "pull failed: %v", pullErr)
-		}
-		return "unrelated-history"
+	if pullErr == nil {
+		fatalf(t, step, db, "pull succeeded, want it refused as unrelated histories")
 	}
-	if n := countQuery(t, ctx, conn, db, step, "SELECT COUNT(*) FROM issues WHERE id = ?", "b-side"); n != 1 {
-		fatalf(t, step, db, "pulled b-side issue row count = %d, want 1", n)
+	msg := strings.ToLower(pullErr.Error())
+	if !strings.Contains(msg, "no common ancestor") && !strings.Contains(msg, "can't find common ancestor") && !strings.Contains(msg, "cannot find common ancestor") {
+		fatalf(t, step, db, "pull failed: %v", pullErr)
 	}
-	afterHead, afterIssues := head(), countQuery(t, ctx, conn, db, step, "SELECT COUNT(*) FROM issues")
-	return fmt.Sprintf("merged headMoved=%t issuesDelta=%d dataConflicts=%d schemaConflicts=%d",
-		beforeHead != afterHead, afterIssues-beforeIssues,
-		countQuery(t, ctx, conn, db, step, "SELECT COUNT(*) FROM dolt_conflicts"),
-		countQuery(t, ctx, conn, db, step, "SELECT COUNT(*) FROM dolt_schema_conflicts"))
+	if after := head(); after != before {
+		fatalf(t, step, db, "HEAD moved from %s to %s on a refused pull", before, after)
+	}
 }
