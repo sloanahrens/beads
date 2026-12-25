@@ -19,7 +19,7 @@ Beads uses Dolt as its only storage backend: a version-controlled SQL database w
 The standalone `dolt` CLI runs the server and lets you work on the database with `dolt sql`. Install a specific version, not `releases/latest`; see [Which Dolt version to install](#which-dolt-version-to-install) for the version and why it is pinned.
 
 ```bash
-DOLT_VERSION=2.2.0   # see "Which Dolt version to install" below
+DOLT_VERSION=2.7.5   # see "Which Dolt version to install" below
 
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 arch=$(uname -m | sed -e 's/^x86_64$/amd64/' -e 's/^aarch64$/arm64/')
@@ -37,7 +37,7 @@ against the pin below.
 
 ### Which Dolt version to install
 
-Beads pins Dolt to **2.2.0**. CI installs that same pin with
+Beads pins Dolt to **2.7.5**. CI installs that same pin with
 `scripts/ci/install-dolt.sh`, which records the per-version measurements and
 the criterion for raising it; raise the pin here and in that script together.
 
@@ -57,8 +57,12 @@ Measured by creating fresh databases and immediately calling the procedure:
 | 2.2.0        | 0 / 60                                             |
 | 2.3.0        | 3 / 60                                             |
 | 2.3.1        | 3 / 100                                            |
+| 2.3.1        | 14 / 100 (2026-12-24 control)                      |
+| 2.7.5        | 0 / 300 (2026-12-24)                               |
 
-Versions after 2.3.1 have not been measured. Raise the pin only once a newer
+Re-measured 2026-12-24 with the same recipe: the 2.3.1 control still
+reproduces the defect at 14 / 100, while 2.7.5 was clean at 0 / 300 (and
+0 / 100 in an earlier run). 2.7.5 is the pin. Raise the pin only once a newer
 release is confirmed clean by that same measurement — not because it is
 newer.
 
