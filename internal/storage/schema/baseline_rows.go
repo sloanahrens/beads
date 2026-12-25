@@ -3,14 +3,19 @@ package schema
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 )
 
 // rowSource is the part of *sql.Rows the row writer reads, so tests can fail
-// Columns, Scan and Err without a server.
+// Columns, ColumnTypes, Scan and Err without a server.
 type rowSource interface {
 	Columns() ([]string, error)
+	ColumnTypes() ([]*sql.ColumnType, error)
 	Next() bool
 	Scan(dest ...any) error
 	Err() error
@@ -27,15 +32,21 @@ func writeRows(ctx context.Context, db DBConn, out *bytes.Buffer, table string) 
 	return writeTableRows(out, table, rows)
 }
 
-// writeTableRows writes one INSERT per row of table from src, naming its
-// columns. A row from a table outside baselineRowTable refuses the baseline,
-// naming it. Nothing reaches out until the read succeeds; every error names
-// table.
+// writeTableRows writes one INSERT per row of table from src, sorted by their
+// text so server row order does not show. A row outside baselineRowTable
+// refuses; every error names table and nothing is written before it.
 func writeTableRows(out *bytes.Buffer, table string, src rowSource) error {
 	fail := func(err error) error { return fmt.Errorf("baseline: reading rows of %s: %w", table, err) }
 	cols, err := src.Columns()
 	if err != nil {
 		return fail(err)
+	}
+	types, err := src.ColumnTypes()
+	if err != nil {
+		return fail(err)
+	}
+	if len(types) != len(cols) {
+		return fail(fmt.Errorf("column types: got %d, want %d", len(types), len(cols)))
 	}
 	names := make([]string, len(cols))
 	for i, c := range cols {
@@ -57,13 +68,14 @@ func writeTableRows(out *bytes.Buffer, table string, src rowSource) error {
 		}
 		lits := make([]string, len(vals))
 		for i, v := range vals {
-			lits[i] = sqlLiteral(v)
+			lits[i] = sqlLiteral(v, types[i].DatabaseTypeName())
 		}
 		lines = append(lines, prefix+strings.Join(lits, ", ")+");\n")
 	}
 	if err := src.Err(); err != nil {
 		return fail(err)
 	}
+	sort.Strings(lines)
 	for _, line := range lines {
 		out.WriteString(line)
 	}
@@ -82,14 +94,44 @@ func baselineRowTable(table string) bool {
 	return false
 }
 
-// sqlLiteral quotes a value as a SQL string literal; NULL stays NULL and bytes
-// become quoted strings.
-func sqlLiteral(v any) string {
-	switch x := v.(type) {
-	case nil:
+// isDateTime reports whether a driver type is written with the fixed time
+// '2000-01-01 00:00:00'. Among the tables allowed rows, the columns it applies
+// to are schema_migrations.applied_at and ignored_schema_migrations.applied_at.
+func isDateTime(dbType string) bool {
+	return baseType(dbType) == "DATETIME" || baseType(dbType) == "TIMESTAMP"
+}
+
+// isBinary reports whether a driver type holds raw bytes, which need hex literals.
+func isBinary(dbType string) bool {
+	base := baseType(dbType)
+	return strings.Contains(base, "BINARY") || strings.Contains(base, "BLOB") || base == "BIT" || base == "GEOMETRY"
+}
+
+func baseType(dbType string) string {
+	base := strings.ToUpper(dbType)
+	if i := strings.IndexByte(base, '('); i >= 0 {
+		base = base[:i]
+	}
+	return base
+}
+
+// sqlLiteral quotes v as a SQL literal for a column of driver type dbType
+// (see isDateTime and isBinary); NULL stays NULL and other times keep microseconds.
+func sqlLiteral(v any, dbType string) string {
+	if v == nil {
 		return "NULL"
+	}
+	if isDateTime(dbType) {
+		return "'2000-01-01 00:00:00'"
+	}
+	switch x := v.(type) {
 	case []byte:
+		if isBinary(dbType) {
+			return "X'" + hex.EncodeToString(x) + "'"
+		}
 		return quoteString(string(x))
+	case time.Time:
+		return quoteString(x.Format("2006-01-02 15:04:05.999999"))
 	default:
 		return quoteString(fmt.Sprint(x))
 	}
