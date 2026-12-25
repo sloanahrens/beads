@@ -12,6 +12,7 @@ import (
 
 	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/doltserver"
+	"github.com/steveyegge/beads/internal/testtier"
 )
 
 // Shared helpers for server-mode tests, kept from the deleted embedded suite.
@@ -92,15 +93,27 @@ func captureBootstrapStderr(t *testing.T, fn func()) string {
 	return out
 }
 
+// requireServerPort fails a test with no shared Dolt server port in the
+// integration tier, where a missing server must not read as a pass, and skips
+// it elsewhere.
+func requireServerPort(t testing.TB, port int, integration bool) {
+	t.Helper()
+	switch {
+	case port != 0:
+	case integration:
+		t.Fatalf("no shared Dolt test server in the integration tier: TestMain published no server port")
+	default:
+		t.Skipf("Dolt test server not available")
+	}
+}
+
 // serverInitArgs returns the `bd init` flags that point a subprocess at the
 // shared test Dolt server with a database of its own, dropped on cleanup. It
 // skips the test when no test server is running: with embedded Dolt gone, a
 // bare `bd init` needs a server.
 func serverInitArgs(t *testing.T) []string {
 	t.Helper()
-	if testDoltServerPort == 0 {
-		t.Skip("Dolt test server not available")
-	}
+	requireServerPort(t, testDoltServerPort, testtier.Integration())
 	database := uniqueTestDBName(t)
 	t.Cleanup(func() { dropTestDatabase(database, testDoltServerPort) })
 	return []string{"--server-port", strconv.Itoa(testDoltServerPort), "--database", database}
