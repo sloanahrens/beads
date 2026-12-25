@@ -21,6 +21,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 const slowestCount = 40
@@ -78,10 +80,8 @@ func modulePath(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if f := strings.Fields(line); len(f) == 2 && f[0] == "module" {
-			return strings.Trim(f[1], `"`), nil
-		}
+	if p := modfile.ModulePath(data); p != "" {
+		return p, nil
 	}
 	return "", fmt.Errorf("%s: no module directive", path)
 }
