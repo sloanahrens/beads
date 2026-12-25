@@ -64,6 +64,16 @@ func expectBaselineRestore(m sqlmock.Sqlmock) {
 	m.ExpectExec(regexp.QuoteMeta("SET FOREIGN_KEY_CHECKS=1")).WillReturnResult(sqlmock.NewResult(0, 0))
 }
 
+func expectBaselineMarkerCreate(m sqlmock.Sqlmock) {
+	m.ExpectExec(regexp.QuoteMeta("CREATE TABLE " + baselinePendingTable + " (id INT PRIMARY KEY)")).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+}
+
+func expectBaselineMarkerDrop(m sqlmock.Sqlmock) {
+	m.ExpectExec(regexp.QuoteMeta("DROP TABLE " + baselinePendingTable)).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+}
+
 func expectBaselineCommit(m sqlmock.Sqlmock) {
 	m.ExpectQuery(regexp.QuoteMeta("CALL DOLT_ADD('-A')")).WillReturnRows(sqlmock.NewRows([]string{"status"}))
 	m.ExpectQuery(regexp.QuoteMeta("CALL DOLT_COMMIT('-m', 'schema: apply baseline')")).WillReturnRows(sqlmock.NewRows([]string{"hash"}))
@@ -75,9 +85,11 @@ func TestBaselineApplyEmptyDatabase(t *testing.T) {
 	t.Parallel()
 	applied, err := baselineRun(t, func(m sqlmock.Sqlmock) {
 		expectBaselineProbe(m, "")
+		expectBaselineMarkerCreate(m)
 		expectBaselineSeed(m, baselineTestPatterns())
 		expectBaselineExecs(m, baselineSQL)
 		expectBaselineRestore(m)
+		expectBaselineMarkerDrop(m)
 		expectBaselineCommit(m)
 		expectBaselinePendingProbe(m, false)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
@@ -100,9 +112,11 @@ func TestBaselineApplyShortManifestSeedsWithoutEvents(t *testing.T) {
 	}
 	if _, err := baselineRun(t, func(mock sqlmock.Sqlmock) {
 		expectBaselineProbe(mock, "")
+		expectBaselineMarkerCreate(mock)
 		expectBaselineSeed(mock, doltIgnorePatterns)
 		expectBaselineExecs(mock, "SELECT 1;")
 		expectBaselineRestore(mock)
+		expectBaselineMarkerDrop(mock)
 		expectBaselineCommit(mock)
 		expectBaselinePendingProbe(mock, false)
 		expectIgnorePatternSeedNoop(mock, LatestVersion())
@@ -176,14 +190,20 @@ func TestBaselineApplyFailures(t *testing.T) {
 		{"table probe fails", func(m sqlmock.Sqlmock) {
 			m.ExpectQuery(regexp.QuoteMeta("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES")).WillReturnError(errBoom)
 		}, "baseline listing tables"},
+		{"marker create fails", func(m sqlmock.Sqlmock) {
+			expectBaselineProbe(m, "")
+			m.ExpectExec(regexp.QuoteMeta("CREATE TABLE " + baselinePendingTable + " (id INT PRIMARY KEY)")).WillReturnError(errBoom)
+		}, "creating unfinished-baseline marker"},
 		{"seed fails", func(m sqlmock.Sqlmock) {
 			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
 			m.ExpectQuery(regexp.QuoteMeta("SELECT pattern FROM dolt_ignore WHERE pattern IN (")).
 				WillReturnError(errors.New("table not found: dolt_ignore"))
 			m.ExpectExec(regexp.QuoteMeta("INSERT IGNORE INTO dolt_ignore VALUES (?, true)")).WillReturnError(errBoom)
 		}, "seeding dolt_ignore pattern"},
 		{"statement fails", func(m sqlmock.Sqlmock) {
 			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
 			expectBaselineSeed(m, baselineTestPatterns())
 			m.ExpectExec(regexp.QuoteMeta("SET FOREIGN_KEY_CHECKS=0")).WillReturnResult(sqlmock.NewResult(0, 0))
 			m.ExpectExec(regexp.QuoteMeta("CREATE TABLE `broken` (`id` INT)")).WillReturnError(errBoom)
@@ -191,19 +211,31 @@ func TestBaselineApplyFailures(t *testing.T) {
 		}, "baseline statement \"CREATE TABLE `broken`"},
 		{"restore fails", func(m sqlmock.Sqlmock) {
 			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
 			seed(m)
 			m.ExpectExec(regexp.QuoteMeta("SET FOREIGN_KEY_CHECKS=1")).WillReturnError(errBoom)
 		}, "restore FOREIGN_KEY_CHECKS"},
-		{"stage fails", func(m sqlmock.Sqlmock) {
+		{"marker drop fails", func(m sqlmock.Sqlmock) {
 			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
 			seed(m)
 			expectBaselineRestore(m)
+			m.ExpectExec(regexp.QuoteMeta("DROP TABLE " + baselinePendingTable)).WillReturnError(errBoom)
+		}, "dropping unfinished-baseline marker"},
+		{"stage fails", func(m sqlmock.Sqlmock) {
+			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
+			seed(m)
+			expectBaselineRestore(m)
+			expectBaselineMarkerDrop(m)
 			m.ExpectQuery(regexp.QuoteMeta("CALL DOLT_ADD('-A')")).WillReturnError(errBoom)
 		}, "baseline staging tables"},
 		{"commit fails", func(m sqlmock.Sqlmock) {
 			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
 			seed(m)
 			expectBaselineRestore(m)
+			expectBaselineMarkerDrop(m)
 			m.ExpectQuery(regexp.QuoteMeta("CALL DOLT_ADD('-A')")).WillReturnRows(sqlmock.NewRows([]string{"status"}))
 			m.ExpectQuery(regexp.QuoteMeta("CALL DOLT_COMMIT('-m', 'schema: apply baseline')")).WillReturnError(errBoom)
 		}, "baseline commit"},
@@ -220,6 +252,33 @@ func TestBaselineApplyFailures(t *testing.T) {
 	}
 }
 
+// TestBaselineApplyFailureLeavesMarker proves a script that fails part way
+// leaves the unfinished-baseline marker in place: the failed open sends no DROP
+// and no commit, and the next open refuses the database before migrating.
+func TestBaselineApplyFailureLeavesMarker(t *testing.T) {
+	t.Parallel()
+	errBoom := errors.New("boom")
+	script := "SET FOREIGN_KEY_CHECKS=0;\nCREATE TABLE `broken` (`id` INT);\n"
+	if _, err := baselineRun(t, func(m sqlmock.Sqlmock) {
+		expectBaselineProbe(m, "")
+		expectBaselineMarkerCreate(m)
+		expectBaselineSeed(m, baselineTestPatterns())
+		m.ExpectExec(regexp.QuoteMeta("SET FOREIGN_KEY_CHECKS=0")).WillReturnResult(sqlmock.NewResult(0, 0))
+		m.ExpectExec(regexp.QuoteMeta("CREATE TABLE `broken` (`id` INT)")).WillReturnError(errBoom)
+		expectBaselineRestore(m)
+	}, withBaselineSpec(baselineSpec{script: script, manifest: baselineManifestJSON})); !errors.Is(err, errBoom) {
+		t.Fatalf("first MigrateUpWithLock() error = %v, want %v", err, errBoom)
+	}
+	applied, err := baselineRun(t, func(m sqlmock.Sqlmock) {
+		expectBaselineProbe(m, baselinePendingTable)
+		expectBaselinePendingProbe(m, true)
+	}, WithBaseline())
+	var pendingErr *BaselinePendingError
+	if applied != 0 || !errors.As(err, &pendingErr) {
+		t.Fatalf("next MigrateUpWithLock() = (%d, %v), want (0, *BaselinePendingError)", applied, err)
+	}
+}
+
 // TestBaselineApplyChainsLockedPreparation proves WithBaseline runs after an
 // existing locked preparation and propagates both its capability and error.
 func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
@@ -233,9 +292,11 @@ func TestBaselineApplyChainsLockedPreparation(t *testing.T) {
 	}
 	if _, err := baselineRun(t, func(m sqlmock.Sqlmock) {
 		expectBaselineProbe(m, "")
+		expectBaselineMarkerCreate(m)
 		expectBaselineSeed(m, baselineTestPatterns())
 		expectBaselineExecs(m, "SELECT 1;")
 		expectBaselineRestore(m)
+		expectBaselineMarkerDrop(m)
 		expectBaselineCommit(m)
 		expectBaselinePendingProbe(m, false)
 		expectIgnorePatternSeedNoop(m, LatestVersion())
