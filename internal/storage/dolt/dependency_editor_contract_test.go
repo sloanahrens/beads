@@ -145,6 +145,12 @@ func TestDependencyEditorRefusesAMissingLocalTarget(t *testing.T) {
 	conformance.RunDependencyEditorRefusesAMissingLocalTarget(t, ctx, fixture)
 }
 
+func TestDependencyEditorRefusesACrossPrefixTarget(t *testing.T) {
+	fixture, ctx, cleanup := newDoltDependencyEditorFixture(t, "xpfx")
+	defer cleanup()
+	conformance.RunDependencyEditorRefusesACrossPrefixTarget(t, ctx, fixture)
+}
+
 func TestDependencyEditorAcceptsATypeOutsideTheConstants(t *testing.T) {
 	fixture, ctx, cleanup := newDoltDependencyEditorFixture(t, "opentype")
 	defer cleanup()

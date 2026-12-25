@@ -11,6 +11,7 @@ import (
 	"github.com/steveyegge/beads/internal/storage/domain"
 	"github.com/steveyegge/beads/internal/storage/sqlbuild"
 	"github.com/steveyegge/beads/internal/types"
+	publicops "github.com/steveyegge/beads/issueops"
 )
 
 type DepTargetKind int
@@ -91,27 +92,10 @@ func IsExternalDepTarget(sourceID, targetID string) bool {
 		types.ExtractPrefix(sourceID) != types.ExtractPrefix(targetID)
 }
 
-// ErrCrossPrefixDependency is returned by AddDependencyInTx for a plain
-// (non-"external:") target that names another project. Such an edge is stored
-// in depends_on_external and counted, but never honored as a blocker, so the
-// add is refused before anything is written; the other project is reached
-// through the external form instead. A same-prefix target, a target with no
-// prefix and an "external:" reference keep their existing handling.
-var ErrCrossPrefixDependency = errors.New("a plain cross-project target is not honored as a blocker; use external:<project>:<capability>")
-
-// isPlainCrossPrefixDependency reports whether the edge names another project
-// as a plain target — the case AddDependencyInTx refuses. It mirrors the
-// command's refusal (cmd/bd/dep.go refuseCrossPrefixDependency): an "external:"
-// reference is the supported way to name another project, and a target with no
-// prefix cannot name one at all, so neither is cross-prefix.
-func isPlainCrossPrefixDependency(sourceID, targetID string) bool {
-	if strings.HasPrefix(targetID, "external:") {
-		return false
-	}
-	sourcePrefix := types.ExtractPrefix(sourceID)
-	targetPrefix := types.ExtractPrefix(targetID)
-	return sourcePrefix != "" && targetPrefix != "" && sourcePrefix != targetPrefix
-}
+// ErrCrossPrefixDependency is the refusal AddDependencyInTx returns for a plain
+// cross-project target. It is the public sentinel, aliased so this store and
+// the unit-of-work backend refuse with the same value.
+var ErrCrossPrefixDependency = publicops.ErrCrossPrefixDependency
 
 // ClassifyDepTarget picks the typed target column for an edge. isCrossPrefix is
 // an override for callers that already know the answer from a cached prefix
@@ -214,7 +198,7 @@ func addDependencyInTx(ctx context.Context, tx *sql.Tx, dep *types.Dependency, a
 	// a re-import still preserves a historical bare cross-prefix edge; callers
 	// that rebuild edges through this function (graph apply, migrate-personal)
 	// get the refusal instead of writing a dead edge.
-	if isPlainCrossPrefixDependency(dep.IssueID, dep.DependsOnID) {
+	if publicops.IsPlainCrossPrefixDependency(dep.IssueID, dep.DependsOnID) {
 		return false, fmt.Errorf("cannot add dependency on %s: %w", dep.DependsOnID, ErrCrossPrefixDependency)
 	}
 

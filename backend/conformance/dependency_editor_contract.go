@@ -965,6 +965,26 @@ func RunDependencyEditorRefusesAMissingLocalTarget(t *testing.T, ctx context.Con
 	assertDependencyEditorNoEdgesFrom(t, ctx, fixture, source)
 }
 
+// RunDependencyEditorRefusesACrossPrefixTarget pins that a plain target naming
+// another project is refused with ErrCrossPrefixDependency and writes nothing.
+// The external: spelling of the same target is accepted, as
+// RunDependencyEditorAcceptsAForeignRepoTarget pins.
+func RunDependencyEditorRefusesACrossPrefixTarget(t *testing.T, ctx context.Context, fixture DependencyEditorFixture) {
+	t.Helper()
+	source := fixture.IssuePrefix + "-xpfx-source"
+	const target = "otherproj-xpfx-target"
+	seedDependencyEditorIssue(t, ctx, fixture, source)
+
+	_, err := fixture.Editor.AddDependencies(ctx, publicops.AddDependenciesRequest{
+		Actor: "writer",
+		Edges: []publicops.DependencyEdge{{IssueID: source, DependsOnID: target, Type: publicops.DepBlocks}},
+	})
+	if !errors.Is(err, publicops.ErrCrossPrefixDependency) {
+		t.Errorf("AddDependencies onto a plain cross-prefix target: error = %v, want ErrCrossPrefixDependency", err)
+	}
+	assertDependencyEditorNoEdgesFrom(t, ctx, fixture, source)
+}
+
 // assertDependencyEndpointNotFound is the shared shape of the two
 // endpoint-existence refusals: the sentinel a caller branches on, and the typed
 // value carrying which edge was refused and which of its endpoints was absent.
