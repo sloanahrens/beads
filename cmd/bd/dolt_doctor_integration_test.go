@@ -49,7 +49,8 @@ func TestDoltDoctor_NoSQLiteWarningsAfterInitAndCreate(t *testing.T) {
 
 	// Run doctor; it may return non-zero for unrelated warnings (upstream, claude, etc),
 	// but it should NOT include SQLite-only failures on dolt.
-	doctorOut, _ := runBDExecAllowErrorWithEnv(t, tmpDir, env, "doctor")
+	// --verbose lists every check; without it doctor shows only warnings/errors.
+	doctorOut, _ := runBDExecAllowErrorWithEnv(t, tmpDir, env, "doctor", "--verbose")
 
 	// Also include stderr-like output if doctor wrote it to stdout in some modes.
 	// (CombinedOutput already captures both.)
