@@ -90,7 +90,8 @@ func startTestDoltServer() func() {
 	}
 }
 
-// startDBCountSampler logs the server's database count to stdout every 30 s.
+// startDBCountSampler logs the server's database count to stdout every 30 s,
+// each line with the load1 from /proc/loadavg appended.
 // The returned func stops it, waits for an in-flight count, and closes its connection.
 func startDBCountSampler(port int) func() {
 	var db *sql.DB
@@ -115,9 +116,10 @@ func startDBCountSampler(port int) func() {
 	ctx, cancel := context.WithCancel(context.Background())
 	ticker := time.NewTicker(30 * time.Second)
 	done := make(chan struct{})
+	w := testutil.NewLoad1Writer(os.Stdout, func() ([]byte, error) { return os.ReadFile("/proc/loadavg") })
 	go func() {
 		defer close(done)
-		err := testutil.DatabaseCountSampler(ctx, count, ticker.C, os.Stdout)
+		err := testutil.DatabaseCountSampler(ctx, count, ticker.C, w)
 		fmt.Fprintf(os.Stderr, "dbcount sampler stopped: %v\n", err)
 	}()
 	return func() {
