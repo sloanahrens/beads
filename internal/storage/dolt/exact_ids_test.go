@@ -47,7 +47,7 @@ func TestExactIDSetStatementCountIsFixed(t *testing.T) {
 	seeded := make([]*types.Issue, 0, largeSize)
 	ids := make([]string, 0, largeSize)
 	for i := 0; i < largeSize; i++ {
-		id := fmt.Sprintf("exactcount-%03d", i)
+		id := fmt.Sprintf("test-exactcount-%03d", i)
 		seeded = append(seeded, &types.Issue{
 			ID:        id,
 			Title:     "exact id " + id,
@@ -111,8 +111,8 @@ func TestExactIDSetAnswersBothPlanesAndOnlyExactIDs(t *testing.T) {
 	ctx, cancel := testContext(t)
 	defer cancel()
 
-	durable := &types.Issue{ID: "exactset-durable", Title: "durable", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask}
-	wisp := &types.Issue{ID: "exactset-wisp", Title: "wisp", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: true}
+	durable := &types.Issue{ID: "test-exactset-durable", Title: "durable", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask}
+	wisp := &types.Issue{ID: "test-exactset-wisp", Title: "wisp", Status: types.StatusOpen, Priority: 2, IssueType: types.TypeTask, Ephemeral: true}
 	if err := store.CreateIssue(ctx, durable, "tester"); err != nil {
 		t.Fatalf("seed durable issue: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestExactIDSetAnswersBothPlanesAndOnlyExactIDs(t *testing.T) {
 		t.Fatalf("seed wisp: %v", err)
 	}
 
-	ids := []string{durable.ID, wisp.ID, "exactset-missing", "exactset-dur", "hr-1abc"}
+	ids := []string{durable.ID, wisp.ID, "test-exactset-missing", "test-exactset-dur", "hr-1abc"}
 	set, _ := runExactIDSet(t, ctx, store, ids)
 
 	for _, id := range []string{durable.ID, wisp.ID} {
@@ -128,7 +128,7 @@ func TestExactIDSetAnswersBothPlanesAndOnlyExactIDs(t *testing.T) {
 			t.Errorf("%s names a row exactly but is not in the set", id)
 		}
 	}
-	for _, id := range []string{"exactset-missing", "exactset-dur", "hr-1abc"} {
+	for _, id := range []string{"test-exactset-missing", "test-exactset-dur", "hr-1abc"} {
 		if _, ok := set[id]; ok {
 			t.Errorf("%q is not an exact id in this store but is in the set", id)
 		}
