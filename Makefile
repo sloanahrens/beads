@@ -224,7 +224,7 @@ ci-pr-policy:
 ci-pr-lint:
 	@./scripts/ci/pr-lint.sh
 
-# Landing gate: lint, then the unit tier, stopping at the first failure.
+# Landing gate: lint (with the integration-tag vet), then the unit tier, stopping at the first failure.
 # gate-lint and gate-test are its two stages, so a caller can bound each
 # separately. It is not every check CI requires (ci-pr-core and ci-pr-policy
 # are separate), and the integration tier is not part of it: it needs Docker
@@ -243,8 +243,10 @@ gate:
 	@$(MAKE) gate-lint
 	@$(MAKE) gate-test
 
+# Type-checks the integration-tagged tests, which the unit tier never compiles.
 gate-lint:
 	@$(MAKE) ci-pr-lint
+	@go vet -tags "$(BUILD_TAGS),integration" ./...
 
 gate-test:
 	@$(MAKE) test
@@ -519,7 +521,7 @@ help:
 	@echo "  make test-icu-path - Run opt-in ICU regex path tests (maintainer-only)"
 	@echo "  make test-full-cgo - Deprecated alias for make test-icu-path"
 	@echo "  make gate         - Landing gate: ci-pr-lint, then make test (never the integration tier)"
-	@echo "  make gate-lint    - First stage of make gate (ci-pr-lint)"
+	@echo "  make gate-lint    - First stage of make gate (ci-pr-lint, then go vet with the integration tag)"
 	@echo "  make gate-test    - Second stage of make gate (make test)"
 	@echo "  make presubmit    - Fast local check: lint, build, tests of changed packages and their dependents (no containers)"
 	@echo "  make ci-pr-core  - Run required PR core Go test wrapper"
