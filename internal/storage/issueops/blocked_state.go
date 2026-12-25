@@ -473,14 +473,19 @@ func unmarkBlockedTemplateForWisps() string {
 	`, waitsForGateBlockedSQL)
 }
 
+// blockedRecomputeBatchSize caps the ids per candidate select and mark/unmark
+// UPDATE: five correlated EXISTS per id let a 200-id batch overrun the 10 s read
+// deadline under load (be-4bwl).
+const blockedRecomputeBatchSize = 50
+
 //nolint:gosec // G201: callers pass constant templates; only IN-clause placeholders are formatted in.
 func runMarkUnmarkBatchedInTx(
 	ctx context.Context, tx DBTX,
 	target blockedStatementTarget, markTmpl, unmarkTmpl string, ids []string,
 ) (int64, error) {
 	var changed int64
-	for start := 0; start < len(ids); start += queryBatchSize {
-		end := start + queryBatchSize
+	for start := 0; start < len(ids); start += blockedRecomputeBatchSize {
+		end := start + blockedRecomputeBatchSize
 		if end > len(ids) {
 			end = len(ids)
 		}
@@ -530,8 +535,8 @@ func runMarkBatchedInTx(
 	target blockedStatementTarget, markTmpl string, ids []string,
 ) (int64, error) {
 	var changed int64
-	for start := 0; start < len(ids); start += queryBatchSize {
-		end := start + queryBatchSize
+	for start := 0; start < len(ids); start += blockedRecomputeBatchSize {
+		end := start + blockedRecomputeBatchSize
 		if end > len(ids) {
 			end = len(ids)
 		}
