@@ -199,7 +199,8 @@ test:
 test-integration:
 	@echo "Running tests (integration tier)..."
 	@BEADS_TEST_ENV_RUN_DOLT=1 TEST_TAGS=integration \
-		TEST_TIMEOUT=$${TEST_TIMEOUT:-45m} ./scripts/test.sh
+		TEST_TIMEOUT=$${TEST_TIMEOUT:-20m} \
+		TEST_VERBOSE=$${TEST_VERBOSE:-1} ./scripts/test.sh
 
 # Run the opt-in ICU regex path test suite (no skip list).
 # This is a local developer workflow for intentionally exercising the leftover
