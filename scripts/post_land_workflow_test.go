@@ -46,6 +46,12 @@ const (
 	// the Dolt image, so the job pulls the pinned one first.
 	postLandDoltPullCommand    = "./scripts/ci/pull-dolt-image.sh"
 	postLandIntegrationMinutes = "30"
+	// The head job skips the tier for a commit main has moved past, so a
+	// queue of runs drains to the newest one.
+	postLandHeadJobKey   = "head"
+	postLandHeadMinutes  = "5"
+	postLandHeadOutput   = "${{ steps.main.outputs.superseded }}"
+	postLandSupersededIf = "needs.head.outputs.superseded != 'true'"
 )
 
 // postLandWorkflow is the parsed workflow document plus the bytes it came from.
@@ -219,8 +225,9 @@ func TestPostLandWorkflowDefinition(t *testing.T) {
 }
 
 // postLandIntegrationFaults returns what is wrong with the integration
-// workflow: nil when a newer push cannot cancel it and its one job is bounded,
-// checks out full history and runs exactly the tier.
+// workflow: nil when a newer push cannot cancel it, the head job reports a
+// superseded commit, and the check job is bounded, checks out full history,
+// runs exactly the tier and is skipped only for such a commit.
 func postLandIntegrationFaults(root *yaml.Node) []string {
 	var faults []string
 	if name := postLandScalar(postLandField(root, "name")); name != postLandIntegrationName {
@@ -240,20 +247,25 @@ func postLandIntegrationFaults(root *yaml.Node) []string {
 		faults = append(faults, fmt.Sprintf("cancel-in-progress = %s, want false", cancel))
 	}
 	jobs := postLandField(root, "jobs")
-	if jobs == nil || !reflect.DeepEqual(postLandMappingKeys(jobs), []string{postLandIntegrationJobKey}) {
-		return append(faults, "jobs are not exactly "+postLandIntegrationJobKey)
+	if jobs == nil || !reflect.DeepEqual(postLandMappingKeys(jobs), []string{postLandHeadJobKey, postLandIntegrationJobKey}) {
+		return append(faults, "jobs are not exactly "+postLandHeadJobKey+" and "+postLandIntegrationJobKey)
 	}
+	faults = append(faults, postLandHeadFaults(postLandField(jobs, postLandHeadJobKey))...)
 	job := postLandField(jobs, postLandIntegrationJobKey)
+	if needs := postLandScalar(postLandField(job, "needs")); needs != postLandHeadJobKey {
+		faults = append(faults, fmt.Sprintf("integration needs = %s, want %s", needs, postLandHeadJobKey))
+	}
+	if cond := postLandScalar(postLandField(job, "if")); cond != postLandSupersededIf {
+		faults = append(faults, fmt.Sprintf("integration if = %s, want %s", cond, postLandSupersededIf))
+	}
 	if runsOn := postLandScalar(postLandField(job, "runs-on")); runsOn != postLandRunner {
 		faults = append(faults, fmt.Sprintf("integration runs-on = %s, want %s", runsOn, postLandRunner))
 	}
 	if minutes := postLandScalar(postLandField(job, "timeout-minutes")); minutes != postLandIntegrationMinutes {
 		faults = append(faults, fmt.Sprintf("integration timeout-minutes = %s, want %s", minutes, postLandIntegrationMinutes))
 	}
-	for _, key := range []string{"if", "concurrency", "needs"} {
-		if postLandField(job, key) != nil {
-			faults = append(faults, "integration has a "+key+" key, so a run can be skipped or replaced with no status")
-		}
+	if postLandField(job, "concurrency") != nil {
+		faults = append(faults, "integration has a concurrency key, so a run can be replaced with no status")
 	}
 	depth, runs := "<absent>", []string{}
 	for _, step := range postLandSteps(job) {
@@ -276,11 +288,48 @@ func postLandIntegrationFaults(root *yaml.Node) []string {
 	return faults
 }
 
+// postLandHeadFaults returns what is wrong with the head job. It must run on
+// every push, say "superseded" only through its one step, and hand that to the
+// check job.
+func postLandHeadFaults(job *yaml.Node) []string {
+	var faults []string
+	if runsOn := postLandScalar(postLandField(job, "runs-on")); runsOn != postLandRunner {
+		faults = append(faults, fmt.Sprintf("head runs-on = %s, want %s", runsOn, postLandRunner))
+	}
+	if minutes := postLandScalar(postLandField(job, "timeout-minutes")); minutes != postLandHeadMinutes {
+		faults = append(faults, fmt.Sprintf("head timeout-minutes = %s, want %s", minutes, postLandHeadMinutes))
+	}
+	for _, key := range []string{"if", "concurrency", "needs"} {
+		if postLandField(job, key) != nil {
+			faults = append(faults, "head has a "+key+" key, so the check job could be skipped unread")
+		}
+	}
+	output := postLandScalar(postLandField(postLandField(job, "outputs"), "superseded"))
+	if output != postLandHeadOutput {
+		faults = append(faults, fmt.Sprintf("head output superseded = %s, want %s", output, postLandHeadOutput))
+	}
+	var script string
+	for _, step := range postLandSteps(job) {
+		if postLandScalar(postLandField(step, "id")) == "main" {
+			script = postLandScalar(postLandField(step, "run"))
+		}
+	}
+	for _, want := range []string{"git ls-remote origin refs/heads/main", `|| head=""`, `[ -n "$head" ]`, "GITHUB_SHA", "not tested", "superseded=true"} {
+		if !strings.Contains(script, want) {
+			faults = append(faults, "head step main lacks "+want)
+		}
+	}
+	return faults
+}
+
 // TestPostLandIntegrationFaults breaks a scratch copy of the reviewed text one
 // way at a time and expects the matching fault.
 func TestPostLandIntegrationFaults(t *testing.T) {
 	job := func(root *yaml.Node) *yaml.Node {
 		return postLandField(postLandField(root, "jobs"), postLandIntegrationJobKey)
+	}
+	head := func(root *yaml.Node) *yaml.Node {
+		return postLandField(postLandField(root, "jobs"), postLandHeadJobKey)
 	}
 	for _, tc := range []struct {
 		name   string
@@ -288,6 +337,18 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 		want   string
 	}{
 		{"reviewed text", func(*yaml.Node) {}, ""},
+		{"head on another runner", func(r *yaml.Node) { postLandSetScalar(head(r), "runs-on", "ci-base") }, "head runs-on"},
+		{"head unbounded", func(r *yaml.Node) { postLandSetScalar(head(r), "timeout-minutes", "90") }, "head timeout-minutes"},
+		{"head itself conditional", func(r *yaml.Node) { postLandSetScalar(head(r), "if", "false") }, "head has a if key"},
+		{"head reports nothing", func(r *yaml.Node) {
+			postLandSetScalar(postLandField(head(r), "outputs"), "superseded", "true")
+		}, "head output"},
+		{"skips when the lookup fails", func(r *yaml.Node) {
+			step := postLandSteps(head(r))[1]
+			script := postLandScalar(postLandField(step, "run"))
+			postLandSetScalar(step, "run", strings.Replace(script, `[ -n "$head" ] && `, "", 1))
+		}, "head step main lacks"},
+		{"check does not wait for head", func(r *yaml.Node) { postLandSetScalar(job(r), "needs", "other") }, "integration needs"},
 		{"wrong name", func(r *yaml.Node) { postLandSetScalar(r, "name", "post-land") }, "name ="},
 		{"group per commit", func(r *yaml.Node) {
 			postLandSetScalar(postLandField(r, "concurrency"), "group", "post-land-integration-${{ github.sha }}")
@@ -297,7 +358,7 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 		}, "cancel-in-progress"},
 		{"wrong runner", func(r *yaml.Node) { postLandSetScalar(job(r), "runs-on", "ci-base") }, "runs-on"},
 		{"no bound", func(r *yaml.Node) { postLandSetScalar(job(r), "timeout-minutes", "90") }, "timeout-minutes"},
-		{"skipped by a condition", func(r *yaml.Node) { postLandSetScalar(job(r), "if", "false") }, "has a if key"},
+		{"skipped by another condition", func(r *yaml.Node) { postLandSetScalar(job(r), "if", "false") }, "integration if"},
 		{"shallow checkout", func(r *yaml.Node) {
 			postLandSetScalar(postLandField(postLandSteps(job(r))[0], "with"), "fetch-depth", "1")
 		}, "fetch-depth"},
