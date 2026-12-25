@@ -3,17 +3,18 @@ package schema
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/steveyegge/beads/internal/storage/dberrors"
 )
 
 // alreadyConverged reports whether databaseName is already at this binary's
-// target schema in every respect MigrateUp checks before its no-work
+// target schema in every respect MigrateUpWithLock checks before its no-work
 // short-circuit: no migration work is pending, the canonical dolt_ignore
-// patterns are all present, and nobody is holding the migration lock. When it
-// says yes, a MigrateUp pass would acquire the migration lock, do nothing,
-// and return (0, nil).
+// patterns are all present, no unfinished-baseline marker is set, and nobody
+// is holding the migration lock. When it says yes, a locked pass would
+// acquire the migration lock, do nothing, and return (0, nil).
 //
 // Why it exists: the whole schema-init probe ran INSIDE the database-scoped
 // GET_LOCK, so every bd invocation against a shared Dolt server serialized on
@@ -77,6 +78,21 @@ func alreadyConverged(ctx context.Context, db DBConn, databaseName string, selec
 	}
 	if !seeded {
 		return false, nil
+	}
+
+	// A baseline that stopped late leaves every cursor row and no views, so
+	// every predicate above can read as converged on a half-built database.
+	// The marker is written before the first baseline statement and dropped
+	// after the last, so its presence vetoes the fast path. A pending marker
+	// is answered as not converged rather than as an error: a live builder
+	// holds the migration lock, so the locked path waits its turn and then
+	// asks again under the lock. Any other probe failure is returned.
+	if probeErr := refuseBaselinePending(ctx, db, qualifier); probeErr != nil {
+		var pending *BaselinePendingError
+		if errors.As(probeErr, &pending) {
+			return false, nil
+		}
+		return false, probeErr
 	}
 
 	// LAST, and deliberately so: everything above is the cheap steady-state
