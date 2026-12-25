@@ -3,23 +3,31 @@ package schema
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
 )
 
-// fakeRows is a rowSource whose Columns, Scan and Err can fail.
+// fakeRows is a rowSource whose Columns, ColumnTypes, Scan and Err can fail.
 type fakeRows struct {
-	cols    []string
-	colErr  error
-	rows    [][]any
-	pos     int
-	scanErr error
-	err     error
+	cols     []string
+	colErr   error
+	types    []*sql.ColumnType
+	typesErr error
+	rows     [][]any
+	pos      int
+	scanErr  error
+	err      error
 }
 
 func (f *fakeRows) Columns() ([]string, error) { return f.cols, f.colErr }
+
+func (f *fakeRows) ColumnTypes() ([]*sql.ColumnType, error) { return f.types, f.typesErr }
 
 func (f *fakeRows) Next() bool {
 	if f.pos >= len(f.rows) {
@@ -41,11 +49,28 @@ func (f *fakeRows) Scan(dest ...any) error {
 
 func (f *fakeRows) Err() error { return f.err }
 
+// rowColumnTypes builds real *sql.ColumnType values from sqlmock metadata.
+func rowColumnTypes(t *testing.T, cols ...*sqlmock.Column) []*sql.ColumnType {
+	db, mock := baselineMock(t)
+	mock.ExpectQuery("SELECT types").WillReturnRows(sqlmock.NewRowsWithColumnDefinition(cols...))
+	rows, err := db.QueryContext(context.Background(), "SELECT types")
+	if err != nil {
+		t.Fatalf("QueryContext: %v", err)
+	}
+	defer rows.Close()
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		t.Fatalf("ColumnTypes: %v", err)
+	}
+	return types
+}
+
 // TestBaselineRowsRefusesPartialTable gives each error return of row reading
 // a row; each names the table and writes nothing.
 func TestBaselineRowsRefusesPartialTable(t *testing.T) {
 	t.Parallel()
 	errBoom := errors.New("boom")
+	oneType := rowColumnTypes(t, sqlmock.NewColumn("id").OfType("INT", int64(0)))
 	cases := []struct {
 		name, table string
 		src         *fakeRows
@@ -54,9 +79,11 @@ func TestBaselineRowsRefusesPartialTable(t *testing.T) {
 	}{
 		{"query fails", "config", nil, true, "reading rows of config: boom"},
 		{"columns fail", "config", &fakeRows{colErr: errBoom}, false, "reading rows of config: boom"},
-		{"scan fails", "config", &fakeRows{cols: []string{"id"}, rows: [][]any{{int64(1)}}, scanErr: errBoom}, false, "reading rows of config: boom"},
-		{"row error fails", "config", &fakeRows{cols: []string{"id"}, rows: [][]any{{int64(1)}}, err: errBoom}, false, "reading rows of config: boom"},
-		{"table outside the allowed list has rows", "issues", &fakeRows{cols: []string{"id"}, rows: [][]any{{int64(1)}}}, false, "baseline: table issues has rows; a baseline is generated from a database built empty by the migrations"},
+		{"column types fail", "config", &fakeRows{cols: []string{"id"}, typesErr: errBoom}, false, "reading rows of config: boom"},
+		{"column type count mismatch", "config", &fakeRows{cols: []string{"id", "name"}, types: oneType}, false, "reading rows of config: column types: got 1, want 2"},
+		{"scan fails", "config", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}, scanErr: errBoom}, false, "reading rows of config: boom"},
+		{"row error fails", "config", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}, err: errBoom}, false, "reading rows of config: boom"},
+		{"table outside the allowed list has rows", "issues", &fakeRows{cols: []string{"id"}, types: oneType, rows: [][]any{{int64(1)}}}, false, "baseline: table issues has rows; a baseline is generated from a database built empty by the migrations"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,5 +104,45 @@ func TestBaselineRowsRefusesPartialTable(t *testing.T) {
 				t.Fatalf("row reading wrote %q before failing, want nothing", out.String())
 			}
 		})
+	}
+}
+
+// TestBaselineRowsSameBytesInAnyOrder feeds the same rows in opposite orders
+// with different migration times: the bytes match, binary values use hex
+// literals and DATETIME/TIMESTAMP columns carry the fixed time.
+func TestBaselineRowsSameBytesInAnyOrder(t *testing.T) {
+	t.Parallel()
+	types := rowColumnTypes(t,
+		sqlmock.NewColumn("id").OfType("INT", int64(0)),
+		sqlmock.NewColumn("at").OfType("DATETIME", time.Time{}),
+		sqlmock.NewColumn("ts").OfType("TIMESTAMP", time.Time{}),
+		sqlmock.NewColumn("body").OfType("VARBINARY", []byte{}),
+		sqlmock.NewColumn("note").OfType("TEXT", ""),
+	)
+	cols := []string{"id", "at", "ts", "body", "note"}
+	a := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	b := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	first := &fakeRows{cols: cols, types: types, rows: [][]any{
+		{int64(2), a, "2026-12-25 09:00:00", []byte{0x00, 0xff}, "b"},
+		{int64(1), b, "2025-01-02 03:04:05", []byte{0x01}, "a'\n"},
+	}}
+	second := &fakeRows{cols: cols, types: types, rows: [][]any{
+		{int64(1), a, "1999-01-01 00:00:00", []byte{0x01}, "a'\n"},
+		{int64(2), b, "2000-01-01 00:00:00", []byte{0x00, 0xff}, "b"},
+	}}
+	var out1, out2 bytes.Buffer
+	if err := writeTableRows(&out1, "config", first); err != nil {
+		t.Fatalf("writeTableRows(first) error = %v", err)
+	}
+	if err := writeTableRows(&out2, "config", second); err != nil {
+		t.Fatalf("writeTableRows(second) error = %v", err)
+	}
+	if out1.String() != out2.String() {
+		t.Fatalf("two row orders differ:\n%s\nVS\n%s", out1.String(), out2.String())
+	}
+	want := "INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES ('1', '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'01', 'a''\\n');\n" +
+		"INSERT INTO `config` (`id`, `at`, `ts`, `body`, `note`) VALUES ('2', '2000-01-01 00:00:00', '2000-01-01 00:00:00', X'00ff', 'b');\n"
+	if out1.String() != want {
+		t.Fatalf("writeTableRows() = %q, want %q", out1.String(), want)
 	}
 }
