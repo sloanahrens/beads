@@ -166,9 +166,13 @@ func generateIssuesWithConfig(ctx context.Context, store *dolt.DoltStore, cfg Da
 	issues := planIssues(cfg, time.Now())
 
 	created := 0
+	chunkIndex := 0
 	deferred, err := writePlanInChunks(issues, fixtureChunkSize, func(chunk []*types.Issue) error {
+		index := chunkIndex
+		chunkIndex++
+		start := time.Now()
 		if err := store.CreateIssues(ctx, chunk, "fixture"); err != nil {
-			return fmt.Errorf("failed to create issues: %w", err)
+			return chunkCreateError(index, len(chunk), created, time.Since(start), err)
 		}
 		created += len(chunk)
 		fmt.Printf("  Progress: %d%% (%d/%d issues created)\n", created*100/len(issues), created, len(issues))
@@ -193,6 +197,14 @@ func generateIssuesWithConfig(ctx context.Context, store *dolt.DoltStore, cfg Da
 		return fmt.Errorf("failed to add cross-links: %w", err)
 	}
 	return nil
+}
+
+// chunkCreateError reports a failed CreateIssues call for chunk index: the
+// chunk's size, the issues earlier chunks already wrote, and how long the
+// failing call took. It wraps cause.
+func chunkCreateError(index, size, written int, elapsed time.Duration, cause error) error {
+	return fmt.Errorf("failed to create issues: chunk %d (size %d, %d issues already written) after %s: %w",
+		index, size, written, elapsed, cause)
 }
 
 // dependencyEdges turns deps, still in plan refs, into edges between the IDs
