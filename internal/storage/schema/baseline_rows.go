@@ -12,13 +12,14 @@ import (
 )
 
 // rowSource is the part of *sql.Rows the row writer reads, so tests can fail
-// Columns, ColumnTypes, Scan and Err without a server.
+// Columns, ColumnTypes, Scan, Err and Close without a server.
 type rowSource interface {
 	Columns() ([]string, error)
 	ColumnTypes() ([]*sql.ColumnType, error)
 	Next() bool
 	Scan(dest ...any) error
 	Err() error
+	Close() error
 }
 
 // writeRows appends one INSERT per row of table, naming its columns. A row
@@ -75,6 +76,11 @@ func writeTableRows(out *bytes.Buffer, table string, src rowSource) error {
 	if err := src.Err(); err != nil {
 		return fail(err)
 	}
+	// database/sql closes rows itself at the end of Next, so for *sql.Rows this
+	// returns nil; the check bites for a rowSource that reports a close error.
+	if err := src.Close(); err != nil {
+		return fail(err)
+	}
 	sort.Strings(lines)
 	for _, line := range lines {
 		out.WriteString(line)
@@ -107,6 +113,21 @@ func isBinary(dbType string) bool {
 	return strings.Contains(base, "BINARY") || strings.Contains(base, "BLOB") || base == "BIT" || base == "GEOMETRY"
 }
 
+// isNumeric reports whether a driver type is a numeric column, signed or
+// UNSIGNED. It matches the type word, so POINT is not a number.
+func isNumeric(dbType string) bool {
+	for _, word := range strings.Fields(dbType) {
+		switch baseType(word) {
+		case "UNSIGNED", "SIGNED", "ZEROFILL":
+		case "TINYINT", "SMALLINT", "MEDIUMINT", "INT", "BIGINT", "DECIMAL", "FLOAT", "DOUBLE", "YEAR":
+			return true
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 func baseType(dbType string) string {
 	base := strings.ToUpper(dbType)
 	if i := strings.IndexByte(base, '('); i >= 0 {
@@ -116,13 +137,20 @@ func baseType(dbType string) string {
 }
 
 // sqlLiteral quotes v as a SQL literal for a column of driver type dbType
-// (see isDateTime and isBinary); NULL stays NULL and other times keep microseconds.
+// (see isDateTime, isNumeric and isBinary); NULL stays NULL, numbers stay
+// unquoted and other times keep microseconds.
 func sqlLiteral(v any, dbType string) string {
 	if v == nil {
 		return "NULL"
 	}
 	if isDateTime(dbType) {
 		return "'2000-01-01 00:00:00'"
+	}
+	if isNumeric(dbType) {
+		if b, ok := v.([]byte); ok {
+			return string(b)
+		}
+		return fmt.Sprint(v)
 	}
 	switch x := v.(type) {
 	case []byte:
