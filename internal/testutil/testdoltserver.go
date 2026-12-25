@@ -29,6 +29,14 @@ type doltServer struct {
 // serverStartTimeout is the max time to wait for the test Dolt server to accept connections.
 const serverStartTimeout = 60 * time.Second
 
+const doltDataDir = "/var/lib/dolt" // dolt-sql-server image VOLUME
+
+// doltTmpfsOption mounts doltDataDir on a 2 GiB-capped tmpfs so a fresh
+// store's per-migration commits stay in memory.
+func doltTmpfsOption() testcontainers.CustomizeRequestOption {
+	return testcontainers.WithTmpfs(map[string]string{doltDataDir: "rw,size=2g"})
+}
+
 // Module-level singleton state.
 var (
 	doltServerOnce    sync.Once
@@ -151,6 +159,7 @@ func startDoltContainer() error {
 		// "localhost", so root@localhost won't match external connections.
 		// Set to "%" so root can connect from any host.
 		testcontainers.WithEnv(map[string]string{"DOLT_ROOT_HOST": "%"}),
+		doltTmpfsOption(),
 	)
 	if err != nil {
 		return fmt.Errorf("starting Dolt container: %w", err)
@@ -273,6 +282,7 @@ func StartIsolatedDoltContainerHandle(t *testing.T) *IsolatedDoltContainer {
 	ctr, err := dolt.Run(ctx, DoltDockerImage,
 		dolt.WithDatabase("beads_test"),
 		testcontainers.WithEnv(map[string]string{"DOLT_ROOT_HOST": "%"}),
+		doltTmpfsOption(),
 	)
 	if err != nil {
 		t.Fatalf("starting Dolt container: %v", err)

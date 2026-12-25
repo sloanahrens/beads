@@ -33,6 +33,7 @@ func NewContainerProvider() (*ContainerProvider, error) {
 	ctr, err := dolt.Run(ctx, DoltDockerImage,
 		dolt.WithDatabase("beads_test"),
 		testcontainers.WithEnv(map[string]string{"DOLT_ROOT_HOST": "%"}),
+		doltTmpfsOption(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("starting Dolt container: %w", err)
