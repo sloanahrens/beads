@@ -36,8 +36,8 @@ func expectShow(mock sqlmock.Sqlmock, stmt, name string, rows *sqlmock.Rows) {
 }
 
 // TestBaselineWriteOrdersTablesAndViews pins the order: tables by name, then
-// views by name. The exact match also proves the script has no CREATE
-// DATABASE and no USE.
+// their rows, then views by name. The exact match also proves the script has
+// no CREATE DATABASE and no USE.
 func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 	t.Parallel()
 	db, mock := baselineMock(t)
@@ -47,6 +47,12 @@ func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 		expectShow(mock, "SHOW CREATE TABLE", table,
 			sqlmock.NewRows([]string{"Table", "Create Table"}).AddRow(table, "CREATE TABLE `"+table+"` (...)"))
 	}
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `issues`")).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "title"}))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `schema_migrations`")).
+		WillReturnRows(sqlmock.NewRows([]string{"version"}).AddRow(67))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM `wisps`")).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
 	for _, view := range []string{"a_view", "v_open"} {
 		expectShow(mock, "SHOW CREATE VIEW", view,
 			sqlmock.NewRows([]string{"View", "Create View", "cs", "coll"}).AddRow(view, "CREATE VIEW `"+view+"` AS SELECT 1 FROM `issues`", "utf8mb4", "utf8mb4_bin"))
@@ -59,6 +65,7 @@ func TestBaselineWriteOrdersTablesAndViews(t *testing.T) {
 		"CREATE TABLE `issues` (...);\n" +
 		"CREATE TABLE `schema_migrations` (...);\n" +
 		"CREATE TABLE `wisps` (...);\n" +
+		"INSERT INTO `schema_migrations` (`version`) VALUES ('67');\n" +
 		"CREATE VIEW `a_view` AS SELECT 1 FROM `issues`;\n" +
 		"CREATE VIEW `v_open` AS SELECT 1 FROM `issues`;\n"
 	if got := out.String(); got != want {
@@ -155,6 +162,50 @@ func TestBaselineWriteRefusesPartialScript(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestBaselineWriteRefusesLiveRows proves a row outside the tables migrations
+// fill on an empty database refuses the script naming the table with nothing
+// written, while a row in config is written.
+func TestBaselineWriteRefusesLiveRows(t *testing.T) {
+	t.Parallel()
+	for _, table := range []string{"issues", "events"} {
+		t.Run(table, func(t *testing.T) {
+			t.Parallel()
+			out, err := baselineOneRow(t, table)
+			want := "baseline: table " + table + " has rows; a baseline is generated from a database built empty by the migrations"
+			if err == nil || err.Error() != want {
+				t.Fatalf("WriteBaseline() error = %v, want %q", err, want)
+			}
+			if out.Len() != 0 {
+				t.Fatalf("WriteBaseline() wrote %q before failing, want nothing", out.String())
+			}
+		})
+	}
+	t.Run("config is written", func(t *testing.T) {
+		t.Parallel()
+		out, err := baselineOneRow(t, "config")
+		if err != nil {
+			t.Fatalf("WriteBaseline() error = %v", err)
+		}
+		if want := "INSERT INTO `config` (`key`, `value`) VALUES ('compaction_enabled', 'false');\n"; !strings.Contains(out.String(), want) {
+			t.Fatalf("WriteBaseline() script =\n%s\nwant containing %q", out.String(), want)
+		}
+	})
+}
+
+func baselineOneRow(t *testing.T, table string) (*bytes.Buffer, error) {
+	t.Helper()
+	db, mock := baselineMock(t)
+	expectRelations(mock, "BASE TABLE", table)
+	expectRelations(mock, "VIEW")
+	expectShow(mock, "SHOW CREATE TABLE", table,
+		sqlmock.NewRows([]string{"Table", "Create Table"}).AddRow(table, "CREATE TABLE `"+table+"` (...)"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM " + quoteIdent(table))).
+		WillReturnRows(sqlmock.NewRows([]string{"key", "value"}).AddRow("compaction_enabled", "false"))
+	var out bytes.Buffer
+	err := WriteBaseline(context.Background(), db, &out)
+	return &out, err
 }
 
 type failWriter struct{}

@@ -12,9 +12,11 @@ import (
 
 // WriteBaseline writes the selected database as a SQL script: SET
 // FOREIGN_KEY_CHECKS=0, CREATE TABLE for every base table (Dolt-ignored wisp and
-// cursor tables included), then CREATE VIEW for every view, each group sorted by
-// name, naming no database. A view naming another view is refused naming both.
-// Nothing reaches w unless the whole script was read; an error names what failed.
+// cursor tables included), an INSERT per row of the tables migrations fill on an
+// empty database, then CREATE VIEW for every view, tables and views sorted by
+// name, naming no database. A row in any other table, or a view naming another
+// view, is refused naming it. Nothing reaches w unless the whole script was
+// read; an error names what failed.
 func WriteBaseline(ctx context.Context, db DBConn, w io.Writer) error {
 	tables, err := listRelations(ctx, db, "BASE TABLE")
 	if err != nil {
@@ -32,6 +34,11 @@ func WriteBaseline(ctx context.Context, db DBConn, w io.Writer) error {
 			return fmt.Errorf("baseline: SHOW CREATE TABLE %s: %w", table, err)
 		}
 		out.WriteString(ddl + ";\n")
+	}
+	for _, table := range tables {
+		if err := writeRows(ctx, db, &out, table); err != nil {
+			return err
+		}
 	}
 	for _, view := range views {
 		ddl, err := showCreate(ctx, db, "SHOW CREATE VIEW "+quoteIdent(view), 4)
