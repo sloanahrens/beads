@@ -23,7 +23,6 @@ var doltNewGuardFiles = []string{
 	"rename_prefix_repair_integration_test.go",
 	"sql_integration_test.go",
 	"update_metadata_integration_test.go",
-	"contributor_routing_e2e_test.go",
 }
 
 // doltNewReopenSites names the enclosing test functions that deliberately open
