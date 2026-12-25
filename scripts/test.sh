@@ -26,18 +26,22 @@ cleanup_coverage_profile() {
     fi
 }
 
-cleanup_json_stream() {
+cleanup_run_logs() {
     if [[ -n "${JSON_STREAM:-}" ]]; then
         rm -f -- "$JSON_STREAM" || true
+    fi
+    if [[ -n "${SCHEMA_INIT_LOG:-}" ]]; then
+        rm -f -- "$SCHEMA_INIT_LOG" || true
     fi
 }
 
 # beads_test_env_enter installs `trap beads_test_env_cleanup EXIT`; re-install
-# a trap that also removes this run's coverage profile and JSON stream. The shared-Dolt branch
+# a trap that also removes this run's coverage profile, JSON stream and schema
+# init log. The shared-Dolt branch
 # below re-installs its own trap, which chains this one too. Our cleanup runs
 # FIRST: under `set -e` a failure earlier in the trap would abort the rest of it,
 # and the test env's rm -rf does fail intermittently on a busy box.
-trap 'cleanup_json_stream; cleanup_coverage_profile; beads_test_env_cleanup' EXIT
+trap 'cleanup_run_logs; cleanup_coverage_profile; beads_test_env_cleanup' EXIT
 
 # Build skip pattern from .test-skip file
 build_skip_pattern() {
@@ -83,8 +87,13 @@ COVERAGE="${TEST_COVER:-}"
 COVERPROFILE="${TEST_COVERPROFILE:-}"
 # TEST_JSON keeps the stream in a temp file so testsummary can read it after go test.
 JSON_STREAM=""
+# BD_SCHEMA_INIT_LOG collects schema init lines during the JSON run so
+# testsummary can count per-package empty builds and unreadable calls.
+SCHEMA_INIT_LOG=""
 if [[ -n "$JSON" ]]; then
     JSON_STREAM="$(mktemp "${TMPDIR:-/tmp}/beads-test-json-XXXXXX")"
+    SCHEMA_INIT_LOG="$(mktemp "${TMPDIR:-/tmp}/beads-schema-init-XXXXXX")"
+    export BD_SCHEMA_INIT_LOG="$SCHEMA_INIT_LOG"
 fi
 COVERPROFILE_IS_TEMP=0
 if [[ -n "$COVERAGE" && -z "$COVERPROFILE" ]]; then
@@ -210,7 +219,7 @@ if [[ "${BEADS_TEST_SHARED_SERVER:-}" == "1" && -z "${BEADS_DOLT_PORT:-}" ]]; th
                 wait "$SHARED_DOLT_PID" 2>/dev/null || true
                 rm -rf "$SHARED_DOLT_DIR"
             }
-            trap 'cleanup_json_stream; cleanup_coverage_profile; cleanup_shared_server; beads_test_env_cleanup' EXIT
+            trap 'cleanup_run_logs; cleanup_coverage_profile; cleanup_shared_server; beads_test_env_cleanup' EXIT
         else
             echo "WARN: shared Dolt server failed to start, falling back to per-package servers" >&2
             kill "$SHARED_DOLT_PID" 2>/dev/null || true
@@ -272,7 +281,10 @@ if [[ -n "$COVERAGE" && "$status" == "0" ]]; then
 fi
 
 if [[ -n "$JSON_STREAM" ]]; then
-    if ! go run ./scripts/ci/testsummary -root "$REPO_ROOT" -tags "${BEADS_BUILD_TAGS}${TEST_TAGS:+,$TEST_TAGS}" <"$JSON_STREAM"; then
+    if ! go run ./scripts/ci/testsummary \
+        -root "$REPO_ROOT" \
+        -tags "${BEADS_BUILD_TAGS}${TEST_TAGS:+,$TEST_TAGS}" \
+        -schema-log "$SCHEMA_INIT_LOG" <"$JSON_STREAM"; then
         echo "WARN: test summary failed (exit status unchanged)" >&2
     fi
 fi
