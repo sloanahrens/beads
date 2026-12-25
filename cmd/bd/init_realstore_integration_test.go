@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/steveyegge/beads/internal/beads"
+	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/git"
 )
 
@@ -714,6 +715,25 @@ func TestInitRedirect(t *testing.T) {
 	})
 }
 
+// seedCurrentServerWorkspace writes the metadata and version witness a current
+// server workspace carries, so guardLegacyUpgradeWorkspace admits the dolt
+// directory a test creates under beadsDir. Without them the directory reads as
+// a pre-1.0 legacy workspace and init refuses it even with --reinit-local.
+func seedCurrentServerWorkspace(t *testing.T, beadsDir, database string) {
+	t.Helper()
+	cfg := &configfile.Config{
+		Backend:      configfile.BackendDolt,
+		DoltMode:     configfile.DoltModeServer,
+		DoltDatabase: database,
+	}
+	if err := cfg.Save(beadsDir); err != nil {
+		t.Fatalf("saving server metadata: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(beadsDir, localVersionFile), []byte(Version), 0o600); err != nil {
+		t.Fatalf("writing version witness: %v", err)
+	}
+}
+
 func TestInitServerModeWritesDoltCompatibilityMarker(t *testing.T) {
 	isolateInitCommand(t)
 	skipIfNoDolt(t)
@@ -738,6 +758,7 @@ func TestInitServerModeWritesDoltCompatibilityMarker(t *testing.T) {
 	t.Cleanup(func() {
 		dropTestDatabase(database, testDoltServerPort)
 	})
+	seedCurrentServerWorkspace(t, beadsDir, database)
 
 	rootCmd.SetArgs([]string{
 		"init",
@@ -750,6 +771,7 @@ func TestInitServerModeWritesDoltCompatibilityMarker(t *testing.T) {
 		"--quiet",
 		"--skip-hooks",
 		"--skip-agents",
+		"--reinit-local",
 	})
 
 	if err := rootCmd.Execute(); err != nil {
@@ -786,6 +808,7 @@ func TestInitServerModeWarnsOnMarkerFailureInQuietMode(t *testing.T) {
 	t.Cleanup(func() {
 		dropTestDatabase(database, testDoltServerPort)
 	})
+	seedCurrentServerWorkspace(t, beadsDir, database)
 
 	oldStderr := os.Stderr
 	r, w, err := os.Pipe()
@@ -808,6 +831,7 @@ func TestInitServerModeWarnsOnMarkerFailureInQuietMode(t *testing.T) {
 		"--quiet",
 		"--skip-hooks",
 		"--skip-agents",
+		"--reinit-local",
 	})
 
 	if err := rootCmd.Execute(); err != nil {
