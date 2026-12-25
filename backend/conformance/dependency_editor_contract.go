@@ -547,21 +547,20 @@ func RunDependencyEditorAcceptsAnExternalTarget(t *testing.T, ctx context.Contex
 }
 
 // RunDependencyEditorAcceptsAForeignRepoTarget pins the second half of
-// dependencyeditor.go:150-156: an issue in ANOTHER REPOSITORY is equally not
+// dependencyeditor.go:150-156: a target in ANOTHER REPOSITORY is equally not
 // something this database holds.
 //
-// It is its own case rather than a second assertion in the external one
-// because the two reach the target column by different routes — an "external:"
-// prefix is a string test, a foreign repository is an id-prefix comparison
-// against the source — so a backend can hold one promise and break the other.
-// This is the promise the fk_dep_issue_target foreign key on
-// depends_on_issue_id (internal/storage/schema/cli_migrations.go:141,155,168)
-// turns into a write failure whenever a backend classifies the target as a
-// local issue.
+// The seed is the external: spelling of that target. A bare id from another
+// repository is refused at write (be-39t0), so the id-prefix comparison against
+// the source is no longer a route the library can reach. The case asserts the
+// editor accepts the target and writes the edge; the column it lands in is
+// pinned by RunDependencyEditorWritesTheTargetIntoItsTypedColumn, where a
+// backend that classified it as a local issue would break the
+// fk_dep_issue_target foreign key (internal/storage/schema/cli_migrations.go:141,155,168).
 func RunDependencyEditorAcceptsAForeignRepoTarget(t *testing.T, ctx context.Context, fixture DependencyEditorFixture) {
 	t.Helper()
 	source := fixture.IssuePrefix + "-foreign-source"
-	const target = "otherrig-9001"
+	const target = "external:otherrig:9001"
 	seedDependencyEditorIssue(t, ctx, fixture, source)
 
 	if _, err := fixture.Editor.AddDependencies(ctx, publicops.AddDependenciesRequest{
@@ -1188,7 +1187,7 @@ func RunDependencyEditorWritesTheTargetIntoItsTypedColumn(t *testing.T, ctx cont
 	issueTarget := fixture.IssuePrefix + "-tcol-issuetgt"
 	wispTarget := fixture.IssuePrefix + "-tcol-wisptgt"
 	const external = "external:https://example.invalid/tracker/61"
-	const foreign = "othertcol-9001"
+	const foreign = "external:othertcol:9001"
 	seedDependencyEditorIssue(t, ctx, fixture, issue)
 	seedDependencyEditorIssue(t, ctx, fixture, issueTarget)
 	seedDependencyEditorWisp(t, ctx, fixture, wisp)
@@ -1222,7 +1221,7 @@ func RunDependencyEditorWritesTheTargetIntoItsTypedColumn(t *testing.T, ctx cont
 		{"dependencies", issue, external, "depends_on_external",
 			"an external: reference names something outside this database entirely"},
 		{"dependencies", issue, foreign, "depends_on_external",
-			"another repository's id lives in that rig's database, not this one"},
+			"another repository's target is named by its external: form, so it lives in depends_on_external"},
 		{"wisp_dependencies", wisp, wispTarget, "depends_on_wisp_id",
 			"the ephemeral plane classifies its targets by the same rule"},
 		{"wisp_dependencies", wisp, issueTarget, "depends_on_issue_id",

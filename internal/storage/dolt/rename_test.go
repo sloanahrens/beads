@@ -328,14 +328,13 @@ func TestUpdateIssueIDDependencyTargetCollisionFails(t *testing.T) {
 		t.Fatalf("failed to add issue-target dependency: %v", err)
 	}
 
+	// AddDependency refuses a bare cross-prefix target (be-39t0), so the stored
+	// collision row is written by SQL into the external column it names.
 	newID := "other-collision-new"
-	if err := store.AddDependency(ctx, &types.Dependency{
-		IssueID:     source.ID,
-		DependsOnID: newID,
-		Type:        types.DepRelated,
-		Metadata:    `{"target":"external"}`,
-	}, "test"); err != nil {
-		t.Fatalf("failed to add external dependency: %v", err)
+	if _, err := store.db.ExecContext(ctx,
+		`INSERT INTO dependencies (issue_id, depends_on_external, type, created_by, metadata) VALUES (?, ?, ?, ?, ?)`,
+		source.ID, newID, string(types.DepRelated), "test", `{"target":"external"}`); err != nil {
+		t.Fatalf("failed to seed external dependency: %v", err)
 	}
 
 	if err := store.UpdateIssueID(ctx, target.ID, newID, target, "test"); err == nil {
