@@ -177,9 +177,10 @@ var provenanceDropKeys = map[string]bool{"commit": true}
 // corpus stays reproducible across versions; gc's actual version parsing/gating
 // is covered by the cross-version matrix and bd_version_pin_test, not here.
 var provenanceValueKeys = map[string]string{
-	"version": "<VERSION>",
-	"branch":  "<BRANCH>",
-	"build":   "<BUILD>",
+	"version":  "<VERSION>",
+	"branch":   "<BRANCH>",
+	"build":    "<BUILD>",
+	"build_id": "<BUILD_ID>",
 }
 
 // provenanceNumericKeys are provenance fields like provenanceValueKeys —
@@ -305,6 +306,15 @@ func canonValue(v any) any {
 			if ph, ok := volatileValueKeys[k]; ok {
 				t[k] = ph
 				continue
+			}
+			// schema_ceiling holds the migration ceilings: mask its numbers like
+			// db_schema_version, keeping the object and its keys.
+			if ceilings, ok := child.(map[string]any); ok && k == "schema_ceiling" {
+				for name, n := range ceilings {
+					if _, isNum := n.(json.Number); isNum {
+						ceilings[name] = "<SCHEMA>"
+					}
+				}
 			}
 			t[k] = canonValue(child)
 		}

@@ -69,7 +69,7 @@
     },
     "envelope/version": {
       "cmd": "bd version --json",
-      "sha256": "343fe64d6cdd5b36948629ab8818c09441124de98a23bc055762b7ae6c0ee908"
+      "sha256": "0f1665cd097cc5e5966579ca189eabc50097b8b6587f6607cd0fd61b7371d0fa"
     }
   }
 }
