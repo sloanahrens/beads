@@ -52,3 +52,20 @@ func parseSliceDefault(defValue string) ([]string, error) {
 	}
 	return csv.NewReader(strings.NewReader(inner)).Read()
 }
+
+// resetCommandFlagsToDefaults returns every flag on cmd itself to its default.
+// It is untagged so the no-cgo vet compiles route_unreachable_resolution_test.go.
+func resetCommandFlagsToDefaults(cmd *cobra.Command) {
+	cmd.Flags().VisitAll(func(f *pflag.Flag) {
+		switch v := f.Value.(type) {
+		case *closeReasonFlagValue:
+			// Accumulating flag: Set appends, so it cannot be reset by Set.
+			v.values = nil
+		case pflag.SliceValue:
+			_ = v.Replace(nil)
+		default:
+			_ = f.Value.Set(f.DefValue)
+		}
+		f.Changed = false
+	})
+}

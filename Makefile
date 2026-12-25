@@ -246,6 +246,7 @@ gate:
 gate-lint:
 	@$(MAKE) ci-pr-lint
 	@go vet -tags "$(BUILD_TAGS),integration" ./...
+	@CGO_ENABLED=0 go vet -tags "$(BUILD_TAGS)" ./...
 
 gate-test:
 	@$(MAKE) test
