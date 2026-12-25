@@ -250,7 +250,7 @@ gate-lint:
 
 gate-test:
 	@$(MAKE) test
-	@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd/doctor ./cmd/bd/doctor/fix
+	@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd ./cmd/bd/doctor ./cmd/bd/doctor/fix
 
 # Fast local presubmit: lint, build, and the tests of the packages whose Go
 # files differ from origin/main plus the packages that depend on them (test
