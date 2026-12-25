@@ -253,10 +253,6 @@ func TestWithUniqueInitDatabaseDropsItsDatabase(t *testing.T) {
 	}
 }
 
-// workspaceEnvVars are the variables that point bd at a workspace or database
-// other than the one in the working directory.
-var workspaceEnvVars = []string{"BEADS_DIR", "BEADS_DB", "BD_DB"}
-
 // withoutWorkspaceEnv returns environ without the workspace variables, so a
 // value an earlier in-process run left behind cannot reach a bd init child.
 func withoutWorkspaceEnv(environ []string) []string {

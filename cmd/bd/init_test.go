@@ -160,6 +160,7 @@ func TestInitWithCustomDBPath(t *testing.T) {
 
 	// Test with BEADS_DB environment variable (replacing --db flag test)
 	t.Run("init with BEADS_DB pointing to custom path", func(t *testing.T) {
+		isolateInitCommand(t)
 		dbPath = "" // Reset global
 		os.Setenv("BEADS_DB", customDBPath)
 		defer os.Unsetenv("BEADS_DB")
@@ -200,6 +201,7 @@ func TestInitWithCustomDBPath(t *testing.T) {
 
 	// Test with BEADS_DB env var
 	t.Run("init with BEADS_DB env var", func(t *testing.T) {
+		isolateInitCommand(t)
 		dbPath = "" // Reset global
 		envDBPath := filepath.Join(tmpDir, "env", "location", "env.db")
 		os.Setenv("BEADS_DB", envDBPath)
@@ -236,6 +238,7 @@ func TestInitWithCustomDBPath(t *testing.T) {
 
 	// Test that BEADS_DB path containing ".beads" doesn't create CWD/.beads
 	t.Run("init with BEADS_DB path containing .beads", func(t *testing.T) {
+		isolateInitCommand(t)
 		dbPath = "" // Reset global
 		// Path contains ".beads" but is outside work directory
 		customPath := filepath.Join(tmpDir, "storage", ".beads-backup", "test.db")
@@ -261,6 +264,7 @@ func TestInitWithCustomDBPath(t *testing.T) {
 
 	// Test with multiple BEADS_DB variations
 	t.Run("BEADS_DB with subdirectories", func(t *testing.T) {
+		isolateInitCommand(t)
 		dbPath = "" // Reset global
 		envPath := filepath.Join(tmpDir, "env", "subdirs", "test.db")
 
@@ -571,6 +575,7 @@ func TestInitPromptRoleConfig(t *testing.T) {
 func TestInitPromptSkippedWithFlags(t *testing.T) {
 	skipIfNoDolt(t)
 	t.Run("contributor flag skips prompt and runs wizard", func(t *testing.T) {
+		isolateInitCommand(t)
 		// Reset global state
 		origDBPath := dbPath
 		defer func() { dbPath = origDBPath }()
@@ -607,6 +612,7 @@ func TestInitPromptSkippedWithFlags(t *testing.T) {
 	})
 
 	t.Run("team flag skips prompt", func(t *testing.T) {
+		isolateInitCommand(t)
 		// Reset global state
 		origDBPath := dbPath
 		defer func() { dbPath = origDBPath }()
@@ -765,6 +771,7 @@ func TestInitBEADS_DIR(t *testing.T) {
 
 	// FR-002: init creates database at BEADS_DIR
 	t.Run("InitCreatesDBAtBeadsDir", func(t *testing.T) {
+		isolateInitCommand(t)
 		if runtime.GOOS == "windows" {
 			t.Skip("Skipping BEADS_DIR test on Windows")
 		}
@@ -820,6 +827,7 @@ func TestInitBEADS_DIR(t *testing.T) {
 
 	// NFR-001: existing behavior unchanged when BEADS_DIR not set
 	t.Run("WithoutBeadsDirNoBehaviorChange", func(t *testing.T) {
+		isolateInitCommand(t)
 		resetBeadsDirState(t)
 
 		os.Unsetenv("BEADS_DIR")
@@ -859,6 +867,7 @@ func TestInitBEADS_DIR(t *testing.T) {
 
 	// Worktree bypass: BEADS_DIR skips the worktree guard and git init
 	t.Run("WorktreeBypassWhenBeadsDirSet", func(t *testing.T) {
+		isolateInitCommand(t)
 		if runtime.GOOS == "windows" {
 			t.Skip("Skipping worktree test on Windows")
 		}
@@ -923,6 +932,7 @@ func TestInitBEADS_DIR(t *testing.T) {
 
 	// Precedence: BEADS_DB > BEADS_DIR
 	t.Run("BEADS_DB_OverridesBeadsDir", func(t *testing.T) {
+		isolateInitCommand(t)
 		t.Skip("BEADS_DB env var does not control Dolt store location; Dolt always uses .beads/dolt/")
 		resetBeadsDirState(t)
 
@@ -977,6 +987,7 @@ func TestInitBEADS_DIR(t *testing.T) {
 // creates the database at BEADS_DIR when the environment variable is set.
 // This tests requirements FR-002 for Dolt backend.
 func TestInit_WithBEADS_DIR_DoltBackend(t *testing.T) {
+	isolateInitCommand(t)
 	// Skip on Windows
 	if runtime.GOOS == "windows" {
 		t.Skip("Skipping BEADS_DIR Dolt test on Windows")
@@ -1041,6 +1052,7 @@ func TestInit_WithBEADS_DIR_DoltBackend(t *testing.T) {
 // all 3 tracking metadata fields (bd_version, repo_id, clone_id) via verifyMetadata.
 // Covers FR-001, FR-002, FR-003, FR-004.
 func TestInitDoltMetadata(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("Skipping Dolt metadata test on Windows")
@@ -1125,6 +1137,7 @@ func openDoltStoreForTest(t *testing.T, ctx context.Context, doltPath, dbName st
 // Verifies warning output; actual metadata persistence checked by e2e tests.
 // Covers FR-015 (skip repo_id outside git).
 func TestInitDoltMetadataNoGit(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 	if runtime.GOOS == "windows" {
 		t.Skip("Skipping Dolt metadata test on Windows")
@@ -1672,6 +1685,7 @@ func TestInitBackendFlag(t *testing.T) {
 // This prevents PROJECT IDENTITY MISMATCH errors when multiple users connect to
 // a shared remote Dolt server. (GH#2922)
 func TestInitDatabaseAdoptsExistingProjectID(t *testing.T) {
+	isolateInitCommand(t)
 	skipIfNoDolt(t)
 
 	// Reset global state
