@@ -26,12 +26,18 @@ cleanup_coverage_profile() {
     fi
 }
 
+cleanup_json_stream() {
+    if [[ -n "${JSON_STREAM:-}" ]]; then
+        rm -f -- "$JSON_STREAM" || true
+    fi
+}
+
 # beads_test_env_enter installs `trap beads_test_env_cleanup EXIT`; re-install
-# a trap that also removes this run's coverage profile. The shared-Dolt branch
+# a trap that also removes this run's coverage profile and JSON stream. The shared-Dolt branch
 # below re-installs its own trap, which chains this one too. Our cleanup runs
-# FIRST: under `set -e` a failure earlier in the trap would abort the rest of
-# it, and the test env's rm -rf does fail intermittently on a busy box.
-trap 'cleanup_coverage_profile; beads_test_env_cleanup' EXIT
+# FIRST: under `set -e` a failure earlier in the trap would abort the rest of it,
+# and the test env's rm -rf does fail intermittently on a busy box.
+trap 'cleanup_json_stream; cleanup_coverage_profile; beads_test_env_cleanup' EXIT
 
 # Build skip pattern from .test-skip file
 build_skip_pattern() {
@@ -75,6 +81,11 @@ COVERAGE="${TEST_COVER:-}"
 # gate and a crew run writing at once tore each other's profile, and
 # `go tool cover` then failed after every test had passed (be-4pc).
 COVERPROFILE="${TEST_COVERPROFILE:-}"
+# TEST_JSON keeps the stream in a temp file so testsummary can read it after go test.
+JSON_STREAM=""
+if [[ -n "$JSON" ]]; then
+    JSON_STREAM="$(mktemp "${TMPDIR:-/tmp}/beads-test-json-XXXXXX")"
+fi
 COVERPROFILE_IS_TEMP=0
 if [[ -n "$COVERAGE" && -z "$COVERPROFILE" ]]; then
     # Six trailing X's so BSD mktemp (macOS) accepts the template too.
@@ -199,7 +210,7 @@ if [[ "${BEADS_TEST_SHARED_SERVER:-}" == "1" && -z "${BEADS_DOLT_PORT:-}" ]]; th
                 wait "$SHARED_DOLT_PID" 2>/dev/null || true
                 rm -rf "$SHARED_DOLT_DIR"
             }
-            trap 'cleanup_coverage_profile; cleanup_shared_server; beads_test_env_cleanup' EXIT
+            trap 'cleanup_json_stream; cleanup_coverage_profile; cleanup_shared_server; beads_test_env_cleanup' EXIT
         else
             echo "WARN: shared Dolt server failed to start, falling back to per-package servers" >&2
             kill "$SHARED_DOLT_PID" 2>/dev/null || true
@@ -245,12 +256,25 @@ echo "Running: ${CMD[*]}" >&2
 echo "Skipping: $SKIP_PATTERN" >&2
 echo "" >&2
 
-"${CMD[@]}"
-status=$?
+set +e
+if [[ -n "$JSON_STREAM" ]]; then
+    "${CMD[@]}" | tee "$JSON_STREAM"
+    status=${PIPESTATUS[0]}
+else
+    "${CMD[@]}"
+    status=$?
+fi
+set -e
 
-if [[ -n "$COVERAGE" ]]; then
+if [[ -n "$COVERAGE" && "$status" == "0" ]]; then
     total=$(go tool cover -func="$COVERPROFILE" | awk '/^total:/ {print $NF}')
     echo "Total coverage: ${total} (profile: ${COVERPROFILE})" >&2
 fi
 
-exit $status
+if [[ -n "$JSON_STREAM" ]]; then
+    if ! go run ./scripts/ci/testsummary -root "$REPO_ROOT" -tags "${BEADS_BUILD_TAGS}${TEST_TAGS:+,$TEST_TAGS}" <"$JSON_STREAM"; then
+        echo "WARN: test summary failed (exit status unchanged)" >&2
+    fi
+fi
+
+exit "$status"

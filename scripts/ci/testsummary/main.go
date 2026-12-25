@@ -1,21 +1,35 @@
 // Command testsummary reads a go test -json stream on stdin and prints, per package
-// that failed or did not finish, the count and total seconds of its finished
-// top-level tests and the slowest. Packages that passed print nothing.
+// that failed or did not finish, its finished top-level tests, never-started count
+// and slowest. Passed packages print nothing.
 package main
 
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
+	"go/ast"
+	"go/build"
+	"go/parser"
+	"go/token"
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 )
 
 const slowestCount = 40
+
+var testName = regexp.MustCompile(`^Test([^a-z].*)?$`)
+
+type config struct {
+	root, module, tags, summary string
+}
 
 type event struct {
 	Action  string
@@ -33,16 +47,45 @@ type pkgSummary struct {
 	outcome  string // package-level pass, fail or skip; empty if the package never finished
 	finished []testResult
 	active   map[string]bool // tests with no result yet; value is true while paused
+	started  map[string]struct{}
 }
 
 func main() {
-	if err := summarize(os.Stdin, os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "testsummary:", err)
 		os.Exit(1)
 	}
 }
 
-func summarize(r io.Reader, w io.Writer) error {
+func run(args []string, summary string, r io.Reader, w io.Writer) error {
+	fs := flag.NewFlagSet("testsummary", flag.ContinueOnError)
+	root := fs.String("root", ".", "module root holding go.mod")
+	tags := fs.String("tags", "", "comma- or space-separated build tags for test files")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	module, err := modulePath(*root)
+	if err != nil {
+		return err
+	}
+	return summarize(r, w, config{root: *root, module: module, tags: *tags, summary: summary})
+}
+
+func modulePath(root string) (string, error) {
+	path := filepath.Join(root, "go.mod")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "module" {
+			return strings.Trim(f[1], `"`), nil
+		}
+	}
+	return "", fmt.Errorf("%s: no module directive", path)
+}
+
+func summarize(r io.Reader, w io.Writer, cfg config) error {
 	pkgs := map[string]*pkgSummary{}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 64<<20) // a longer line fails the read instead of being cut
@@ -52,8 +95,19 @@ func summarize(r io.Reader, w io.Writer) error {
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	_, err := io.WriteString(w, report(pkgs))
-	return err
+	text := report(pkgs, cfg)
+	if _, err := io.WriteString(w, text); err != nil {
+		return err
+	}
+	if cfg.summary == "" || text == "" {
+		return nil
+	}
+	f, err := os.OpenFile(cfg.summary, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(f, text)
+	return errors.Join(err, f.Close())
 }
 
 func record(pkgs map[string]*pkgSummary, line []byte) {
@@ -63,13 +117,16 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	}
 	s := pkgs[ev.Package]
 	if s == nil {
-		s = &pkgSummary{active: map[string]bool{}}
+		s = &pkgSummary{active: map[string]bool{}, started: map[string]struct{}{}}
 		pkgs[ev.Package] = s
 	}
 	if ev.Test != "" {
 		switch ev.Action {
 		case "run", "cont":
 			s.active[ev.Test] = false
+			if ev.Action == "run" && !strings.Contains(ev.Test, "/") {
+				s.started[ev.Test] = struct{}{}
+			}
 			return
 		case "pause":
 			s.active[ev.Test] = true
@@ -89,7 +146,7 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	}
 }
 
-func report(pkgs map[string]*pkgSummary) string {
+func report(pkgs map[string]*pkgSummary, cfg config) string {
 	var b strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(pkgs)) {
 		s := pkgs[name]
@@ -104,7 +161,12 @@ func report(pkgs map[string]*pkgSummary) string {
 		for _, t := range s.finished {
 			total += t.seconds
 		}
-		fmt.Fprintf(&b, "%s (%s): %d finished top-level tests, %.3fs total\n", name, state, len(s.finished), total)
+		fmt.Fprintf(&b, "%s (%s): %d finished top-level tests, %.3fs total, ", name, state, len(s.finished), total)
+		if never, err := neverStarted(name, cfg, s.started); err != nil {
+			fmt.Fprintf(&b, "never started: %v\n", err)
+		} else {
+			fmt.Fprintf(&b, "%d never started\n", never)
+		}
 		var running []string
 		paused := 0
 		for test, isPaused := range s.active {
@@ -128,4 +190,60 @@ func report(pkgs map[string]*pkgSummary) string {
 		}
 	}
 	return b.String()
+}
+
+func neverStarted(pkg string, cfg config, started map[string]struct{}) (int, error) {
+	dir := cfg.root
+	if pkg != cfg.module {
+		rel, ok := strings.CutPrefix(pkg, cfg.module+"/")
+		if !ok || !filepath.IsLocal(filepath.FromSlash(rel)) {
+			return 0, fmt.Errorf("package %s is outside module %s", pkg, cfg.module)
+		}
+		dir = filepath.Join(cfg.root, filepath.FromSlash(rel))
+	}
+	names, err := countTests(dir, cfg.tags)
+	if err != nil {
+		return 0, err
+	}
+	never := len(names)
+	for name := range started {
+		if _, ok := names[name]; ok {
+			never--
+		}
+	}
+	return never, nil
+}
+
+// countTests collects Test functions in dir's *_test.go files that build under tags.
+func countTests(dir, tags string) (map[string]struct{}, error) {
+	ctx := build.Default
+	ctx.BuildTags = strings.FieldsFunc(tags, func(r rune) bool { return r == ',' || r == ' ' })
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]struct{}{}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		ok, err := ctx.MatchFile(dir, name)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name != "TestMain" && testName.MatchString(fn.Name.Name) {
+				found[fn.Name.Name] = struct{}{}
+			}
+		}
+	}
+	return found, nil
 }
