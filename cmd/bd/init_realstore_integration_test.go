@@ -613,6 +613,12 @@ func TestInitRedirect(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		// bd ignores a redirect into a target with no metadata.json, config.yaml or
+		// database, so the target needs a config.yaml for the redirect to be honored.
+		if err := os.WriteFile(filepath.Join(targetBeadsDir, "config.yaml"), []byte("# redirect target\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+
 		redirectPath := filepath.Join(localBeadsDir, beads.RedirectFileName)
 		if err := os.WriteFile(redirectPath, []byte("../canonical/.beads\n"), 0644); err != nil {
 			t.Fatal(err)
@@ -620,12 +626,15 @@ func TestInitRedirect(t *testing.T) {
 
 		t.Chdir(projectDir)
 
-		rootCmd.SetArgs([]string{"init", "--prefix", "redirect-test", "--quiet"})
+		rootCmd.SetArgs(append([]string{"init", "--prefix", "redirect-test", "--quiet"}, serverInitArgs(t)...))
 		if err := rootCmd.Execute(); err != nil {
 			t.Fatalf("Init with redirect failed: %v", err)
 		}
 
 		targetDBPath := filepath.Join(targetBeadsDir, "dolt")
+		// Holds in server mode too: init sets initDBPath to
+		// doltserver.ResolveDoltDir(beadsDirForInit), and its os.MkdirAll in
+		// cmd/bd/init.go creates that directory before connecting.
 		if _, err := os.Stat(targetDBPath); os.IsNotExist(err) {
 			t.Errorf("Dolt database was NOT created in redirect target: %s", targetDBPath)
 		}
