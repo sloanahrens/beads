@@ -32,7 +32,7 @@ func TestPostLandHeadScript(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			output := filepath.Join(t.TempDir(), "output")
-			cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail",
+			cmd := exec.CommandContext(t.Context(), "bash","--noprofile", "--norc", "-e", "-o", "pipefail",
 				"-c", "git() { "+tc.git+"; }\n"+script)
 			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_SHA=" + own, "GITHUB_OUTPUT=" + output}
 			if out, err := cmd.CombinedOutput(); err != nil {
