@@ -1034,6 +1034,9 @@ func endSpan(span trace.Span, err error) {
 // ErrStoreClosed is returned when an operation is attempted on a closed store.
 var ErrStoreClosed = errors.New("store is closed")
 
+// ErrStoreReadOnly is returned when a write operation is attempted on a store opened read-only.
+var ErrStoreReadOnly = errors.New("store is opened read-only")
+
 // withReadTx runs fn inside a transaction while holding the store's read-lock.
 // Used for read operations that need a *sql.Tx to share issueops functions.
 //
@@ -4124,6 +4127,9 @@ func (s *DoltStore) PushRemote(ctx context.Context, remote string, force bool) e
 // pushToRemote is the internal implementation for all push operations.
 // It routes through CLI or SQL based on the remote's protocol and credentials.
 func (s *DoltStore) pushToRemote(ctx context.Context, remote string, force bool) (retErr error) {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	spanName := "dolt.push"
 	if force {
 		spanName = "dolt.force_push"
@@ -4227,6 +4233,9 @@ func (s *DoltStore) pullFromRemote(ctx context.Context, remote string) (retErr e
 }
 
 func (s *DoltStore) pullFromRemoteUnchecked(ctx context.Context, remote string) (retErr error) {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	ctx, span := doltTracer.Start(ctx, "dolt.pull",
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(append(s.doltSpanAttrs(),
@@ -5251,6 +5260,9 @@ func (s *DoltStore) HasRemote(ctx context.Context, name string) (bool, error) {
 
 // AddRemote adds a Dolt remote
 func (s *DoltStore) AddRemote(ctx context.Context, name, url string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	_, err := s.db.ExecContext(ctx, "CALL DOLT_REMOTE('add', ?, ?)", name, url)
 	if err != nil {
 		return fmt.Errorf("failed to add remote %s: %w", name, err)

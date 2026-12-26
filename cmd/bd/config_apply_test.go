@@ -65,6 +65,17 @@ func TestRemoteApplyStoreConfigUsesReadOnlyForDryRun(t *testing.T) {
 	if !applyConfig.DisableAutoStart {
 		t.Fatal("remote apply writes must not auto-start Dolt")
 	}
+
+	oldReadonlyMode := readonlyMode
+	t.Cleanup(func() { readonlyMode = oldReadonlyMode })
+	readonlyMode = true
+	readonlyConfig := remoteApplyStoreConfig(false)
+	if !readonlyConfig.ReadOnly {
+		t.Fatal("read-only remote apply must open the Dolt store read-only")
+	}
+	if !readonlyConfig.DisableAutoStart {
+		t.Fatal("read-only remote apply must not auto-start Dolt")
+	}
 }
 
 func TestRemoteURLMatchesConfigNormalizesEquivalentGitURLs(t *testing.T) {
