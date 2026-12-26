@@ -99,10 +99,10 @@ func ForcePush(ctx context.Context, db DBConn, remote, branch, user string) erro
 // the remote tracking ref. This is equivalent to DOLT_PULL(remote, branch) but
 // avoids a nil-pointer panic in embedded Dolt when upstream branch tracking is
 // not configured in repo_state.json (GH#3144). The merge runs through
-// MergeAndSettle (bd-6dnrw.40), so safe conflict classes are auto-resolved and
-// FK cascade violations repaired, matching server-mode pulls.
+// MergeAndSettleWithStrategy (bd-6dnrw.40), so safe conflict classes are
+// auto-resolved and FK cascade violations repaired, matching server-mode pulls.
 //
-// db must be a single session (see MergeAndSettle). See Push for the
+// db must be a single session (see MergeAndSettleWithStrategy). See Push for the
 // user/auth contract; only the fetch step authenticates, since the merge step
 // is local.
 func Pull(ctx context.Context, db DBConn, remote, branch, user string) error {
