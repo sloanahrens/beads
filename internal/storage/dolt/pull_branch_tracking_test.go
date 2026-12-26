@@ -16,8 +16,8 @@ import (
 // `dolt clone`), pullWithAutoResolve enters the DOLT_FETCH + DOLT_MERGE
 // fallback path.
 //
-// This test covers the fallback error leg (DOLT_FETCH fails because the test
-// store has no configured remote). The success path — where DOLT_FETCH and
+// This test covers the fallback error leg (DOLT_FETCH fails because no remote
+// URL is configured for origin). The success path — where DOLT_FETCH and
 // DOLT_MERGE both succeed — is exercised by
 // TestPullWithAutoResolve_BranchTrackingFallbackSuccess in this file.
 func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
@@ -37,7 +37,7 @@ func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 		CREATE PROCEDURE inject_tracking_error()
 		BEGIN
 			SIGNAL SQLSTATE 'HY000'
-			SET MESSAGE_TEXT = 'Error 1105: You asked to pull from the remote origin, but did not specify a branch. Because this is not the default configured remote for your current branch, you must specify a branch.';
+			SET MESSAGE_TEXT = 'Error 1105: You asked to pull from the remote origin, but did not specify a branch.';
 		END`
 	if _, err := store.execContext(ctx, createSP); err != nil {
 		t.Fatalf("CREATE PROCEDURE inject_tracking_error: %v", err)
@@ -48,9 +48,9 @@ func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 
 	// pullWithAutoResolve executes the query inside a transaction, checks the
 	// error with isBranchTrackingError, and — on match — falls back to
-	// DOLT_FETCH(remote, s.branch). The test store's s.remote is "" (no
-	// remote configured), so DOLT_FETCH immediately fails, producing the
-	// "fetch from /" error that confirms the fallback was entered.
+	// DOLT_FETCH(remote, s.branch). New defaults s.remote to "origin", but this
+	// store never adds a remote URL, so DOLT_FETCH immediately fails, producing
+	// the "fetch from /" error that confirms the fallback was entered.
 	err := store.pullWithAutoResolve(ctx, store.remote, "CALL inject_tracking_error()")
 
 	// The error must come from the DOLT_FETCH attempt, not from the original
