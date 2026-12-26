@@ -264,6 +264,9 @@ func (s *DoltStore) decryptPassword(encrypted []byte) (string, error) {
 // AddFederationPeer adds or updates a federation peer with credentials.
 // This stores credentials in the database and also adds the Dolt remote.
 func (s *DoltStore) AddFederationPeer(ctx context.Context, peer *storage.FederationPeer) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		return s.addFederationPeer(ctx, peer)
 	})
@@ -408,6 +411,9 @@ func (s *DoltStore) ListFederationPeers(ctx context.Context) ([]*storage.Federat
 
 // RemoveFederationPeer removes a federation peer and its credentials.
 func (s *DoltStore) RemoveFederationPeer(ctx context.Context, name string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	result, err := s.execContext(ctx, "DELETE FROM federation_peers WHERE name = ?", name)
 	if err != nil {
 		return fmt.Errorf("failed to remove federation peer: %w", err)
