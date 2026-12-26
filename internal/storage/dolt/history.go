@@ -162,5 +162,8 @@ func (s *DoltStore) getIssueAsOf(ctx context.Context, issueID string, ref string
 
 // ResolveConflicts resolves conflicts using the specified strategy
 func (s *DoltStore) ResolveConflicts(ctx context.Context, table string, strategy string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return versioncontrolops.ResolveConflicts(ctx, s.db, table, strategy)
 }
