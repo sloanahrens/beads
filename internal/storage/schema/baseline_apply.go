@@ -34,6 +34,7 @@ func WithBaseline() MigrateLockOption {
 
 func withBaselineSpec(spec baselineSpec) MigrateLockOption {
 	return func(o *migrateLockOptions) {
+		o.baseline = &spec
 		o.lockedPreparation = &lockedPreparationRequest{
 			fn: func(ctx context.Context, conn *sql.Conn) (*FreshBootstrapHealCapability, error) {
 				return nil, applyBaseline(ctx, conn, spec)
