@@ -84,27 +84,6 @@ func TestBootstrapFromRemoteWithDB_RejectsPathLikeDatabase(t *testing.T) {
 	}
 }
 
-// TestBootstrapFromRemote_UsesDefaultDatabase verifies that the
-// convenience wrapper BootstrapFromRemote explicitly passes the
-// default database name rather than an empty string.
-func TestBootstrapFromRemote_UsesDefaultDatabase(t *testing.T) {
-	// Create a doltDir that already contains a database so the function
-	// returns early (skips clone) without needing the dolt CLI.
-	doltDir := t.TempDir()
-
-	// BootstrapFromRemote should not error with "invalid database name"
-	// because it passes configfile.DefaultDoltDatabase explicitly.
-	// It will return false (skipped) because doltExists returns false for an
-	// empty dir, then it will fail trying to run dolt clone — but the error
-	// should be about dolt CLI, not about an invalid database name.
-	_, err := BootstrapFromRemote(context.Background(), doltDir, "file:///dev/null")
-	if err != nil && strings.Contains(err.Error(), "invalid database name") {
-		t.Fatal("BootstrapFromRemote should pass an explicit, valid database name")
-	}
-	// Any other error (dolt CLI not found, clone failure) is fine — we only care
-	// that the empty-database guard didn't fire.
-}
-
 // TestBootstrapFromGitRemoteWithDB_DeprecatedWrapper verifies that the
 // deprecated BootstrapFromGitRemoteWithDB wrapper delegates correctly.
 func TestBootstrapFromGitRemoteWithDB_DeprecatedWrapper(t *testing.T) {

@@ -89,42 +89,6 @@ func loadParentIDsForChildrenInTx(ctx context.Context, tx DBTX, depTables []stri
 }
 
 //nolint:gosec // G201: tables are hardcoded
-func GetChildrenWithParentsInTx(ctx context.Context, tx DBTX, parentIDs []string) (map[string]string, error) {
-	if len(parentIDs) == 0 {
-		return nil, nil
-	}
-	result := make(map[string]string)
-	for _, depTable := range []string{"dependencies", "wisp_dependencies"} {
-		query := fmt.Sprintf(`
-			SELECT issue_id, %s AS depends_on_id FROM %s
-			WHERE type = 'parent-child' AND %s = ?
-		`, DepTargetExpr, depTable, DepTargetExpr)
-		for _, parentID := range parentIDs {
-			rows, err := tx.QueryContext(ctx, query, parentID)
-			if err != nil {
-				if optionalBlockedTable(depTable) && isTableNotExistError(err) {
-					break
-				}
-				return nil, fmt.Errorf("get children with parents from %s: %w", depTable, err)
-			}
-			for rows.Next() {
-				var childID, parentID string
-				if err := rows.Scan(&childID, &parentID); err != nil {
-					_ = rows.Close()
-					return nil, fmt.Errorf("scan children with parents: %w", err)
-				}
-				result[childID] = parentID
-			}
-			_ = rows.Close()
-			if err := rows.Err(); err != nil {
-				return nil, fmt.Errorf("children with parents rows from %s: %w", depTable, err)
-			}
-		}
-	}
-	return result, nil
-}
-
-//nolint:gosec // G201: tables are hardcoded
 func GetChildrenOfIssuesInTx(ctx context.Context, tx DBTX, parentIDs []string) ([]string, error) {
 	if len(parentIDs) == 0 {
 		return nil, nil

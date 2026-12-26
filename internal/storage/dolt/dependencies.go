@@ -419,56 +419,6 @@ func (s *DoltStore) GetNewlyUnblockedByClose(ctx context.Context, closedIssueID 
 	return result, err
 }
 
-// Helper functions
-
-func (s *DoltStore) scanIssueIDs(ctx context.Context, rows *sql.Rows) ([]*types.Issue, error) {
-	// First, collect all IDs
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("failed to scan issue id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, wrapQueryError("scan issue IDs: rows", err)
-	}
-
-	// Close rows before the nested GetIssuesByIDs query.
-	// MySQL server mode (go-sql-driver/mysql) can't handle multiple active
-	// result sets on one connection - the first must be closed before starting
-	// a new query, otherwise "driver: bad connection" errors occur.
-	// Closing here is safe because sql.Rows.Close() is idempotent.
-	_ = rows.Close() // Redundant close for safety (rows already iterated)
-
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	// Fetch all issues in a single batch query
-	issues, err := s.GetIssuesByIDs(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("scan issue IDs: batch fetch: %w", err)
-	}
-
-	// Restore the caller's ORDER BY: GetIssuesByIDs uses WHERE id IN (...)
-	// which returns rows in arbitrary order, losing the sort from the original
-	// query (e.g., ORDER BY priority ASC, created_at DESC). Build an index
-	// and reorder to match the original id slice. (GH#1880)
-	issueByID := make(map[string]*types.Issue, len(issues))
-	for _, issue := range issues {
-		issueByID[issue.ID] = issue
-	}
-	ordered := make([]*types.Issue, 0, len(ids))
-	for _, id := range ids {
-		if issue, ok := issueByID[id]; ok {
-			ordered = append(ordered, issue)
-		}
-	}
-	return ordered, nil
-}
-
 // GetIssuesByIDs retrieves multiple issues by ID.
 // Delegates to issueops.GetIssuesByIDsInTx which handles wisp routing and label hydration.
 func (s *DoltStore) GetIssuesByIDs(ctx context.Context, ids []string) ([]*types.Issue, error) {

@@ -3,36 +3,10 @@ package dolt
 import (
 	"context"
 	"database/sql"
-	"strconv"
 
 	"github.com/steveyegge/beads/internal/storage/issueops"
 	"github.com/steveyegge/beads/internal/types"
 )
-
-const (
-	defaultTier1Days = 30
-	defaultTier2Days = 90
-)
-
-// getCompactDays reads the configured compaction threshold for the given tier,
-// falling back to the default if the config key is missing or unparseable.
-func (s *DoltStore) getCompactDays(ctx context.Context, tier int) int {
-	key := "compact_tier1_days"
-	def := defaultTier1Days
-	if tier == 2 {
-		key = "compact_tier2_days"
-		def = defaultTier2Days
-	}
-	val, err := s.GetConfig(ctx, key)
-	if err != nil || val == "" {
-		return def
-	}
-	n, err := strconv.Atoi(val)
-	if err != nil || n <= 0 {
-		return def
-	}
-	return n
-}
 
 // CheckEligibility checks if an issue is eligible for compaction at the given tier.
 func (s *DoltStore) CheckEligibility(ctx context.Context, issueID string, tier int) (bool, string, error) {
