@@ -850,11 +850,6 @@ func CheckGitHooksDoltCompatibility(path string) DoctorCheck {
 	}
 }
 
-// fixGitHooks fixes missing or broken git hooks by calling bd hooks install.
-func fixGitHooks(path string) error {
-	return fix.GitHooks(path)
-}
-
 // FindOrphanedIssues identifies issues referenced in git commits but still open in the database.
 // This is the shared core logic used by both 'bd orphans' and 'bd doctor' commands.
 // Returns empty slice if not a git repo, no issues from provider, or no orphans found (no error).

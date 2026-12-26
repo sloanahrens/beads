@@ -7,19 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/steveyegge/beads/cmd/bd/doctor/fix"
 	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/doltserver"
 	"github.com/steveyegge/beads/internal/storage/dolt"
-	"gopkg.in/yaml.v3"
 )
-
-// localConfig represents the config.yaml structure for no-db and prefer-dolt detection
-type localConfig struct {
-	SyncBranch string `yaml:"sync-branch"`
-	NoDb       bool   `yaml:"no-db"`
-	PreferDolt bool   `yaml:"prefer-dolt"`
-}
 
 // CheckDoltFormat detects old dolt databases created by pre-0.56 bd versions
 // (GH#2137). Those databases used embedded Dolt mode and may be incompatible
@@ -324,47 +315,6 @@ func serverModeIntegrityManualRecoveryDetail(beadsDir string) string {
 	)
 }
 
-// CheckProjectIdentity detects missing project_id in metadata.json and/or
-// _project_id in the database. Projects initialized before GH#2372 lack these
-// fields and are unprotected against cross-project data leakage.
-// Opens its own store; prefer CheckProjectIdentityWithStore when a shared store is available.
-func CheckProjectIdentity(path string) DoctorCheck {
-	_, beadsDir := getBackendAndBeadsDir(path)
-
-	cfg, err := configfile.Load(beadsDir)
-	if err != nil || cfg == nil {
-		return DoctorCheck{
-			Name:     "Project Identity",
-			Status:   StatusOK,
-			Message:  "N/A (no metadata.json)",
-			Category: CategoryData,
-		}
-	}
-
-	doltPath := getDatabasePath(beadsDir)
-	if _, err := os.Stat(doltPath); os.IsNotExist(err) {
-		return DoctorCheck{
-			Name:     "Project Identity",
-			Status:   StatusOK,
-			Message:  "N/A (no database)",
-			Category: CategoryData,
-		}
-	}
-
-	hasLocalID := cfg.ProjectID != ""
-
-	// Check database for _project_id
-	ctx := context.Background()
-	store, err := dolt.NewFromConfigWithCLIOptions(ctx, beadsDir, &dolt.Config{ReadOnly: true})
-	if err != nil {
-		// Can't open DB — report based on metadata.json alone
-		return checkProjectIdentityNoStore(cfg, hasLocalID)
-	}
-	defer func() { _ = store.Close() }()
-
-	return checkProjectIdentityWithStore(store, cfg)
-}
-
 // CheckProjectIdentityWithStore checks project identity using a shared store (GH#2636).
 func CheckProjectIdentityWithStore(ss *SharedStore, path string) DoctorCheck {
 	_, beadsDir := getBackendAndBeadsDir(path)
@@ -461,13 +411,6 @@ func checkProjectIdentityWithStore(store *dolt.DoltStore, cfg *configfile.Config
 	}
 }
 
-// Fix functions
-
-// FixDatabaseConfig auto-detects and fixes metadata.json database config mismatches
-func FixDatabaseConfig(path string) error {
-	return fix.DatabaseConfig(path)
-}
-
 // getDatabasePath returns the actual database directory path, respecting dolt_data_dir.
 // When dolt_data_dir is configured (e.g. ext4 redirect for WSL), the database lives
 // outside .beads/dolt/ — this function resolves the correct location.
@@ -477,23 +420,6 @@ func getDatabasePath(beadsDir string) string {
 		return filepath.Join(beadsDir, "dolt") // fallback to default
 	}
 	return cfg.DatabasePath(beadsDir)
-}
-
-// isNoDbModeConfigured checks if no-db: true is set in config.yaml
-// Uses proper YAML parsing to avoid false matches in comments or nested keys
-func isNoDbModeConfigured(beadsDir string) bool {
-	configPath := filepath.Join(beadsDir, "config.yaml")
-	data, err := os.ReadFile(configPath) // #nosec G304 - config file path from beadsDir
-	if err != nil {
-		return false
-	}
-
-	var cfg localConfig
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return false
-	}
-
-	return cfg.NoDb
 }
 
 // CheckDatabaseSize warns when the database has accumulated many closed issues.

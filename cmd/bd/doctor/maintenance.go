@@ -306,65 +306,6 @@ func FixStaleMQFiles(path string) error {
 	return nil
 }
 
-// checkMisclassifiedWisps detects wisp-patterned issues that lack the ephemeral flag.
-// Issues with IDs containing "-wisp-" should always have Ephemeral=true.
-// If they're in the issue store without the ephemeral flag, they'll pollute bd ready.
-func checkMisclassifiedWisps(path string) DoctorCheck {
-	issues, err := loadMisclassifiedWispIssues(path)
-	if err != nil {
-		return DoctorCheck{
-			Name:     "Misclassified Wisps",
-			Status:   StatusOK,
-			Message:  maintenanceIssuesUnavailableMessage,
-			Category: CategoryMaintenance,
-		}
-	}
-
-	return checkMisclassifiedWispsForIssues(issues)
-}
-
-// checkMisclassifiedWispsForIssues is the core logic for checkMisclassifiedWisps,
-// operating on a slice of issues directly.
-func checkMisclassifiedWispsForIssues(issues []*types.Issue) DoctorCheck {
-	var wispCount int
-	var wispIDs []string
-
-	for _, issue := range issues {
-		if issue == nil {
-			continue
-		}
-		if strings.Contains(issue.ID, "-wisp-") && !issue.Ephemeral {
-			wispCount++
-			if len(wispIDs) < 3 {
-				wispIDs = append(wispIDs, issue.ID)
-			}
-		}
-	}
-
-	if wispCount == 0 {
-		return DoctorCheck{
-			Name:     "Misclassified Wisps",
-			Status:   StatusOK,
-			Message:  "No misclassified wisps found",
-			Category: CategoryMaintenance,
-		}
-	}
-
-	detail := fmt.Sprintf("Example: %v", wispIDs)
-	if wispCount > 3 {
-		detail += fmt.Sprintf(" (+%d more)", wispCount-3)
-	}
-
-	return DoctorCheck{
-		Name:     "Misclassified Wisps",
-		Status:   StatusWarning,
-		Message:  fmt.Sprintf("%d wisp issue(s) missing ephemeral flag", wispCount),
-		Detail:   detail,
-		Fix:      "Run 'bd delete <id> --force' for each misclassified wisp",
-		Category: CategoryMaintenance,
-	}
-}
-
 // PatrolPollutionThresholds defines when to warn about patrol pollution
 const (
 	PatrolDigestThreshold = 10 // Warn if patrol digests > 10
@@ -480,27 +421,6 @@ func detectPatrolPollution(issues []*types.Issue) patrolPollutionResult {
 	return result
 }
 
-// getPatrolPollutionIDs returns all IDs of patrol pollution beads for deletion
-func getPatrolPollutionIDs(path string) ([]string, error) {
-	issues, err := loadMaintenanceIssues(path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load issues: %w", err)
-	}
-
-	var ids []string
-	for _, issue := range issues {
-		if issue == nil {
-			continue
-		}
-		switch classifyPatrolIssue(issue.Title) {
-		case patrolIssueDigest, patrolIssueSessionEnded:
-			ids = append(ids, issue.ID)
-		}
-	}
-
-	return ids, nil
-}
-
 // loadMaintenanceIssues loads issues for maintenance checks.
 // It prefers Dolt (source of truth) and falls back to legacy JSONL for
 // backwards compatibility with non-Dolt installations.
@@ -554,72 +474,6 @@ func loadMaintenanceIssuesFromJSONL(beadsDir string) ([]*types.Issue, error) {
 	}
 
 	return issues, nil
-}
-
-func loadMisclassifiedWispIssues(path string) ([]*types.Issue, error) {
-	beadsDir := ResolveBeadsDirForRepo(path)
-
-	issues, err := loadMisclassifiedWispIssuesFromDatabase(beadsDir)
-	if err == nil {
-		return issues, nil
-	}
-
-	issues, jsonlErr := loadMisclassifiedWispIssuesFromJSONL(beadsDir)
-	if jsonlErr == nil {
-		return issues, nil
-	}
-
-	return nil, fmt.Errorf("database read failed: %w; JSONL fallback read failed: %v", err, jsonlErr)
-}
-
-func loadMisclassifiedWispIssuesFromDatabase(beadsDir string) ([]*types.Issue, error) {
-	db, store, err := openStoreDB(beadsDir)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = store.Close() }()
-
-	rows, err := db.Query(
-		"SELECT id FROM issues WHERE id LIKE ? AND (ephemeral = 0 OR ephemeral IS NULL)",
-		"%-wisp-%",
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var issues []*types.Issue
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		issues = append(issues, &types.Issue{ID: id, Ephemeral: false})
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return issues, nil
-}
-
-func loadMisclassifiedWispIssuesFromJSONL(beadsDir string) ([]*types.Issue, error) {
-	issues, err := loadMaintenanceIssuesFromJSONL(beadsDir)
-	if err != nil {
-		return nil, err
-	}
-
-	var filtered []*types.Issue
-	for _, issue := range issues {
-		if issue == nil {
-			continue
-		}
-		if strings.Contains(issue.ID, "-wisp-") && !issue.Ephemeral {
-			filtered = append(filtered, issue)
-		}
-	}
-	return filtered, nil
 }
 
 func classifyPatrolIssue(title string) patrolIssueKind {
