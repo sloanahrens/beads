@@ -480,7 +480,7 @@ func (s *DoltStore) filteredPushToPeer(ctx context.Context, peer string, exclude
 	// 10-second I/O deadline, and branch state is connection-scoped.
 	//
 	// Audited for be-b0am's fresh-connection branch hazard: safe. Unlike
-	// recomputeAllBlocked/recomputeBlockedTx, this never depends on the
+	// recomputeBlockedTx, this never depends on the
 	// fresh connection's default checkout — it explicitly creates
 	// stagingBranch FROM sourceBranch (CALL DOLT_BRANCH(stagingBranch,
 	// sourceBranch) in stageFilteredBranch) and checks that out by name, so

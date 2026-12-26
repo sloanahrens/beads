@@ -24,7 +24,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1063,7 +1062,7 @@ func (s *DoltStore) withReadTx(ctx context.Context, fn func(tx *sql.Tx) error) e
 
 // execer is satisfied by both *sql.DB and *sql.Conn, letting pinStoreBranch
 // share one implementation between withReadTxLongTimeout's one-shot *sql.DB
-// and a single pinned *sql.Conn (see recomputeAllBlocked/recomputeBlockedTx).
+// and a single pinned *sql.Conn (see recomputeBlockedTx).
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
@@ -4813,117 +4812,25 @@ func (s *DoltStore) recomputeBlockedAfterPullUnchecked(ctx context.Context, from
 	return nil
 }
 
-// RecomputeAllBlocked recomputes is_blocked for every issue and wisp in one full
-// pass and returns the number of rows it corrected. It is the mode-independent
-// repair behind 'bd recompute-blocked' and 'bd doctor --fix' (bd-6dnrw.37): the
-// scoped post-pull recompute is skipped when a re-pull merges nothing, so a
-// recompute that failed after its merge committed — or a conflicted pull the
-// operator resolved by hand — leaves is_blocked stale until this full pass runs.
-// Idempotent: a consistent database corrects nothing.
-func (s *DoltStore) RecomputeAllBlocked(ctx context.Context) (int, error) {
-	var changed int
-	err := s.withCircuitWrite(ctx, func(ctx context.Context) error {
-		var err error
-		changed, err = s.recomputeAllBlocked(ctx)
-		return err
-	})
-	return changed, err
-}
-
-func (s *DoltStore) recomputeAllBlocked(ctx context.Context) (int, error) {
-	// The full pass's batched UPDATEs carry five correlated EXISTS subqueries
-	// each; on a loaded shared server a single batch can outlive the pool's
-	// per-I/O deadline (default 10s, see buildServerDSN), killing the repair
-	// with "i/o timeout" — and the retry dies the same way, so the owed
-	// recompute never lands (bd-bn8jo). Run it on a dedicated long-timeout
-	// connection like the other known-long maintenance ops.
-	db, err := s.openLongTimeoutConn()
-	if err != nil {
-		return 0, err
-	}
-	defer db.Close()
-	// Pin a single physical connection for the whole operation (same
-	// pattern as federation.go's filteredPushToPeer — branch state is
-	// connection-scoped, so BeginTx must run on the exact connection that
-	// was just checked out, not whatever the pool hands out next) and
-	// reproduce the store's real active branch on it before the recompute
-	// reads or writes anything; otherwise this fresh connection defaults to
-	// Dolt's default branch instead of whatever the store is actually
-	// checked out to (be-b0am).
-	db.SetMaxIdleConns(0)
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("acquire long-timeout connection: %w", err)
-	}
-	defer conn.Close()
-	if err := s.pinStoreBranch(ctx, conn); err != nil {
-		return 0, err
-	}
-	return s.recomputeAllBlockedWithDB(ctx, conn)
-}
-
 // txBeginner is satisfied by both *sql.DB and *sql.Conn, letting
-// recomputeAllBlockedWithDB run either against a caller-owned pinned
-// *sql.Conn (recomputeAllBlocked) or directly against a *sql.DB (tests).
+// recomputeBlockedTxWithDB run either against a caller-owned pinned
+// *sql.Conn (recomputeBlockedTx) or directly against a *sql.DB (tests).
 type txBeginner interface {
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
 }
 
-func (s *DoltStore) recomputeAllBlockedWithDB(ctx context.Context, db txBeginner) (int, error) {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("begin is_blocked recompute: %w", err)
-	}
-	// One shared body across every mode (guard a dirty graph, then recompute):
-	// the guard refuses to derive and commit is_blocked from uncommitted
-	// issue/dependency edits, and it runs inside THIS tx so it sees exactly the
-	// working set the recompute reads (bd-6dnrw.37).
-	changed, err := versioncontrolops.GuardedRecomputeAllBlockedInTx(ctx, tx)
-	if err != nil {
-		_ = tx.Rollback()
-		return 0, err
-	}
-	if err := s.commitSQLTx(ctx, "commit is_blocked recompute", tx); err != nil {
-		return 0, err
-	}
-	if changed > 0 {
-		// Stage only issues — the synced table is_blocked lives on (wisps are
-		// dolt_ignore'd) — so an unrelated dirty working set is not swept in.
-		if err := s.doltAddAndCommit(ctx, blockedRecomputeStagedTableList(),
-			versioncontrolops.BlockedRecomputeCommitMsg); err != nil {
-			return int(changed), err
-		}
-	}
-	return int(changed), nil
-}
-
-// blockedRecomputeStagedTableList is versioncontrolops.BlockedRecomputeStagedTables
-// in the ordered form doltAddAndCommit takes, so the staging set of the repair
-// commit is defined in exactly one place for every mode.
-func blockedRecomputeStagedTableList() []string {
-	staged := versioncontrolops.BlockedRecomputeStagedTables()
-	tables := make([]string, 0, len(staged))
-	for table := range staged {
-		tables = append(tables, table)
-	}
-	sort.Strings(tables)
-	return tables
-}
-
 // recomputeBlockedTx runs the post-merge is_blocked recompute in its own
-// transaction. Like RecomputeAllBlocked it runs on a long-timeout connection:
-// a heavy merge scopes the recompute over a large diff, and a pool-deadline
-// kill here is what turns into the owed full recompute in the first place
-// (bd-bn8jo).
+// transaction. It runs on a long-timeout connection: a heavy merge scopes
+// the recompute over a large diff, and a pool-deadline kill here is what
+// turns into the owed full recompute in the first place (bd-bn8jo).
 func (s *DoltStore) recomputeBlockedTx(ctx context.Context, fromCommit string) error {
 	db, err := s.openLongTimeoutConn()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	// See recomputeAllBlocked: pin a single physical connection and
-	// reproduce the store's real active branch on it before the recompute
-	// runs (be-b0am).
+	// Pin a single physical connection and reproduce the store's real active
+	// branch on it before the recompute runs (be-b0am).
 	db.SetMaxIdleConns(0)
 	conn, err := db.Conn(ctx)
 	if err != nil {
