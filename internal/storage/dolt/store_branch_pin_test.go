@@ -5,13 +5,13 @@ import (
 )
 
 // TestPinStoreBranch_ReproducesStoreActiveBranch is the be-b0am regression
-// test: pinStoreBranch is the single implementation withReadTxLongTimeout,
-// recomputeAllBlocked, and recomputeBlockedTx all depend on to avoid running
-// on a fresh connection's default branch instead of the store's real branch.
+// test: pinStoreBranch is the single implementation withReadTxLongTimeout and
+// recomputeBlockedTx both depend on to avoid running on a fresh connection's
+// default branch instead of the store's real branch.
 // Branch checkout is connection-scoped session state in Dolt, so a fresh
 // *sql.DB from openLongTimeoutConn defaults away from whatever the pooled
 // store connection (s.db) is actually checked out to — this is exactly the
-// production bug reported against recomputeAllBlocked/recomputeBlockedTx.
+// production bug reported against recomputeBlockedTx.
 //
 // This asserts the invariant directly on the connection's active_branch(),
 // not on a downstream symptom (row counts, commit contents). A symptom-only
