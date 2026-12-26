@@ -411,9 +411,8 @@ func TestPostLandIntegrationLiveCopyMatches(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", postLandIntegrationLivePath, err)
 	}
-	if !bytes.Equal(prepared, live) {
-		t.Errorf("%s and %s differ; copy %s over the live file byte for byte",
-			postLandIntegrationPath, postLandIntegrationLivePath, postLandIntegrationPath)
+	if err := postLandCopyMismatch(postLandIntegrationPath, postLandIntegrationLivePath, prepared, live); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -490,14 +489,13 @@ func TestPostLandWorkflowLiveCopyMatches(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", postLandLivePath, err)
 	}
-	if err := postLandCopyMismatch(prepared, live); err != nil {
+	if err := postLandCopyMismatch(postLandWorkflowPath, postLandLivePath, prepared, live); err != nil {
 		t.Error(err)
 	}
 }
 
 // TestPostLandCopyMismatch drives the refusal branch of the byte-equality
-// check, which the live-copy test cannot drive until the operator commits the
-// live workflow.
+// check that both live-copy tests use.
 func TestPostLandCopyMismatch(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -510,7 +508,7 @@ func TestPostLandCopyMismatch(t *testing.T) {
 		{"trailing newline differs", []byte("name: post-land\n"), []byte("name: post-land"), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := postLandCopyMismatch(tc.prepared, tc.live)
+			err := postLandCopyMismatch(postLandWorkflowPath, postLandLivePath, tc.prepared, tc.live)
 			if (err != nil) != tc.wantErr {
 				t.Errorf("postLandCopyMismatch() error = %v, wantErr %v", err, tc.wantErr)
 			}
@@ -520,12 +518,12 @@ func TestPostLandCopyMismatch(t *testing.T) {
 
 // postLandCopyMismatch returns nil when the prepared and live copies are
 // byte-identical, and an error naming both files when they are not.
-func postLandCopyMismatch(prepared, live []byte) error {
+func postLandCopyMismatch(preparedPath, livePath string, prepared, live []byte) error {
 	if bytes.Equal(prepared, live) {
 		return nil
 	}
 	return fmt.Errorf("%s and %s differ; copy %s over the live file byte for byte",
-		postLandWorkflowPath, postLandLivePath, postLandWorkflowPath)
+		preparedPath, livePath, preparedPath)
 }
 
 // postLandField returns the value mapped to key, or nil when the node is not a
