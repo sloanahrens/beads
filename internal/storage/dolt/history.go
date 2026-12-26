@@ -160,34 +160,6 @@ func (s *DoltStore) getIssueAsOf(ctx context.Context, issueID string, ref string
 	return result, err
 }
 
-// getInternalConflicts returns any merge conflicts in the current state (internal format).
-// For the public interface, use GetConflicts which returns storage.Conflict.
-func (s *DoltStore) getInternalConflicts(ctx context.Context) ([]*tableConflict, error) {
-	rows, err := s.queryContext(ctx,
-		"SELECT `table`, num_conflicts FROM dolt_conflicts")
-	if err != nil {
-		return nil, fmt.Errorf("failed to get conflicts: %w", err)
-	}
-	defer rows.Close()
-
-	var conflicts []*tableConflict
-	for rows.Next() {
-		var c tableConflict
-		if err := rows.Scan(&c.TableName, &c.NumConflicts); err != nil {
-			return nil, fmt.Errorf("failed to scan conflict: %w", err)
-		}
-		conflicts = append(conflicts, &c)
-	}
-
-	return conflicts, rows.Err()
-}
-
-// tableConflict represents a Dolt table-level merge conflict (internal representation).
-type tableConflict struct {
-	TableName    string
-	NumConflicts int
-}
-
 // ResolveConflicts resolves conflicts using the specified strategy
 func (s *DoltStore) ResolveConflicts(ctx context.Context, table string, strategy string) error {
 	return versioncontrolops.ResolveConflicts(ctx, s.db, table, strategy)

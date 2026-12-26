@@ -42,70 +42,6 @@ func scanIssueFromTable(ctx context.Context, db *sql.DB, table, id string) (*typ
 	return issue, nil
 }
 
-// generateIssueIDInTable generates a unique ID, checking for collisions
-// in the specified table. Supports counter mode for non-ephemeral issues.
-//
-//nolint:gosec // G201: table is a hardcoded constant
-func generateIssueIDInTable(ctx context.Context, tx *sql.Tx, table, prefix string, issue *types.Issue, actor string) (string, error) {
-	// Counter mode only applies to the issues table (not wisps).
-	if table == "issues" {
-		counterMode, err := isCounterModeTx(ctx, tx)
-		if err != nil {
-			return "", err
-		}
-		if counterMode {
-			return nextCounterIDTx(ctx, tx, prefix)
-		}
-	}
-
-	baseLength := getAdaptiveIDLengthFromTable(ctx, tx, table, prefix)
-
-	var err error
-	maxLength := 8
-	if baseLength > maxLength {
-		baseLength = maxLength
-	}
-
-	for length := baseLength; length <= maxLength; length++ {
-		for nonce := 0; nonce < 10; nonce++ {
-			candidate := generateHashID(prefix, issue.Title, issue.Description, actor, issue.CreatedAt, length, nonce)
-
-			var count int
-			err = tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE id = ?`, table), candidate).Scan(&count) //nolint:gosec // G201
-			if err != nil {
-				return "", fmt.Errorf("failed to check for ID collision: %w", err)
-			}
-
-			if count == 0 {
-				return candidate, nil
-			}
-		}
-	}
-
-	return "", fmt.Errorf("failed to generate unique ID after trying lengths %d-%d with 10 nonces each", baseLength, maxLength)
-}
-
-// getAdaptiveIDLengthFromTable returns the adaptive ID length based on table size.
-//
-//nolint:gosec // G201: table is a hardcoded constant
-func getAdaptiveIDLengthFromTable(ctx context.Context, tx *sql.Tx, table, prefix string) int {
-	var count int
-	if err := tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE id LIKE ?`, table), prefix+"%").Scan(&count); err != nil {
-		return 4 // Default for wisps (small tables)
-	}
-
-	switch {
-	case count < 100:
-		return 4
-	case count < 1000:
-		return 5
-	case count < 10000:
-		return 6
-	default:
-		return 7
-	}
-}
-
 // insertIssueTxIntoTable is the transaction-context version for inserting into a named table.
 // Delegates to insertIssueIntoTable to ensure all columns are written.
 func insertIssueTxIntoTable(ctx context.Context, tx *sql.Tx, table string, issue *types.Issue) error {
@@ -707,66 +643,6 @@ func (s *DoltStore) addWispDependency(ctx context.Context, dep *types.Dependency
 	}
 
 	return s.commitSQLTx(ctx, "commit add wisp dependency", tx)
-}
-
-// getWispDependencies retrieves issues that a wisp depends on.
-func (s *DoltStore) getWispDependencies(ctx context.Context, issueID string) ([]*types.Issue, error) {
-	rows, err := s.queryContext(ctx, fmt.Sprintf(`
-		SELECT %s AS depends_on_id FROM wisp_dependencies WHERE issue_id = ?
-	`, issueops.DepTargetExpr), issueID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get wisp dependencies: %w", err)
-	}
-
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, wrapScanError("scan wisp dependency", err)
-		}
-		ids = append(ids, id)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, wrapQueryError("iterate wisp dependencies", err)
-	}
-
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	return s.GetIssuesByIDs(ctx, ids)
-}
-
-// getWispDependents retrieves issues that depend on a wisp.
-func (s *DoltStore) getWispDependents(ctx context.Context, issueID string) ([]*types.Issue, error) {
-	rows, err := s.queryContext(ctx, fmt.Sprintf(`
-		SELECT issue_id FROM wisp_dependencies WHERE %s = ?
-	`, issueops.DepTargetExpr), issueID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get wisp dependents: %w", err)
-	}
-
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, wrapScanError("scan wisp dependent", err)
-		}
-		ids = append(ids, id)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, wrapQueryError("iterate wisp dependents", err)
-	}
-
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	return s.GetIssuesByIDs(ctx, ids)
 }
 
 // getWispDependenciesWithMetadata returns wisp dependencies with metadata.

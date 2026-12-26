@@ -59,12 +59,6 @@ func (t *doltTransaction) isActiveWisp(ctx context.Context, id string) bool {
 	return err == nil
 }
 
-// CreateIssueImport is the import-friendly issue creation hook.
-// Dolt does not enforce prefix validation at the storage layer, so this delegates to CreateIssue.
-func (t *doltTransaction) CreateIssueImport(ctx context.Context, issue *types.Issue, actor string, skipPrefixValidation bool) error {
-	return t.CreateIssue(ctx, issue, actor)
-}
-
 // RunInTransaction executes a function within a database transaction. Its
 // callback is invoked at most once per call; callers retry explicitly after a
 // callback has started when their operation is safe to repeat. The commitMsg is

@@ -1146,7 +1146,7 @@ func findGitRemoteCacheRepoGit(t *testing.T, doltDir string) string {
 func TestGitRemoteSyncRoundTrip(t *testing.T) {
 	// Full bidirectional sync test:
 	// 1. Source creates issues, commits, pushes to git remote
-	// 2. Clone bootstraps from git remote (BootstrapFromGitRemote path)
+	// 2. Clone bootstraps from git remote (BootstrapFromGitRemoteWithDB path)
 	// 3. Clone adds issues, commits, pushes
 	// 4. Source pulls — verifies bidirectional sync
 	// All via embedded DoltStore methods.
