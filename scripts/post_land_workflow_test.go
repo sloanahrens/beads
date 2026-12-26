@@ -399,7 +399,8 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 }
 
 // TestPostLandIntegrationLiveCopyMatches fails when the live integration
-// workflow is missing or drifts from the reviewed text.
+// workflow is missing or drifts from the reviewed text. The live file is
+// committed with the reviewed copy (the operator's push), so it is required.
 func TestPostLandIntegrationLiveCopyMatches(t *testing.T) {
 	repoRoot := sourceRepoRoot(t)
 
