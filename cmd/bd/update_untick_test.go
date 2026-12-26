@@ -1,8 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/steveyegge/beads/internal/storage"
 )
 
 // acceptanceUpdateCase is one bd update --acceptance run.
@@ -72,4 +77,60 @@ func TestUpdateAcceptanceUntickWithIfAcceptance(t *testing.T) {
 		{name: "untick with --untick is written", stored: stored, rewrite: "- [ ] builds\n- [ ] docs", flags: map[string]string{ifAcceptance: stored, "untick": "true"}},
 		{name: "tick-only rewrite is written", stored: stored, rewrite: "- [x] builds\n- [x] docs", flags: map[string]string{ifAcceptance: stored}},
 	})
+}
+
+// TestAcceptanceWriteRefusalUntickGuard pins the order acceptanceWriteRefusal
+// judges an --acceptance write in: a stale --if-acceptance guard is the
+// mismatch whether or not a tick is lost, and only a matching or absent guard
+// reaches the untick refusal.
+func TestAcceptanceWriteRefusalUntickGuard(t *testing.T) {
+	t.Parallel()
+	type want int
+	const (
+		write want = iota
+		untickRefused
+		guardMismatch
+	)
+	stored := "- [x] builds\n- [ ] docs"
+	stale := "- [ ] builds\n- [ ] docs"
+	lostTick := "- [ ] builds\n- [ ] docs"
+	kept := "- [x] builds\n- [x] docs"
+	storedSum := sha256.Sum256([]byte(stored))
+	storedDigest := hex.EncodeToString(storedSum[:])
+	tests := []struct {
+		name        string
+		replacement string
+		expected    *string
+		untick      bool
+		want        want
+	}{
+		{name: "stale guard with a lost tick", replacement: lostTick, expected: &stale, want: guardMismatch},
+		{name: "stale guard without a lost tick", replacement: kept, expected: &stale, want: guardMismatch},
+		{name: "stale guard with a lost tick and --untick", replacement: lostTick, expected: &stale, untick: true, want: guardMismatch},
+		{name: "matching guard with a lost tick", replacement: lostTick, expected: &stored, want: untickRefused},
+		{name: "matching sha256 guard with a lost tick", replacement: lostTick, expected: &storedDigest, want: untickRefused},
+		{name: "no guard with a lost tick", replacement: lostTick, want: untickRefused},
+		{name: "matching guard without a lost tick", replacement: kept, expected: &stored, want: write},
+		{name: "no guard without a lost tick", replacement: kept, want: write},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := acceptanceWriteRefusal(stored, tt.replacement, tt.expected, tt.untick)
+			switch tt.want {
+			case guardMismatch:
+				if !errors.Is(err, storage.ErrAcceptanceMismatch) {
+					t.Fatalf("err = %v, want ErrAcceptanceMismatch", err)
+				}
+			case untickRefused:
+				if err == nil || errors.Is(err, storage.ErrAcceptanceMismatch) {
+					t.Fatalf("err = %v, want an untick refusal that is not a guard mismatch", err)
+				}
+			case write:
+				if err != nil {
+					t.Fatalf("err = %v, want nil", err)
+				}
+			}
+		})
+	}
 }
