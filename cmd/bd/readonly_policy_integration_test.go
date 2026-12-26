@@ -103,8 +103,8 @@ func TestConfigValidateReadOnlyIsHermetic(t *testing.T) {
 	}
 
 	afterBeads := snapshotReadonlyTree(t, beadsDir)
-	if !reflect.DeepEqual(afterBeads, beforeBeads) {
-		t.Fatalf("target .beads changed\nbefore: %#v\nafter:  %#v\noutput: %s", beforeBeads, afterBeads, output)
+	if err := compareReadonlyTrees(beforeBeads, afterBeads); err != nil {
+		t.Fatalf("target .beads changed: %v\nbefore: %#v\nafter:  %#v\noutput: %s", err, beforeBeads, afterBeads, output)
 	}
 	afterCircuit := snapshotReadonlyTree(t, circuitDir)
 	if !reflect.DeepEqual(afterCircuit, beforeCircuit) {
