@@ -34,6 +34,9 @@ const federationStagingCleanupTimeout = 30 * time.Second
 // If credentials are stored for this peer, they are used automatically.
 // For git-protocol remotes, uses CLI `dolt push` to avoid MySQL connection timeouts.
 func (s *DoltStore) PushTo(ctx context.Context, peer string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return s.pushRefToPeer(ctx, peer, s.branch)
 }
 
@@ -77,6 +80,9 @@ func (s *DoltStore) PullFrom(ctx context.Context, peer string) ([]storage.Confli
 }
 
 func (s *DoltStore) pullFromPeer(ctx context.Context, peer string) ([]storage.Conflict, error) {
+	if s.readOnly {
+		return nil, ErrStoreReadOnly
+	}
 	// GH#2474: Auto-commit pending changes before pull to prevent
 	// "cannot merge with uncommitted changes" errors.
 	if !s.readOnly {
@@ -171,6 +177,9 @@ func (s *DoltStore) finishPeerPull(ctx context.Context, conflicts []storage.Conf
 // If credentials are stored for this peer, they are used automatically.
 // For git-protocol remotes, uses CLI `dolt fetch` to avoid MySQL connection timeouts.
 func (s *DoltStore) Fetch(ctx context.Context, peer string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	if useCLI, err := s.prepareCLIRouteForPeerGitProtocol(ctx, peer); err != nil {
 		return err
 	} else if useCLI {
@@ -344,6 +353,9 @@ func (s *DoltStore) setLastSyncTime(ctx context.Context, peer string) error {
 //
 // Returns the sync result including any conflicts encountered.
 func (s *DoltStore) Sync(ctx context.Context, peer string, strategy string) (*SyncResult, error) {
+	if s.readOnly {
+		return nil, ErrStoreReadOnly
+	}
 	result := &SyncResult{
 		Peer:      peer,
 		StartTime: time.Now(),
