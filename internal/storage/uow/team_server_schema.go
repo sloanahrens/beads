@@ -25,8 +25,8 @@ func checkTeamServerSchema(ctx context.Context, conn schema.DBConn, database str
 		return schema.CheckForwardDrift(ctx, conn)
 	case current < latest:
 		// No BD_IGNORE_SCHEMA_SKEW hatch here: it would let a newer bd write
-		// against an older bts schema. Not SchemaBehindError either: its "run
-		// any bd write command to migrate" advice is wrong for a bts-owned schema.
+		// against an older bts schema. No advice to run a bd write either:
+		// beads-team-server owns the schema, so its migrate runs through bts.
 		return fmt.Errorf(
 			"uow: database %q is at schema v%d, this bd expects v%d; the schema is managed by beads-team-server — ask your operator to run 'bts migrate', or use a bd built against schema v%d",
 			database, current, latest, current)
