@@ -39,8 +39,8 @@ bd create "Add login page" -t task -p 1
 bd create "Write auth tests" -t task -p 2
 
 # Link tasks to parent feature
-bd link bd-XXXXX --blocks bd-YYYYY  # auth blocks login
-bd link bd-XXXXX --blocks bd-ZZZZZ  # auth blocks tests
+bd dep bd-XXXXX --blocks bd-YYYYY  # auth blocks login
+bd dep bd-XXXXX --blocks bd-ZZZZZ  # auth blocks tests
 
 # Start work
 bd update bd-XXXXX --claim

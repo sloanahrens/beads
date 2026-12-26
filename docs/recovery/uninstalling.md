@@ -1,6 +1,6 @@
 ---
 title: Uninstalling
-description: Remove beads from a repository with bd admin reset, uninstall git hooks, and delete the bd binary after backing up issue data
+description: Remove beads from a repository with bd hooks uninstall and manual cleanup, and delete the bd binary after backing up issue data
 ---
 
 This guide explains how to remove beads from a repository or remove the `bd`
@@ -26,35 +26,10 @@ bd export -o ~/beads-issues-$(date +%Y%m%d).jsonl
 `bd export` is not a complete restorable database backup. It does not preserve
 Dolt branches, commit history, working-set state, or non-issue tables.
 
-## Repository Reset
+## Remove Hooks
 
-Use `bd admin reset` from the repository root. It previews what will be
-removed by default:
-
-```bash
-bd admin reset
-```
-
-If the preview is correct, run:
-
-```bash
-bd admin reset --force
-```
-
-This removes beads-managed repository data such as:
-
-- the `.beads/` directory
-- git hooks that beads installed in full
-- legacy beads sync worktrees under `.git/beads-worktrees/`
-
-Reset works on whole hook files, not on sections. A hook of your own that
-beads injected a section into is left in place and reported, because deleting
-the file would take your content with it. Remove the section from those with
-`bd hooks uninstall`.
-
-## Remove Hooks Only
-
-To keep issue data but remove git hooks:
+This fork has no repository reset command. Start by removing beads' git hooks;
+the issue data stays until the cleanup below deletes it:
 
 ```bash
 bd hooks uninstall
@@ -65,10 +40,8 @@ unrelated user hook content outside its managed hook markers.
 
 ## Manual Cleanup
 
-Use manual cleanup only if `bd admin reset` is unavailable or cannot run in
-the repository.
-
-Start by stopping a local Dolt server, if one is running:
+After `bd hooks uninstall`, finish by hand. Start by stopping a local Dolt
+server, if one is running:
 
 ```bash
 bd dolt stop 2>/dev/null || true
@@ -79,8 +52,8 @@ bd dolt stop 2>/dev/null || true
 There is no batch command for this step, deliberately. `pre-commit`,
 `prepare-commit-msg`, `post-merge`, `pre-push` and `post-checkout` are the
 standard git hook names, not names beads reserves, so any of them may be a hook
-you wrote — and if you are reading this section, `bd hooks uninstall` was not
-available to tell the difference for you.
+you wrote. Run this section only if `bd hooks uninstall` did not finish or did
+not remove every hook, because only then do you need to tell them apart by hand.
 
 List which of them exist and what beads left in them:
 

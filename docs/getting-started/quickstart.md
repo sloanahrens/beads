@@ -349,7 +349,6 @@ Purge deletes closed ephemeral beads permanently; pinned beads are skipped.
 - Add labels: `bd create "Task" -l "backend,urgent"`
 - Filter ready work: `bd ready --priority 1`
 - Explain the graph: `bd ready --explain`
-- Check graph integrity: `bd graph check`
 - Search issues: `bd list --status open`
 - Detect cycles: `bd dep cycles`
 - Gates for PR/CI sync: [`bd gate`](/cli-reference/gate)

@@ -84,7 +84,7 @@ The full namespaces routed to YAML are:
 
 `routing.*`, `sync.*`, `git.*`, `directory.*`, `repos.*`, `external_projects.*`, `validation.*`, `lint.*`, `hierarchy.*`, `ai.*`, `backup.*`, `export.*`, `dolt.*`, `federation.*`, `list.*`, `audit.*`, `storage-class.*`
 
-`lint.*` holds lint settings: `lint.sections.<type>` is a comma-separated, additive list of sections that `bd lint` additionally requires for issues of that type (built-in required sections still apply; unset means no behavior change).
+`lint.*` holds lint settings: `lint.sections.<type>` is a comma-separated, additive list of sections that `bd create --validate`, the `validation.on-create` policy and the `bd doctor` conventions check additionally require for issues of that type. Built-in required sections still apply; unset means no behavior change. This fork has no `bd lint` command.
 
 Plus these individual keys:
 
