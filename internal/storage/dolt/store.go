@@ -3191,6 +3191,9 @@ const (
 // Callers that intentionally modify config (e.g., CommitPending after
 // 'bd config set') must call CommitWithConfig instead.
 func (s *DoltStore) Commit(ctx context.Context, message string) error {
+	if s.readOnly && !s.sweepDefersOnRead {
+		return ErrStoreReadOnly
+	}
 	return s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		return s.commitWorkingSet(ctx, message, configExclude)
 	})
@@ -3237,6 +3240,9 @@ func (s *DoltStore) commitBeforePull(ctx context.Context, message string) error 
 // concludes bd vc merge --strategy through the same config-inclusive commit
 // instead of the config-excluding Commit that would drop the resolution.
 func (s *DoltStore) CommitMergeResolution(ctx context.Context, message string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		return s.commitWorkingSet(ctx, message, configIncludeAll)
 	})
@@ -3431,6 +3437,9 @@ func (s *DoltStore) assertDirtyConfigUserKVOnly(ctx context.Context, conn *sql.C
 // (e.g., CommitPending after 'bd config set', 'bd init', or 'bd rename-prefix').
 // GH#2455: Commit() excludes config to prevent sweeping up stale changes.
 func (s *DoltStore) CommitWithConfig(ctx context.Context, message string) error {
+	if s.readOnly && !s.sweepDefersOnRead {
+		return ErrStoreReadOnly
+	}
 	return s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		conn, err := s.db.Conn(ctx)
 		if err != nil {
@@ -3471,6 +3480,9 @@ func (s *DoltStore) CommitWithConfig(ctx context.Context, message string) error 
 //     or only dolt_ignore'd tables such as wisps dirty ('-A' skips those) —
 //     without the concurrent-writer misattribution race of comparing HEADs.
 func (s *DoltStore) CommitAll(ctx context.Context, message string) (bool, error) {
+	if s.readOnly && !s.sweepDefersOnRead {
+		return false, ErrStoreReadOnly
+	}
 	committed := false
 	err := s.withCircuitWrite(ctx, func(ctx context.Context) error {
 		conn, err := s.db.Conn(ctx)
@@ -3627,6 +3639,9 @@ func (s *DoltStore) HasCommittablePending(ctx context.Context) (bool, error) {
 // This is the primary commit mechanism for batch mode, where multiple bd commands
 // accumulate changes in the working set before committing at a logical boundary.
 func (s *DoltStore) CommitPending(ctx context.Context, actor string) (bool, error) {
+	if s.readOnly && !s.sweepDefersOnRead {
+		return false, ErrStoreReadOnly
+	}
 	dirty, err := s.HasCommittablePending(ctx)
 	if err != nil {
 		return false, err
@@ -5081,6 +5096,9 @@ func (s *DoltStore) tryRepairFKCascadeViolations(ctx context.Context, tx *sql.Tx
 
 // Branch creates a new branch
 func (s *DoltStore) Branch(ctx context.Context, name string) (retErr error) {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	ctx, span := doltTracer.Start(ctx, "dolt.branch",
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(append(s.doltSpanAttrs(),
@@ -5100,6 +5118,9 @@ func (s *DoltStore) Branch(ctx context.Context, name string) (retErr error) {
 // storage.VersionControl: no command switches branches; tests use it to build
 // branch fixtures.
 func (s *DoltStore) Checkout(ctx context.Context, branch string) (retErr error) {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	ctx, span := doltTracer.Start(ctx, "dolt.checkout",
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(append(s.doltSpanAttrs(),
@@ -5122,6 +5143,9 @@ func (s *DoltStore) Checkout(ctx context.Context, branch string) (retErr error) 
 // Merge merges the specified branch into the current branch.
 // Returns any merge conflicts if present. Implements storage.VersionedStorage.
 func (s *DoltStore) Merge(ctx context.Context, branch string) (conflicts []storage.Conflict, retErr error) {
+	if s.readOnly {
+		return nil, ErrStoreReadOnly
+	}
 	ctx, span := doltTracer.Start(ctx, "dolt.merge",
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(append(s.doltSpanAttrs(),
@@ -5169,6 +5193,9 @@ func (s *DoltStore) Merge(ctx context.Context, branch string) (conflicts []stora
 // which skips the recompute for a still-conflicted merge — the is_blocked
 // recompute always runs on success here.
 func (s *DoltStore) MergeWithStrategy(ctx context.Context, branch, strategy string) (conflicts []storage.Conflict, retErr error) {
+	if s.readOnly {
+		return nil, ErrStoreReadOnly
+	}
 	ctx, span := doltTracer.Start(ctx, "dolt.merge_with_strategy",
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(append(s.doltSpanAttrs(),

@@ -62,6 +62,34 @@ func TestReadOnlyStoreRefusesVersionControlWrites(t *testing.T) {
 			},
 			func(ctx context.Context, s *DoltStore) error { return s.RemoveFederationPeer(ctx, "origin") },
 		}},
+		{"vc merge", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { _, err := s.Merge(ctx, "main"); return err },
+			func(ctx context.Context, s *DoltStore) error {
+				_, err := s.MergeWithStrategy(ctx, "main", "ours")
+				return err
+			},
+			func(ctx context.Context, s *DoltStore) error { return s.ResolveConflicts(ctx, "issues", "ours") },
+			func(ctx context.Context, s *DoltStore) error {
+				_, err := s.ResolveConflictRows(ctx, "issues", []string{"bd-1"}, "ours")
+				return err
+			},
+			func(ctx context.Context, s *DoltStore) error { return s.CommitMergeResolution(ctx, "merge") },
+		}},
+		{"branch", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { return s.Branch(ctx, "feature") },
+			func(ctx context.Context, s *DoltStore) error { return s.Checkout(ctx, "feature") },
+		}},
+		{"dolt commit", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { _, err := s.CommitAll(ctx, "commit"); return err },
+		}},
+		{"vc commit", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { _, err := s.CommitAll(ctx, "commit"); return err },
+		}},
+		{"batch flush", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { _, err := s.CommitPending(ctx, "actor"); return err },
+			func(ctx context.Context, s *DoltStore) error { return s.Commit(ctx, "message") },
+			func(ctx context.Context, s *DoltStore) error { return s.CommitWithConfig(ctx, "message") },
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,5 +108,17 @@ func TestReadOnlyStoreRefusesVersionControlWrites(t *testing.T) {
 				t.Fatalf("connections opened = %d, want 0", connector.connects)
 			}
 		})
+	}
+}
+
+func TestReadOnlyStoreSweepDefersAllowsCommit(t *testing.T) {
+	t.Parallel()
+
+	connector := &readonlyConnectConnector{}
+	store := &DoltStore{db: sql.OpenDB(connector), readOnly: true, sweepDefersOnRead: true, connStr: "not-a-dsn"}
+	t.Cleanup(func() { _ = store.db.Close() })
+
+	if err := store.Commit(t.Context(), "message"); errors.Is(err, ErrStoreReadOnly) {
+		t.Fatalf("Commit error = %v, want not ErrStoreReadOnly when sweepDefersOnRead is set", err)
 	}
 }
