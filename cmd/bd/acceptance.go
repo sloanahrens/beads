@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/steveyegge/beads/internal/storage"
+	"github.com/steveyegge/beads/internal/validation"
 	"github.com/steveyegge/beads/issueops"
 )
 
@@ -237,4 +239,16 @@ func untickRefusal(column, replacement string, untick bool) error {
 	}
 	sort.Strings(lost)
 	return fmt.Errorf("refusing to untick acceptance box(es) %q without --untick", lost)
+}
+
+// acceptanceWriteRefusal judges an --acceptance write against the row just
+// read. A stale --if-acceptance guard is named first, as ErrAcceptanceMismatch,
+// whether or not a tick would be lost: the writer is not told to pass --untick
+// for a row it has not seen, and --untick does not override the guard. A
+// matching or absent guard falls through to untickRefusal.
+func acceptanceWriteRefusal(stored, replacement string, expected *string, untick bool) error {
+	if expected != nil && !validation.AcceptanceMatches(stored, *expected) {
+		return fmt.Errorf("%w: acceptance criteria do not match the expected value", storage.ErrAcceptanceMismatch)
+	}
+	return untickRefusal(stored, replacement, untick)
 }

@@ -518,12 +518,18 @@ pointless).`,
 			}
 
 			// be-heat: --acceptance must not reset a holder's ticks, whatever
-			// guard it travels with; --untick is the only override. The
-			// --if-acceptance compare-and-set is judged by the same rule.
+			// guard it travels with; --untick is the only override. A stale
+			// --if-acceptance guard is judged first and reported as a guard
+			// mismatch (exit 13), never as a request for --untick.
 			if basePatch.AcceptanceCriteria.Set {
-				if err := untickRefusal(issue.AcceptanceCriteria, basePatch.AcceptanceCriteria.Value, untickFlag); err != nil {
+				if err := acceptanceWriteRefusal(issue.AcceptanceCriteria, basePatch.AcceptanceCriteria.Value, ifAcceptance, untickFlag); err != nil {
 					fmt.Fprintf(os.Stderr, "Error updating %s: %v\n", id, err)
-					recordFailure(id, kindRefused, err.Error())
+					failures = append(failures, updateIDFailure{
+						ID:            id,
+						Error:         err.Error(),
+						GuardMismatch: isGuardMismatch(err),
+						Kind:          kindRefused,
+					})
 					closeIfUnmutated(result)
 					continue
 				}
