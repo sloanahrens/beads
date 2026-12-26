@@ -95,8 +95,8 @@ bd dep add bd-merge bd-epic.3
 If `bd-epic` carries a size/effort label, see [Labels](/core-concepts/labels) for keeping it off the parts.
 
 <Tip>
-For structured epic fan-out, `bd swarm` creates and tracks a swarm molecule
-from an epic (`bd swarm create`, `bd swarm status`).
+This fork has no `bd swarm` command. Track an epic's parts with the fan-in
+dependencies above; `bd ready` lists the parts with no open blockers.
 </Tip>
 
 ## Agent Discovery
