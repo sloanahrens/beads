@@ -102,8 +102,8 @@ var integTimeoutRE, integVerboseRE = regexp.MustCompile(`TEST_TIMEOUT=\$\$\{TEST
 func TestIntegrationTierPolicy(t *testing.T) {
 	t.Parallel()
 	recipe := makeRecipe(t, readRepoFile(t, "../Makefile"), "test-integration")
-	workflow := readPostLandWorkflow(t)
-	jobTimeout := postLandScalar(postLandField(postLandJob(t, workflow.root, postLandIntegrationJobKey), "timeout-minutes"))
+	workflow := readWorkflowFile(t, postLandIntegrationPath)
+	jobTimeout := postLandScalar(postLandField(postLandField(postLandField(workflow.root, "jobs"), postLandIntegrationJobKey), "timeout-minutes"))
 	if faults := integrationTierPolicyFaults(recipe, jobTimeout); len(faults) != 0 {
 		t.Errorf("integration tier policy: %v", faults)
 	}
