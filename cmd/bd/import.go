@@ -138,10 +138,13 @@ func bulkLoadPoolReadTimeout(cmd *cobra.Command) time.Duration {
 }
 
 func runImport(cmd *cobra.Command, args []string) error {
-	// Explicit call, not inherited from CheckReadonly: runImport doesn't call
-	// CheckReadonly at all (a separate, pre-existing gap — readonlyMode
-	// doesn't gate bd import either), so it can't pick up the freeze check
-	// folded into CheckReadonly the way create/update/close/remember do.
+	// Read-only mode refuses import here, before any store access: CheckReadonly
+	// exits the process, so runImport cannot use it; a dry run only reads.
+	if readonlyMode && !importDryRun {
+		return handleClassifiedRespectJSON(newCLIError(kindRefused, "operation 'import' is not allowed in read-only mode"))
+	}
+	// Explicit call: runImport does not call CheckReadonly, so it does not pick
+	// up the freeze check folded into CheckReadonly for create/update/close/remember.
 	CheckMigrationFreeze("import")
 
 	if err := runImportInner(args); err != nil {

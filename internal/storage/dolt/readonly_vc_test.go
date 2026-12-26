@@ -90,6 +90,33 @@ func TestReadOnlyStoreRefusesVersionControlWrites(t *testing.T) {
 			func(ctx context.Context, s *DoltStore) error { return s.Commit(ctx, "message") },
 			func(ctx context.Context, s *DoltStore) error { return s.CommitWithConfig(ctx, "message") },
 		}},
+		{"backup init", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error {
+				return s.BackupAdd(ctx, "default", "file:///tmp/backup")
+			},
+		}},
+		{"backup sync", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { return s.BackupSync(ctx, "default") },
+		}},
+		{"backup remove", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { return s.BackupRemove(ctx, "default") },
+		}},
+		{"backup restore", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error {
+				return s.RestoreDatabase(ctx, "/tmp/backup", true)
+			},
+		}},
+		{"history rewrite", []func(context.Context, *DoltStore) error{
+			func(ctx context.Context, s *DoltStore) error { return s.DoltGC(ctx) },
+			func(ctx context.Context, s *DoltStore) error { return s.Flatten(ctx) },
+			func(ctx context.Context, s *DoltStore) error {
+				return s.Compact(ctx, "initial", "boundary", 1, []string{"recent"})
+			},
+			func(ctx context.Context, s *DoltStore) error {
+				_, err := s.PruneRemoteRefs(ctx)
+				return err
+			},
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
