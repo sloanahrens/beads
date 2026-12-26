@@ -446,6 +446,20 @@ func (c *FreshBootstrapHealCapability) consumeIfCurrentIncarnation(
 	return c.consumed.CompareAndSwap(false, true)
 }
 
+// consumeIfPristine consumes c only when HEAD still equals the initial commit
+// and the identity probes match. A moved or unreadable HEAD returns false
+// without spending c.
+func (c *FreshBootstrapHealCapability) consumeIfPristine(ctx context.Context, conn *sql.Conn, databaseName, endpoint string) bool {
+	if c == nil {
+		return false
+	}
+	var head string
+	if err := conn.QueryRowContext(ctx, "SELECT DOLT_HASHOF('HEAD')").Scan(&head); err != nil || head != c.initialHead {
+		return false
+	}
+	return c.consumeIfCurrentIncarnation(ctx, conn, databaseName, endpoint)
+}
+
 // AcquireMigrationLock acquires the named schema migration lock on the pinned
 // connection's current Dolt/MySQL session.
 func AcquireMigrationLock(ctx context.Context, conn *sql.Conn, lockName string) error {
