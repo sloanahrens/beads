@@ -155,9 +155,8 @@ is rejected, and `bd dolt push --force` overwrites the remote's history — keep
 `--force` out of timers and scripts.
 
 A pull that hits a merge conflict the auto-resolver declines stops and reports
-the conflicting tables. On embedded storage, re-run it with
-`--strategy theirs` or `--strategy ours` to settle the conflict; on server
-storage, run `bd conflicts resolve` after the pull reports it.
+the conflicting tables. Resolve it with the raw `dolt` CLI, then re-run the
+pull.
 
 ### Topologies
 

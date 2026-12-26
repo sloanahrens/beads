@@ -2173,3 +2173,12 @@ func TestDoltShowConfigSourcesRendersPortSourceLabels(t *testing.T) {
 		}
 	}
 }
+
+// TestDoltPullHasNoStrategyFlag pins that `bd dolt pull` registers no --strategy
+// flag: no storage backend implements it, so passing it could only fail.
+func TestDoltPullHasNoStrategyFlag(t *testing.T) {
+	t.Parallel()
+	if f := doltPullCmd.Flags().Lookup("strategy"); f != nil {
+		t.Fatalf("dolt pull still registers --strategy: %+v", f)
+	}
+}
