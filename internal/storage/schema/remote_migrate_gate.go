@@ -393,17 +393,6 @@ func CheckRemoteMigrateGate(ctx context.Context, db DBConn) error {
 	return checkRemoteMigrateGate(ctx, db, "", nil, nil, false)
 }
 
-// CheckRemoteMigrateGateWithAdopt is CheckRemoteMigrateGate plus the injected
-// fast-forward ancestry callbacks (mybd-ae1i piece 2): when the remote is
-// ahead with no skew, adopt additionally lets the smart router check whether
-// this clone can adopt losslessly (smartAdoptFastForward) instead of only
-// ever directing a destructive re-clone. adopt may be nil — the router then
-// behaves exactly as CheckRemoteMigrateGate. Embedded mode uses this form
-// alongside CheckRemoteMigrateGate's no-remote-name default.
-func CheckRemoteMigrateGateWithAdopt(ctx context.Context, db DBConn, adopt *FastForwardAdopter) error {
-	return checkRemoteMigrateGate(ctx, db, "", nil, adopt, false)
-}
-
 // CheckRemoteMigrateGateWithRemoteCheck is CheckRemoteMigrateGate plus an on-disk
 // fallback remote probe. When the dolt_remotes SQL table reports no remote,
 // extraHasRemote is consulted and a true result still trips the gate.
@@ -433,9 +422,13 @@ func CheckRemoteMigrateGateForRemoteWithRemoteCheck(ctx context.Context, db DBCo
 
 // CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt is
 // CheckRemoteMigrateGateForRemoteWithRemoteCheck plus the injected
-// fast-forward ancestry callbacks (mybd-ae1i piece 2); see
-// CheckRemoteMigrateGateWithAdopt. Server mode uses this form: it already has
-// both a configured sync remote and the on-disk remote-check fallback.
+// fast-forward ancestry callbacks (mybd-ae1i piece 2): when the remote is ahead
+// with no skew, adopt lets the smart router check whether this clone can adopt
+// losslessly (smartAdoptFastForward) instead of only ever directing a
+// destructive re-clone. adopt may be nil; the router then behaves exactly as
+// CheckRemoteMigrateGateForRemoteWithRemoteCheck. Server mode uses this form:
+// it already has both a configured sync remote and the on-disk remote-check
+// fallback.
 func CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt(ctx context.Context, db DBConn, remoteName string, extraHasRemote func() bool, adopt *FastForwardAdopter) error {
 	return checkRemoteMigrateGate(ctx, db, remoteName, extraHasRemote, adopt, false)
 }
