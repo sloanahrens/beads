@@ -114,6 +114,13 @@ func wrapSQLCommitError(op string, err error) error {
 	return fmt.Errorf("%s: %w", op, err)
 }
 
+// WrapSQLCommitError is wrapSQLCommitError for callers outside this package
+// that commit their own SQL transaction, so a lost commit response is marked
+// ErrCommitIndeterminate the same way the store marks it.
+func WrapSQLCommitError(op string, err error) error {
+	return wrapSQLCommitError(op, err)
+}
+
 // wrapDBError wraps a database error with operation context.
 // If err is sql.ErrNoRows, it is converted to storage.ErrNotFound.
 // If err is nil, nil is returned.

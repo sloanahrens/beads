@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/steveyegge/beads/internal/storage/dolt"
 	"github.com/steveyegge/beads/internal/storage/issueops"
+	"github.com/steveyegge/beads/internal/storage/versioncontrolops"
 )
 
 // RecomputeBlocked repairs stale is_blocked flags (bd-6dnrw.37) by running a
@@ -40,17 +42,18 @@ func RecomputeBlocked(path string) error {
 		return err
 	}
 
-	return repairBlockedState(context.Background(), db)
+	_, err = repairBlockedState(context.Background(), db)
+	return err
 }
 
 // repairBlockedState recomputes is_blocked on an open connection. Split from
 // RecomputeBlocked so the repair is testable against an existing store handle.
-func repairBlockedState(ctx context.Context, db *sql.DB) error {
+func repairBlockedState(ctx context.Context, db *sql.DB) (int64, error) {
 	// Explicit transaction so writes persist when @@autocommit is OFF (e.g. a
 	// Dolt server started with --no-auto-commit).
 	tx, err := db.Begin()
 	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	// Refuse to derive and commit is_blocked from a dirty graph: like the store
 	// paths, the recompute reads the working set and stages only `issues`, so a
@@ -58,22 +61,18 @@ func repairBlockedState(ctx context.Context, db *sql.DB) error {
 	// In a `bd doctor --fix` run the dependency-graph fixes commit ahead of this
 	// one, so the tree is normally clean here; when it is not, surface it as an
 	// actionable error rather than committing tainted state.
-	if err := issueops.GuardBlockedRecomputeWorkingSet(ctx, tx); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	changed, err := issueops.RecomputeAllIsBlockedInTx(ctx, tx)
+	changed, err := versioncontrolops.GuardedRecomputeAllBlockedInTx(ctx, tx)
 	if err != nil {
 		_ = tx.Rollback()
-		return fmt.Errorf("failed to recompute is_blocked: %w", err)
+		return 0, fmt.Errorf("failed to recompute is_blocked: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit is_blocked repairs: %w", err)
+		return 0, dolt.WrapSQLCommitError("failed to commit is_blocked repairs", err)
 	}
 
 	if changed == 0 {
 		fmt.Println("  is_blocked already consistent — nothing to fix")
-		return nil
+		return 0, nil
 	}
 
 	// Persist the corrected flags as a Dolt commit, staging only issues — the
@@ -83,12 +82,12 @@ func repairBlockedState(ctx context.Context, db *sql.DB) error {
 	// leave the repair in the working set only, silently undone by the next pull.
 	// bd doctor is server-mode only, so the server supplies the commit identity.
 	if _, err := db.ExecContext(ctx, "CALL DOLT_ADD(?)", "issues"); err != nil {
-		return fmt.Errorf("failed to stage is_blocked repairs: %w", err)
+		return changed, fmt.Errorf("failed to stage is_blocked repairs: %w", err)
 	}
 	if _, err := db.ExecContext(ctx, "CALL DOLT_COMMIT('-m', 'doctor: recompute is_blocked for all issues')"); err != nil && !issueops.IsNothingToCommitError(err) {
-		return fmt.Errorf("failed to commit is_blocked repairs to Dolt: %w", err)
+		return changed, fmt.Errorf("failed to commit is_blocked repairs to Dolt: %w", err)
 	}
 
 	fmt.Printf("  Recomputed is_blocked: %d row(s) corrected\n", changed)
-	return nil
+	return changed, nil
 }
