@@ -129,26 +129,6 @@ type StrategicMerger interface {
 	MergeWithStrategy(ctx context.Context, branch, strategy string) ([]Conflict, error)
 }
 
-// StrategicPuller is the optional companion to VersionControl's Pull/
-// PullRemote for `bd dolt pull --strategy` (#4992 part 2): when a pull's
-// merge hits conflicts the auto-resolver (TryAutoResolveMergeConflicts)
-// declines — the concurrent-edit narrowing from GH#4698, most commonly —
-// resolving them with an explicit "ours"/"theirs" strategy instead of
-// aborting for the operator to resolve with the raw dolt CLI. Implemented by
-// the embedded store, whose Pull path funnels through a single choke point
-// (versioncontrolops.MergeAndSettleWithStrategy) that a strategy passes through cleanly.
-// Server-mode DoltStore's pull routes through several transports (including
-// shelling out to the dolt CLI for git-protocol/credentialed/cloud-auth
-// remotes) with materially different conflict semantics per route, so it does
-// not implement this interface; callers must type-assert and report a clear
-// "not supported" error rather than silently ignoring --strategy.
-type StrategicPuller interface {
-	// PullWithStrategy is Pull with the operator escape hatch described above.
-	PullWithStrategy(ctx context.Context, strategy string) error
-	// PullRemoteWithStrategy is PullRemote with the same escape hatch.
-	PullRemoteWithStrategy(ctx context.Context, remote, strategy string) error
-}
-
 // VersionControl provides branch, commit, merge, and status operations.
 type VersionControl interface {
 	Branch(ctx context.Context, name string) error

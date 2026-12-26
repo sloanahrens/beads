@@ -218,20 +218,14 @@ the remote so both ends match.
 `bd dolt pull` fails with `merge conflicts in <tables> require operator
 resolution` when a merge brings in changes it cannot settle safely. It never
 auto-resolves what it cannot settle, and it does not push. Repeated pulls keep
-failing the same way until an operator resolves the divergence. Where the
-conflicts land depends on how the remote is reached:
+failing the same way until an operator resolves the divergence with the raw
+`dolt` CLI. Where the conflicts land depends on how the remote is reached:
 
 - **Remotes reached through the `dolt` CLI** (git-protocol and cloud-credential
-  remotes) leave the conflicts in the working set. Look at them with
-  `bd conflicts list` (which tables and issues) and `bd conflicts show` (field
-  by field). Resolve each one with `bd conflicts resolve <issue-id> --ours` or
-  `--theirs`, or resolve a whole table with `bd conflicts resolve --all --theirs`.
-  The merge is committed once no conflicts remain. If you resolved with
-  `--no-commit`, finish it with `bd conflicts resolve --conclude`.
+  remotes) leave the conflicts in the working set; inspect and resolve them
+  with the raw `dolt` CLI, then commit the merge.
 - **Remotes reached through SQL** roll the merge back, so the working set is
-  restored and `bd conflicts list` shows nothing. Re-run the pull once the other
-  side is fixed, or settle it on the pull itself with
-  `bd dolt pull --strategy ours` or `--strategy theirs` (embedded storage only).
+  restored. Resolve the divergence with the raw `dolt` CLI and re-run the pull.
 
 After the merge is settled, push it with `bd dolt push`, then let the timer
 resume.

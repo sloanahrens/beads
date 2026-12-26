@@ -161,8 +161,8 @@ var eventsPruneCmd = &cobra.Command{
 	Long: `Delete events journal records with seq less than --before.
 
 Retention is already enforced automatically: after a mutating command commits,
-and on a timer in 'bd serve', bd deletes everything the floors below do not
-protect. This command is for an EARLIER, on-demand cut BELOW the floors — after
+bd deletes everything the floors below do not protect. This command is for an
+EARLIER, on-demand cut BELOW the floors — after
 a consumer has durably processed a span you do not want to wait out. It cannot
 cut deeper than the floors: shrinking the retained window itself means lowering
 them. The journal is clone-local operational state, so pruning never affects

@@ -63,12 +63,11 @@ func TestConventionsOrphans_NoGit(t *testing.T) {
 func TestConventionsAndDoctorFixOmitDeletedVerbs(t *testing.T) {
 	deleted := []string{"prune", "orphans", "stale", "lint", "duplicates", "conflicts", "recompute-blocked"}
 	hints := map[string]string{
-		"conventions lint fix":           conventionsLintFix,
-		"conventions stale fix":          conventionsStaleFix,
-		"conventions orphans fix":        conventionsOrphansFix,
-		"closed issues remedy":           doctor.ClosedIssuesRemedy,
-		"duplicates fix":                 doctor.DuplicatesFixHint,
-		"server storage conflict remedy": serverStorageConflictRemedy,
+		"conventions lint fix":    conventionsLintFix,
+		"conventions stale fix":   conventionsStaleFix,
+		"conventions orphans fix": conventionsOrphansFix,
+		"closed issues remedy":    doctor.ClosedIssuesRemedy,
+		"duplicates fix":          doctor.DuplicatesFixHint,
 	}
 	for name, hint := range hints {
 		for _, verb := range deleted {

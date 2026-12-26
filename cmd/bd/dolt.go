@@ -602,10 +602,6 @@ The remote must already exist (see 'bd dolt remote add').`,
 	},
 }
 
-// serverStorageConflictRemedy completes the --strategy error on server-mode
-// storage: conflicts there are resolved with the raw dolt CLI.
-const serverStorageConflictRemedy = "on server-mode/sql-server storage, resolve conflicts with the raw dolt CLI"
-
 var doltPullCmd = &cobra.Command{
 	Use:           "pull",
 	SilenceUsage:  true,
@@ -620,11 +616,8 @@ variables for authentication.
 Use --remote to pull from a specific named remote instead of the default.
 The remote must already exist (see 'bd dolt remote add').
 
-Use --strategy ours|theirs to resolve conflicts the auto-resolver declines
-(e.g. both sides edited the same issue since the last sync) instead of
-aborting the pull for manual resolution. Embedded storage only (#4992); on
-server-mode/sql-server storage use 'bd conflicts resolve' after a pull that
-reports conflicts.`,
+A pull that stops on a merge conflict the auto-resolver declines is resolved
+with the raw dolt CLI.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if isDoltLocalOnly() {
 			if jsonOutput {
@@ -644,28 +637,9 @@ reports conflicts.`,
 			return HandleError("no store available")
 		}
 		remote, _ := cmd.Flags().GetString("remote")
-		strategy, _ := cmd.Flags().GetString("strategy")
-		if strategy != "" {
-			if err := versioncontrolops.ValidateConflictStrategy(strategy); err != nil {
-				return HandleError("%v", err)
-			}
-		}
-		var puller storage.StrategicPuller
-		if strategy != "" {
-			var ok bool
-			puller, ok = storage.UnwrapStore(st).(storage.StrategicPuller)
-			if !ok {
-				return HandleError("storage backend %T does not support --strategy pulls (#4992): only embedded storage does; "+serverStorageConflictRemedy, storage.UnwrapStore(st))
-			}
-		}
 		if remote != "" {
 			fmt.Printf("Pulling from Dolt remote %q...\n", remote)
-			var err error
-			if strategy != "" {
-				err = puller.PullRemoteWithStrategy(ctx, remote, strategy)
-			} else {
-				err = st.PullRemote(ctx, remote)
-			}
+			err := st.PullRemote(ctx, remote)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 				if isRemoteNotFoundErr(err) {
@@ -683,13 +657,7 @@ reports conflicts.`,
 			return nil
 		}
 		fmt.Println("Pulling from Dolt remote...")
-		var err error
-		if strategy != "" {
-			err = puller.PullWithStrategy(ctx, strategy)
-		} else {
-			err = st.Pull(ctx)
-		}
-		if err != nil {
+		if err := st.Pull(ctx); err != nil {
 			if isConfirmedNoRemote(ctx, st, err) {
 				printNoRemoteGuidance()
 				return nil
@@ -1670,7 +1638,6 @@ func init() {
 	doltPushCmd.Flags().BoolP("yes", "y", false, "Consent to adopting a Dolt remote derived from git origin when none is configured")
 	doltPushCmd.Flags().Bool("no-adopt", false, "Never derive a Dolt remote from git origin (also BD_NO_REMOTE_ADOPT=1)")
 	doltPullCmd.Flags().String("remote", "", "Pull from a specific named remote instead of the default")
-	doltPullCmd.Flags().String("strategy", "", "Conflict resolution strategy for conflicts the auto-resolver declines: 'ours' or 'theirs' (embedded storage only, #4992)")
 	doltCommitCmd.Flags().StringP("message", "m", "", "Commit message (default: auto-generated)")
 	doltCleanDatabasesCmd.Flags().Bool("dry-run", false, "Show what would be dropped without dropping")
 	doltCleanDatabasesCmd.Flags().Bool("purge-dropped", false, "After dropping, also run CALL DOLT_PURGE_DROPPED_DATABASES() — server-global and irreversible, see --help")
