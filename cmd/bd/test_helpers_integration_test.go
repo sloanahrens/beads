@@ -7,13 +7,19 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/steveyegge/beads/internal/testutil"
 )
 
 // initExecTestDB initializes a test database using the bd binary and returns the temp dir.
+// The database is one of its own on the shared test server, dropped at cleanup.
 func initExecTestDB(t *testing.T) string {
 	t.Helper()
+	if testDoltServerPort == 0 {
+		testutil.SkipOrFailUnavailable(t, "Dolt test server not available")
+	}
 	tmpDir := createTempDirWithCleanup(t)
-	initCmd := exec.Command(testBD, "init", "--prefix", "test", "--quiet")
+	initCmd := exec.Command(testBD, withUniqueInitDatabase(t, []string{"init", "--prefix", "test", "--quiet"})...)
 	initCmd.Dir = tmpDir
 	initCmd.Env = os.Environ()
 	if out, err := initCmd.CombinedOutput(); err != nil {
