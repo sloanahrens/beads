@@ -1298,6 +1298,9 @@ func (s *DoltStore) RemoteName() string {
 
 // BackupAdd registers a Dolt backup destination.
 func (s *DoltStore) BackupAdd(ctx context.Context, name, url string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return versioncontrolops.BackupAdd(ctx, s.db, name, url)
 }
 
@@ -1305,6 +1308,9 @@ func (s *DoltStore) BackupAdd(ctx context.Context, name, url string) error {
 // Runs on a long-timeout connection: a sync to a remote destination
 // streams the database and outlives the pool's 10s ReadTimeout.
 func (s *DoltStore) BackupSync(ctx context.Context, name string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	db, err := s.oneShotConn(0)
 	if err != nil {
 		return err
@@ -1315,6 +1321,9 @@ func (s *DoltStore) BackupSync(ctx context.Context, name string) error {
 
 // BackupRemove removes a configured Dolt backup destination.
 func (s *DoltStore) BackupRemove(ctx context.Context, name string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return versioncontrolops.BackupRemove(ctx, s.db, name)
 }
 
@@ -1364,6 +1373,9 @@ func (s *DoltStore) BackupDatabase(ctx context.Context, dir string) error {
 // RestoreDatabase restores the database from a Dolt backup at dir.
 // When force is true, an existing database is overwritten.
 func (s *DoltStore) RestoreDatabase(ctx context.Context, dir string, force bool) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	info, err := os.Stat(dir)
 	if err != nil {
 		return fmt.Errorf("backup source does not exist: %w", err)
@@ -3091,6 +3103,9 @@ func (s *DoltStore) ActiveDatabaseSize(ctx context.Context) (int64, error) {
 // DoltGC runs Dolt garbage collection to reclaim disk space.
 // Pins a single connection to avoid session state loss on pooled *sql.DB.
 func (s *DoltStore) DoltGC(ctx context.Context) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire connection for gc: %w", err)
@@ -3107,6 +3122,9 @@ func (s *DoltStore) ListRemoteRefs(ctx context.Context) ([]string, error) {
 // PruneRemoteRefs deletes all cached remote-tracking refs so a post-squash GC
 // can reclaim the history they anchor (bd-agctw). Returns the deleted names.
 func (s *DoltStore) PruneRemoteRefs(ctx context.Context) ([]string, error) {
+	if s.readOnly {
+		return nil, ErrStoreReadOnly
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("acquire connection for remote-ref prune: %w", err)
@@ -3125,6 +3143,9 @@ func (s *DoltStore) ListTags(ctx context.Context) ([]string, error) {
 // DOLT_RESET, etc.) rely on session-scoped state that would be lost if
 // steps execute on different pooled connections.
 func (s *DoltStore) Flatten(ctx context.Context) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire connection for flatten: %w", err)
@@ -3136,6 +3157,9 @@ func (s *DoltStore) Flatten(ctx context.Context) error {
 // Compact squashes old Dolt commits while preserving recent ones.
 // Pins a single connection for session-scoped stored procedures.
 func (s *DoltStore) Compact(ctx context.Context, initialHash, boundaryHash string, oldCommits int, recentHashes []string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire connection for compact: %w", err)

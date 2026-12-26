@@ -2,8 +2,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/steveyegge/beads/internal/storage"
 )
 
 // TestReadonlyModeBlocksWrites verifies that --readonly blocks write operations
@@ -141,6 +146,38 @@ func TestCheckReadonlyErrorMessage(t *testing.T) {
 	// Verify operation name is included
 	if !strings.Contains(expectedMsg, operation) {
 		t.Errorf("error message should contain operation name %q", operation)
+	}
+}
+
+// nilStorageStore embeds a nil storage.DoltStorage: any method call panics, so
+// a refused read-only import proves it never touched the store.
+type nilStorageStore struct{ storage.DoltStorage }
+
+func TestRunImportRefusedInReadonlyMode(t *testing.T) {
+	withMachineMode(t, true)
+	originalMode, originalDryRun, originalStore := readonlyMode, importDryRun, store
+	readonlyMode, importDryRun, store = true, false, nilStorageStore{}
+	defer func() {
+		readonlyMode, importDryRun, store = originalMode, originalDryRun, originalStore
+	}()
+
+	path := filepath.Join(t.TempDir(), "issues.jsonl")
+	line := `{"id":"ro-1","title":"readonly refusal","status":"open","priority":2,"issue_type":"task"}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatalf("write jsonl: %v", err)
+	}
+
+	err := runImport(nil, []string{path})
+	var ce *cliError
+	if !errors.As(err, &ce) {
+		t.Fatalf("runImport error = %v (%T), want *cliError", err, err)
+	}
+	if ce.Kind != kindRefused {
+		t.Errorf("Kind = %q, want %q", ce.Kind, kindRefused)
+	}
+	const wantMsg = "operation 'import' is not allowed in read-only mode"
+	if ce.Message != wantMsg {
+		t.Errorf("Message = %q, want %q", ce.Message, wantMsg)
 	}
 }
 
