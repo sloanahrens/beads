@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,13 @@ var deadMetricsWording = []string{
 func TestNoStaleUsageMetricsReferences(t *testing.T) {
 	t.Parallel()
 
-	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+	// Walk this file's own directory: other tests change the working directory,
+	// so "." is not cmd/bd for every run.
+	_, self, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller: cannot locate the cmd/bd source directory")
+	}
+	err := filepath.WalkDir(filepath.Dir(self), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

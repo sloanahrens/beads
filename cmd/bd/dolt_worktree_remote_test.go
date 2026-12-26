@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/steveyegge/beads/internal/testutil"
+	"gopkg.in/yaml.v3"
 )
 
 func TestDoltRemoteAddPersistsSyncRemoteToSharedWorktreeConfig(t *testing.T) {
@@ -75,8 +75,18 @@ func TestDoltRemoteAddPersistsSyncRemoteToSharedWorktreeConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read shared config.yaml: %v%s", err, diagnose())
 	}
-	if !strings.Contains(string(content), `sync.remote: "`+remoteURL+`"`) {
-		t.Fatalf("expected shared config.yaml to contain sync.remote, got:\n%s%s", string(content), diagnose())
+	// config.yaml nests the key (sync: then remote:), so decode it rather than
+	// matching text.
+	var shared struct {
+		Sync struct {
+			Remote string `yaml:"remote"`
+		} `yaml:"sync"`
+	}
+	if err := yaml.Unmarshal(content, &shared); err != nil {
+		t.Fatalf("parse shared config.yaml: %v%s", err, diagnose())
+	}
+	if shared.Sync.Remote != remoteURL {
+		t.Fatalf("expected shared config.yaml sync.remote %q, got %q:\n%s%s", remoteURL, shared.Sync.Remote, string(content), diagnose())
 	}
 
 	if _, err := os.Stat(filepath.Join(worktreeDir, ".beads")); !os.IsNotExist(err) {

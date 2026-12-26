@@ -65,6 +65,11 @@ func TestConfigValidateReadOnlyIsHermetic(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatalf("close isolated database: %v", err)
 	}
+	// The legacy guard refuses a .beads/dolt with no version witness, so the
+	// canary starts from a workspace with no local Dolt directory.
+	if err := os.RemoveAll(doltPath); err != nil {
+		t.Fatalf("remove isolated Dolt path: %v", err)
+	}
 	t.Cleanup(func() {
 		db, openErr := sql.Open("mysql", doltutil.ServerDSN{Host: "127.0.0.1", Port: port, User: "root"}.String())
 		if openErr == nil {
