@@ -14,8 +14,9 @@
 //     line on stderr listing which IDs failed.
 //   - The all-good path is unchanged: exit 0, clean stderr.
 //
-// This file MUST NOT carry a cgo build tag: it exercises the default sqlite
-// backend via a bd binary built with the gms_pure_go tag.
+// This file MUST NOT carry a cgo build tag: update_stray_positional_integration_test.go
+// shares these helpers and builds without cgo. The test Dolt server's port comes from
+// testutil (no cgo tag), not from the cgo-only testDoltServerPort.
 
 package main
 
@@ -24,13 +25,16 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/steveyegge/beads/internal/testutil"
 )
 
 // multiIDUpdateEnv returns a hermetic environment for bd subprocess runs:
 // no inherited BEADS_* variables, HOME and USERPROFILE pinned to the test dir,
-// metrics and daemons disabled.
+// metrics and daemons disabled, and BEADS_DOLT_PORT naming the shared test Dolt server.
 func multiIDUpdateEnv(dir string) []string {
 	var env []string
 	for _, e := range os.Environ() {
@@ -45,6 +49,7 @@ func multiIDUpdateEnv(dir string) []string {
 		"BD_NON_INTERACTIVE=1",
 		"BEADS_NO_DAEMON=1",
 		"BEADS_DOLT_AUTO_START=0",
+		"BEADS_DOLT_PORT="+strconv.Itoa(testutil.DoltContainerPortInt()),
 	)
 }
 
@@ -69,16 +74,21 @@ func runBDMultiID(t *testing.T, bd, dir string, args ...string) (stdout, stderr 
 	return outBuf.String(), errBuf.String(), 0
 }
 
-// setupMultiIDUpdateDB builds bd and initializes a fresh sqlite-backed
-// database in a temp dir.
+// setupMultiIDUpdateDB builds bd and initializes a fresh database in a temp dir.
+// The database lives on the shared Dolt test server under a name unique to this
+// test, so tests do not share a project id.
 func setupMultiIDUpdateDB(t *testing.T) (bd, dir string) {
 	t.Helper()
+	if testutil.DoltContainerPortInt() == 0 {
+		testutil.SkipOrFailUnavailable(t, "Dolt test server not available")
+	}
 	bd = buildBDForInitTests(t)
 	dir = t.TempDir()
 	runGitForBootstrapTest(t, dir, "init", "-q")
 	runGitForBootstrapTest(t, dir, "config", "core.hooksPath", ".git/hooks")
 	stdout, stderr, code := runBDMultiID(t, bd, dir,
-		"init", "--prefix", "test", "--quiet", "--non-interactive", "--skip-hooks", "--skip-agents")
+		"init", "--prefix", "test", "--quiet", "--non-interactive", "--skip-hooks", "--skip-agents",
+		"--database", uniqueTestDBName(t))
 	if code != 0 {
 		t.Fatalf("bd init failed (exit %d):\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
