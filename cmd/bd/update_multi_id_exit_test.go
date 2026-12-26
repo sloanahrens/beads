@@ -49,6 +49,8 @@ func multiIDUpdateEnv(dir string) []string {
 		"BD_NON_INTERACTIVE=1",
 		"BEADS_NO_DAEMON=1",
 		"BEADS_DOLT_AUTO_START=0",
+		// Re-set after the BEADS_* strip: the Dolt server here is the suite's own test container.
+		"BEADS_TEST_SERVER=1",
 		"BEADS_DOLT_PORT="+strconv.Itoa(testutil.DoltContainerPortInt()),
 	)
 }
