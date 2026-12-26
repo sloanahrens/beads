@@ -305,3 +305,105 @@ func TestBaselineApplyDoesNotChain(t *testing.T) {
 		t.Fatal("earlier locked preparation ran after WithBaseline")
 	}
 }
+
+// baselineRebuildRun is baselineRun; converged marks a call without fresh-bootstrap authority.
+func baselineRebuildRun(t *testing.T, converged bool, setup func(sqlmock.Sqlmock), opts ...MigrateLockOption) (int, error) {
+	conn, mock, cleanup := newMockConn(t)
+	defer cleanup()
+	if converged {
+		expectConvergedFastPathMiss(mock, "testdb")
+	}
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT GET_LOCK(?, ?)")).
+		WithArgs(MigrationLockName("testdb"), migrationLockAcquireTimeoutSeconds).
+		WillReturnRows(sqlmock.NewRows([]string{"locked"}).AddRow(1))
+	setup(mock)
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT RELEASE_LOCK(?)")).WithArgs(MigrationLockName("testdb")).
+		WillReturnRows(sqlmock.NewRows([]string{"released"}).AddRow(1))
+	applied, err := MigrateUpWithLock(context.Background(), conn, "testdb",
+		append([]MigrateLockOption{WithDatabaseSelector(testDatabaseSelector)}, opts...)...)
+	if e := mock.ExpectationsWereMet(); e != nil {
+		t.Fatalf("unmet SQL expectations: %v (call error: %v)", e, err)
+	}
+	return applied, err
+}
+
+func TestBaselineRebuildOutcomes(t *testing.T) {
+	t.Parallel()
+	errBoom := errors.New("boom")
+	spec := withBaselineSpec(baselineSpec{script: "SELECT 1;", manifest: baselineManifestJSON})
+	fresh := func(head string) MigrateLockOption {
+		c := &FreshBootstrapHealCapability{endpoint: testBootstrapEndpoint, serverUUID: testBootstrapServerUUID, databaseName: "testdb", initialHead: head}
+		return WithFreshBootstrapHeal(c, testBootstrapEndpoint)
+	}
+	refused := func(m sqlmock.Sqlmock) {
+		expectBaselineProbe(m, baselinePendingTable)
+		expectBaselinePendingProbe(m, true)
+	}
+	rebuildable := func(m sqlmock.Sqlmock) {
+		refused(m)
+		expectPristineHead(m, testBootstrapInitialHead)
+		expectFreshBootstrapIdentityMatch(m)
+	}
+	cases := []struct {
+		name        string
+		converged   bool
+		opts        []MigrateLockOption
+		setup       func(sqlmock.Sqlmock)
+		wantPending bool
+		wantErr     error
+	}{
+		{"rebuilds", false, []MigrateLockOption{fresh(testBootstrapInitialHead), spec}, func(m sqlmock.Sqlmock) {
+			rebuildable(m)
+			expectRecreate(m)
+			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
+			expectBaselineSeed(m, baselineTestPatterns())
+			expectBaselineExecs(m, "SELECT 1;")
+			expectBaselineRestore(m)
+			expectBaselineMarkerDrop(m)
+			expectBaselineCommit(m)
+			expectIgnorePatternSeedNoop(m, LatestVersion())
+			expectNoMigrationWorkNeeded(m)
+		}, false, nil},
+		{"no capability", true, []MigrateLockOption{spec}, refused, true, nil},
+		{"HEAD differs", false, []MigrateLockOption{fresh(testBootstrapInitialHead), spec}, func(m sqlmock.Sqlmock) {
+			refused(m)
+			expectPristineHead(m, "later-commit")
+		}, true, nil},
+		{"no baseline option", false, []MigrateLockOption{fresh(testBootstrapInitialHead)}, func(m sqlmock.Sqlmock) { expectBaselinePendingProbe(m, true) }, true, nil},
+		{"drop fails", false, []MigrateLockOption{fresh(testBootstrapInitialHead), spec}, func(m sqlmock.Sqlmock) {
+			rebuildable(m)
+			m.ExpectExec(regexp.QuoteMeta("DROP DATABASE `testdb`")).WillReturnError(errBoom)
+		}, false, errBoom},
+		{"second baseline fails", false, []MigrateLockOption{fresh(testBootstrapInitialHead), spec}, func(m sqlmock.Sqlmock) {
+			rebuildable(m)
+			expectRecreate(m)
+			expectBaselineProbe(m, "")
+			expectBaselineMarkerCreate(m)
+			expectBaselineSeed(m, baselineTestPatterns())
+			m.ExpectExec(regexp.QuoteMeta("SELECT 1")).WillReturnError(errBoom)
+			expectBaselineRestore(m)
+		}, false, errBoom},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			applied, err := baselineRebuildRun(t, tc.converged, tc.setup, tc.opts...)
+			_, pending := err.(*BaselinePendingError)
+			switch {
+			case tc.wantErr != nil && !errors.Is(err, tc.wantErr):
+				t.Fatalf("MigrateUpWithLock() error = %v, want it to wrap %v", err, tc.wantErr)
+			case tc.wantPending && !pending:
+				t.Fatalf("MigrateUpWithLock() error = %v, want *BaselinePendingError", err)
+			case tc.wantErr == nil && !tc.wantPending && (err != nil || applied != 0):
+				t.Fatalf("MigrateUpWithLock() = (%d, %v), want (0, nil)", applied, err)
+			}
+		})
+	}
+}
+
+func expectRecreate(m sqlmock.Sqlmock) {
+	for _, q := range []string{"DROP DATABASE `testdb`", "CREATE DATABASE `testdb`", "USE `testdb`"} {
+		m.ExpectExec(regexp.QuoteMeta(q)).WillReturnResult(sqlmock.NewResult(0, 0))
+	}
+}

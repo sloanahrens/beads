@@ -60,6 +60,7 @@ type migrateLockOptions struct {
 	freshBootstrapHeal *freshBootstrapHealRequest
 	lockedPreparation  *lockedPreparationRequest
 	databaseSelector   DatabaseSelector
+	baseline           *baselineSpec
 }
 
 type freshBootstrapHealRequest struct {
@@ -288,7 +289,19 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 		}
 	}
 	if probeErr := refuseBaselinePending(ctx, conn, ""); probeErr != nil {
-		return 0, probeErr
+		// Rebuild only with the baseline and fresh-bootstrap authority, once per open.
+		_, pending := probeErr.(*BaselinePendingError)
+		if !pending || o.baseline == nil || o.freshBootstrapHeal == nil ||
+			!o.freshBootstrapHeal.capability.consumeIfPristine(ctx, conn, databaseName, o.freshBootstrapHeal.endpoint) {
+			return 0, probeErr
+		}
+		fmt.Fprintf(stderr, "Rebuilding database %q: its interrupted baseline left the marker behind…\n", databaseName)
+		if recreateErr := recreateDatabase(ctx, conn, o.freshBootstrapHeal.capability.databaseName); recreateErr != nil {
+			return 0, errors.Join(probeErr, recreateErr)
+		}
+		if err := applyBaseline(ctx, conn, *o.baseline); err != nil {
+			return 0, err
+		}
 	}
 
 	applied, err = MigrateUp(ctx, conn)
