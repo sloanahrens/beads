@@ -262,6 +262,9 @@ func (s *DoltStore) PersistedRemoteInfos() []storage.RemoteInfo {
 
 // RemoveRemote removes a configured remote.
 func (s *DoltStore) RemoveRemote(ctx context.Context, name string) error {
+	if s.readOnly {
+		return ErrStoreReadOnly
+	}
 	return versioncontrolops.RemoveRemote(ctx, s.db, name)
 }
 

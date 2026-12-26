@@ -152,7 +152,7 @@ func skippedRemoteApplyResult(item DriftItem) ApplyResult {
 
 func remoteApplyStoreConfig(dryRun bool) *dolt.Config {
 	return &dolt.Config{
-		ReadOnly:         dryRun,
+		ReadOnly:         dryRun || readonlyMode,
 		DisableAutoStart: true,
 	}
 }
