@@ -10,12 +10,6 @@ import (
 	"github.com/steveyegge/beads/internal/git"
 )
 
-// isGitWorktree detects if the current directory is in a git worktree.
-// This is a wrapper around git.IsWorktree() for CLI-layer compatibility.
-func isGitWorktree() bool {
-	return git.IsWorktree()
-}
-
 // gitRevParse runs git rev-parse with the given flag and returns the trimmed output.
 // This is a helper for CLI utilities that need git command execution.
 func gitRevParse(flag string) string {

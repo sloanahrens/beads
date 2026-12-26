@@ -1,13 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
-	"github.com/steveyegge/beads/internal/storage"
 	"github.com/steveyegge/beads/internal/timeparsing"
 	"github.com/steveyegge/beads/internal/types"
 	"github.com/steveyegge/beads/internal/ui"
@@ -199,37 +197,6 @@ func buildBlockingMaps(allDeps map[string][]*types.Dependency, closedIDs map[str
 		}
 	}
 	return blockedByMap, blocksMap, childrenMap
-}
-
-// getClosedBlockerIDs collects all unique blocker IDs from dependency records
-// and returns the subset that are closed or unreachable. This is used to filter
-// stale "blocked by" annotations in bd list output.
-func getClosedBlockerIDs(ctx context.Context, s storage.DoltStorage, allDeps map[string][]*types.Dependency) map[string]bool {
-	// Collect unique blocker IDs
-	blockerIDs := make(map[string]bool)
-	for _, deps := range allDeps {
-		for _, dep := range deps {
-			if dep.Type.AffectsReadyWork() {
-				blockerIDs[dep.DependsOnID] = true
-			}
-		}
-	}
-
-	closedIDs := make(map[string]bool)
-	for id := range blockerIDs {
-		issue, err := s.GetIssue(ctx, id)
-		if err != nil || issue == nil {
-			// Treat missing or unreachable blockers as resolved — a blocker
-			// that cannot be fetched cannot block work, matching the behavior
-			// of computeBlockedIDs which only considers active issues.
-			closedIDs[id] = true
-			continue
-		}
-		if issue.Status == types.StatusClosed {
-			closedIDs[id] = true
-		}
-	}
-	return closedIDs
 }
 
 // formatIssueCompact formats a single issue in compact format to a buffer

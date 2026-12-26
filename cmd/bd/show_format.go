@@ -322,28 +322,6 @@ func printEpicChildProgress(children []*types.IssueWithDependencyMetadata) {
 	}
 }
 
-// formatSimpleDependencyLine formats a dependency without metadata (fallback)
-// Closed items get entire row muted - the work is done, no need for attention
-func formatSimpleDependencyLine(prefix string, dep *types.Issue) string {
-	statusIcon := ui.GetStatusIcon(string(dep.Status))
-
-	// Closed items: mute entire row since the work is complete
-	if dep.Status == types.StatusClosed {
-		return fmt.Sprintf("  %s %s %s: %s %s",
-			prefix, statusIcon,
-			ui.RenderMuted(dep.ID),
-			ui.RenderMuted(dep.Title),
-			ui.RenderMuted(fmt.Sprintf("P%d", dep.Priority)))
-	}
-
-	// Active items: use semantic colors
-	style := ui.GetStatusStyle(string(dep.Status))
-	idStr := style.Render(dep.ID)
-	priorityTag := ui.RenderPriority(dep.Priority)
-
-	return fmt.Sprintf("  %s %s %s: %s %s", prefix, statusIcon, idStr, dep.Title, priorityTag)
-}
-
 // formatIssueCustomMetadata renders the issue's custom JSON metadata field
 // for bd show output. Returns empty string if no metadata is set.
 // Top-level keys are displayed sorted alphabetically, one per line.

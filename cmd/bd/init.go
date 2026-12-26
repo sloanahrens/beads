@@ -2120,66 +2120,6 @@ var removedBackendInitFlags = []struct {
 	{name: "sqlite-path", usage: "Legacy SQLite database file (removed backend compatibility only)", origin: "the removed SQLite initialization path", rationale: configfile.RemovedSQLiteRationale},
 }
 
-// migrateOldDatabases detects and migrates old database files to beads.db
-func migrateOldDatabases(targetPath string, quiet bool) error {
-	targetDir := filepath.Dir(targetPath)
-	targetName := filepath.Base(targetPath)
-
-	// If target already exists, no migration needed
-	if _, err := os.Stat(targetPath); err == nil {
-		return nil
-	}
-
-	// Create .beads directory if it doesn't exist
-	if err := os.MkdirAll(targetDir, 0750); err != nil {
-		return fmt.Errorf("failed to create .beads directory: %w", err)
-	}
-
-	// Look for existing .db files in the .beads directory
-	pattern := filepath.Join(targetDir, "*.db")
-	matches, err := filepath.Glob(pattern)
-	if err != nil {
-		return fmt.Errorf("failed to search for existing databases: %w", err)
-	}
-
-	// Filter out the target file name and any backup files
-	var oldDBs []string
-	for _, match := range matches {
-		baseName := filepath.Base(match)
-		if baseName != targetName && !strings.HasSuffix(baseName, ".backup.db") {
-			oldDBs = append(oldDBs, match)
-		}
-	}
-
-	if len(oldDBs) == 0 {
-		// No old databases to migrate
-		return nil
-	}
-
-	if len(oldDBs) > 1 {
-		// Multiple databases found - ambiguous, require manual intervention
-		return fmt.Errorf("multiple database files found in %s: %v\nPlease manually rename the correct database to %s and remove others",
-			targetDir, oldDBs, targetName)
-	}
-
-	// Migrate the single old database
-	oldDB := oldDBs[0]
-	if !quiet {
-		fmt.Fprintf(os.Stderr, "→ Migrating database: %s → %s\n", filepath.Base(oldDB), targetName)
-	}
-
-	// Rename the old database to the new canonical name
-	if err := os.Rename(oldDB, targetPath); err != nil {
-		return fmt.Errorf("failed to migrate database %s to %s: %w", oldDB, targetPath, err)
-	}
-
-	if !quiet {
-		fmt.Fprintf(os.Stderr, "✓ Database migration complete\n\n")
-	}
-
-	return nil
-}
-
 // errWorkspaceAlreadyInitialized marks the benign "this workspace already has a
 // database" outcome from checkExistingBeadsData. --init-if-missing treats only
 // this case as an idempotent skip; any other error from the check is operational
@@ -3189,17 +3129,6 @@ func initGlobalDatabaseConfig(ctx context.Context, projectCfg *dolt.Config, quie
 	if !quiet {
 		fmt.Printf("  %s Global database schema initialized\n", ui.RenderPass("✓"))
 	}
-}
-
-func resolveInitDoltMode(sharedFlag, serverFlag bool) string {
-	shared := os.Getenv("BEADS_DOLT_SHARED_SERVER")
-	if sharedFlag || shared == "1" || strings.EqualFold(shared, "true") {
-		return "shared-server"
-	}
-	if serverFlag || os.Getenv("BEADS_DOLT_SERVER_MODE") == "1" {
-		return "server"
-	}
-	return "embedded"
 }
 
 // allowNewDatabase reports whether this bd init invocation opted in to
