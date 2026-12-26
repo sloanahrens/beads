@@ -103,7 +103,24 @@ func hydrationFor(filter types.IssueFilter) sqlbuild.CountsHydration {
 	return sqlbuild.CountsHydration{SkipLabels: filter.SkipLabels, SkipCounts: filter.SkipCounts, Lite: filter.Lite}
 }
 
+// hasTextPredicate reports whether the search carries a free-text predicate
+// (the query string or one of the three contains filters).
+func hasTextPredicate(query string, filter types.IssueFilter) bool {
+	return query != "" || filter.TitleContains != "" || filter.DescriptionContains != "" || filter.NotesContains != ""
+}
+
 func runFilterSearchQueryInTx(ctx context.Context, tx *sql.Tx, query string, filter types.IssueFilter, tables FilterTables, includeWispReverseDeps bool) ([]*types.IssueWithCounts, error) {
+	if hasTextPredicate(query, filter) {
+		// A text predicate is evaluated once: select the ordered, limited ids
+		// through the plain search seam, then hydrate counts for those ids only.
+		// The predicate form of SearchCountsSQL would scan the text once per
+		// aggregate subquery.
+		ids, err := searchTableInTxT(ctx, tx, query, filter, tables, idProjection)
+		if err != nil {
+			return nil, err
+		}
+		return readCountsRowsForIDsInTx(ctx, tx, tables, ids, includeWispReverseDeps, hydrationFor(filter))
+	}
 	whereClauses, args, err := BuildIssueFilterClauses(query, filter, tables)
 	if err != nil {
 		return nil, err
