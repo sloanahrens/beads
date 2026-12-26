@@ -244,7 +244,7 @@ func ResolveConflictRows(ctx context.Context, db DBConn, table string, keys []st
 		return 0, nil
 	}
 	// A conflicted table cannot be written — nor the session committed —
-	// without dolt's conflict-tolerance flags (the same pair MergeAndSettle
+	// without dolt's conflict-tolerance flags (the same pair MergeAndSettleWithStrategy
 	// sets). They are session state, which is why db must be one session.
 	if _, err := db.ExecContext(ctx, "SET @@dolt_allow_commit_conflicts = 1"); err != nil {
 		return 0, fmt.Errorf("set dolt_allow_commit_conflicts: %w", err)

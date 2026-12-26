@@ -2,8 +2,6 @@ package versioncontrolops
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 
 	"github.com/steveyegge/beads/internal/storage/issueops"
 )
@@ -41,49 +39,4 @@ func GuardedRecomputeAllBlockedInTx(ctx context.Context, tx issueops.DBTX) (int6
 		return 0, err
 	}
 	return issueops.RecomputeAllIsBlockedInTx(ctx, tx)
-}
-
-// BlockedRecomputeConn is a connection the whole repair can run on end to end:
-// it can open the repair's own SQL transaction, and it can issue the
-// DOLT_ADD/DOLT_COMMIT that must follow that transaction's commit (Dolt's
-// stored procedures cannot run inside an explicit transaction). Both *sql.DB
-// and *sql.Conn satisfy it.
-type BlockedRecomputeConn interface {
-	DBConn
-	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
-}
-
-// RecomputeAllBlockedOnConn runs the whole full is_blocked repair on conn and
-// returns the number of rows it corrected: guard + recompute inside one
-// transaction, then — only when something actually changed — stage `issues`
-// alone and commit under BlockedRecomputeCommitMsg.
-//
-// author may be empty, which omits --author and lets the server attribute the
-// commit to the connected session. That is the right default for the
-// proxied-server plane, whose every other commit (uow.Tx.Commit) is likewise
-// unauthored; a store that has a configured committer identity passes it.
-//
-// The returned count is meaningful even alongside a non-nil error from the
-// staging step: the rows WERE corrected in the working set, only the history
-// entry failed, and a caller that reported 0 there would be lying about the
-// database it is looking at.
-func RecomputeAllBlockedOnConn(ctx context.Context, conn BlockedRecomputeConn, author string) (int64, error) {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("begin is_blocked recompute: %w", err)
-	}
-	changed, err := GuardedRecomputeAllBlockedInTx(ctx, tx)
-	if err != nil {
-		_ = tx.Rollback()
-		return 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit is_blocked recompute: %w", err)
-	}
-	if changed > 0 {
-		if err := StageAndCommit(ctx, conn, BlockedRecomputeStagedTables(), BlockedRecomputeCommitMsg, author); err != nil {
-			return changed, err
-		}
-	}
-	return changed, nil
 }

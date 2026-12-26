@@ -512,17 +512,6 @@ func toFloat64(v interface{}) (float64, bool) {
 	}
 }
 
-// IsDoltNothingToCommit returns true if the error is the benign
-// "nothing to commit" Dolt message.
-func IsDoltNothingToCommit(err error) bool {
-	if err == nil {
-		return false
-	}
-	s := strings.ToLower(err.Error())
-	return strings.Contains(s, "nothing to commit") ||
-		(strings.Contains(s, "no changes") && strings.Contains(s, "commit"))
-}
-
 // ReadConfigPrefix reads and normalizes issue_prefix from the config table.
 func ReadConfigPrefix(ctx context.Context, tx DBTX) (string, error) {
 	var configPrefix string

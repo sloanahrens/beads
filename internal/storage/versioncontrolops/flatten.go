@@ -70,20 +70,3 @@ func Flatten(ctx context.Context, conn DBConn) error {
 
 	return nil
 }
-
-// FlattenDryRun returns the commit count and initial hash without modifying anything.
-func FlattenDryRun(ctx context.Context, conn DBConn) (commitCount int, initialHash string, err error) {
-	if err = conn.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM dolt_log",
-	).Scan(&commitCount); err != nil {
-		err = fmt.Errorf("count commits: %w", err)
-		return
-	}
-	if err = conn.QueryRowContext(ctx,
-		"SELECT commit_hash FROM dolt_log ORDER BY date ASC LIMIT 1",
-	).Scan(&initialHash); err != nil {
-		err = fmt.Errorf("find initial commit: %w", err)
-		return
-	}
-	return
-}

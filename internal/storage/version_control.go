@@ -136,7 +136,7 @@ type StrategicMerger interface {
 // resolving them with an explicit "ours"/"theirs" strategy instead of
 // aborting for the operator to resolve with the raw dolt CLI. Implemented by
 // the embedded store, whose Pull path funnels through a single choke point
-// (versioncontrolops.MergeAndSettle) that a strategy passes through cleanly.
+// (versioncontrolops.MergeAndSettleWithStrategy) that a strategy passes through cleanly.
 // Server-mode DoltStore's pull routes through several transports (including
 // shelling out to the dolt CLI for git-protocol/credentialed/cloud-auth
 // remotes) with materially different conflict semantics per route, so it does

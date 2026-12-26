@@ -25,19 +25,19 @@ const memoryConfigKeyPrefix = kvkeys.MemoryConfigKeyPrefix
 // This file holds the merge-settlement machinery shared by server-mode
 // DoltStore (which drives it inside an explicit *sql.Tx) and the embedded
 // store's pull path (which drives it on a pinned autocommit connection via
-// MergeAndSettle): auto-resolving the conflict classes that are safe without
+// MergeAndSettleWithStrategy): auto-resolving the conflict classes that are safe without
 // operator input (GH#2466 metadata, #4259 audit-only dependency edges,
 // bd-6dnrw.29 schema_migrations vintage rows, GH#2474 convergent kv.memory.*
 // config rows) and repairing FK cascade
 // violations (bd-6dnrw.4). All functions take a DBConn, which *sql.Tx,
 // *sql.Conn, and *sql.DB all satisfy.
 
-// MergeAndSettle merges ref into the current branch and settles the result:
-// safe conflict classes are auto-resolved, FK cascade violations are
-// repaired, and anything needing the operator aborts the merge. It is the
-// autocommit-mode equivalent of server-mode pullWithAutoResolve and is used
-// by the embedded pull path (bd-6dnrw.40), where Dolt stored procedures
-// cannot run inside an explicit SQL transaction.
+// MergeAndSettleWithStrategy merges ref into the current branch and settles
+// the result: safe conflict classes are auto-resolved, FK cascade violations
+// are repaired, and anything needing the operator aborts the merge. It is the
+// autocommit-mode equivalent of server-mode pullWithAutoResolve and is used by
+// the embedded pull path (bd-6dnrw.40), where Dolt stored procedures cannot run
+// inside an explicit SQL transaction.
 //
 // db must be a single session (a pinned *sql.Conn, or a *sql.DB used
 // sequentially whose pool holds one connection): the session flags set here
@@ -45,17 +45,13 @@ const memoryConfigKeyPrefix = kvkeys.MemoryConfigKeyPrefix
 // let a conflicted or FK-violating merge land in the working set instead of
 // rolling back, so the settle pass can repair it; SettleMerge's gates ensure
 // nothing unrepaired survives without an error.
-func MergeAndSettle(ctx context.Context, db DBConn, ref string) error {
-	return MergeAndSettleWithStrategy(ctx, db, ref, "")
-}
-
-// MergeAndSettleWithStrategy is MergeAndSettle with an operator escape hatch
-// (#4992 part 2): a conflict TryAutoResolveMergeConflicts declines is, when
-// strategy is non-empty, resolved with strategy ("ours" or "theirs") instead
-// of aborting the merge for the operator. strategy == "" is exactly
-// MergeAndSettle's behavior (a declined conflict aborts with
-// MergeConflictsError). Used by the embedded pull path's `--strategy` flag;
-// see SettleMerge for the resolution logic.
+//
+// strategy is an operator escape hatch (#4992 part 2): a conflict
+// TryAutoResolveMergeConflicts declines is, when strategy is non-empty,
+// resolved with strategy ("ours" or "theirs") instead of aborting the merge for
+// the operator. strategy == "" aborts a declined conflict with
+// MergeConflictsError. Used by the embedded pull path's `--strategy` flag; see
+// SettleMerge for the resolution logic.
 func MergeAndSettleWithStrategy(ctx context.Context, db DBConn, ref, strategy string) error {
 	// Capture pre-merge cleanliness before anything runs: abortMerge's
 	// hard-reset fallback is only safe when nothing uncommitted predates
@@ -114,14 +110,14 @@ func (e *MergeConflictsError) Unwrap() error { return e.MergeErr }
 var ErrPullBehindFastForwardable = errors.New("pull merged nothing but the local branch is behind a fast-forwardable remote tip")
 
 // SettleMerge finishes a merge that ran on db with the session flags
-// MergeAndSettle sets: it auto-resolves the safe conflict classes, repairs FK
-// cascade violations (bd-6dnrw.4), and leaves the settled working set in
-// place — or aborts the merge when anything needs the operator. mergeErr is
-// the merge statement's own error; it is surfaced whenever nothing was
+// MergeAndSettleWithStrategy sets: it auto-resolves the safe conflict classes,
+// repairs FK cascade violations (bd-6dnrw.4), and leaves the settled working
+// set in place — or aborts the merge when anything needs the operator. mergeErr
+// is the merge statement's own error; it is surfaced whenever nothing was
 // resolved or repaired. preMergeClean reports whether the working set was
 // clean before the merge ran; it gates abortMerge's hard-reset fallback.
-// strategy is the #4992 operator escape hatch: "" preserves the exact
-// MergeAndSettle behavior below (a declined conflict aborts with
+// strategy is the #4992 operator escape hatch: "" keeps the
+// MergeAndSettleWithStrategy behavior below (a declined conflict aborts with
 // MergeConflictsError); "ours" or "theirs" resolves whatever the auto-resolver
 // declined with that strategy instead of aborting. The decision logic mirrors
 // server-mode settleMergeInTx exactly; the abort stands in for that path's
@@ -246,7 +242,7 @@ func SettleMerge(ctx context.Context, db DBConn, mergeErr error, preMergeClean b
 // a strategy-resolved merge can never silently commit a violated working set.
 //
 // db must be a single session (a pinned *sql.Conn, or a *sql.DB used
-// sequentially whose pool holds one connection) — see MergeAndSettle for why:
+// sequentially whose pool holds one connection) — see MergeAndSettleWithStrategy for why:
 // the conflict-tolerance flags set here are session state and must be visible
 // to the DOLT_MERGE and to every resolve/repair/commit statement that
 // follows. author formats "Name <email>"; strategy must be "ours" or
@@ -262,7 +258,7 @@ func MergeWithStrategy(ctx context.Context, db DBConn, ref, author, strategy str
 
 	// Capture pre-merge cleanliness before anything runs: abortMerge's
 	// hard-reset fallback is only safe when nothing uncommitted predates the
-	// merge (bd-578h9.2), same as MergeAndSettle.
+	// merge (bd-578h9.2), same as MergeAndSettleWithStrategy.
 	preMergeClean := workingSetClean(ctx, db)
 
 	if _, err := db.ExecContext(ctx, "SET @@dolt_allow_commit_conflicts = 1"); err != nil {
