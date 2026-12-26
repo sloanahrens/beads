@@ -22,13 +22,14 @@ import (
 // fresh-init self-heal test of the proxied provider (merged #5042; that
 // provider and its test have since been removed) to initSchemaOnDBWithRetryAndGateOwnership.
 //
-// The shape of the failure: New's openServerConnection proves this open
-// created the fresh target database (bare CREATE DATABASE succeeds), but the
-// first migration attempt dies mid-pass — simulated here by a per-step fault
-// hook that dirties a table right after migration 0001 commits and then
+// The shape of the failure: the open proves it created the fresh target
+// database (bare CREATE DATABASE succeeds, as openServerConnection does), but
+// the first migration attempt dies mid-pass — simulated here by a per-step
+// fault hook that dirties a table right after migration 0001 commits and then
 // fails with a retryable error, the same shape as a session dying between a
-// step's SQL and its per-step Dolt commit. The outer retry
-// (initSchemaOnDBWithRetryAndGateOwnership) re-runs MigrateUpWithLock; its
+// step's SQL and its per-step Dolt commit. The retry re-runs MigrateUpWithLock
+// (here a second direct call; in production the outer loop in
+// initSchemaOnDBWithRetryAndGateOwnership); its
 // #4566 dirty-table guard would normally treat that leftover debris as
 // pre-existing dirty user data and fail the open permanently — unless the
 // fresh-bootstrap ownership signal threaded from openServerConnection arms
@@ -38,12 +39,6 @@ func TestFreshBootstrapHealSelfHealsAfterMidPassFailure(t *testing.T) {
 	skipIfNoDolt(t)
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
-
-	tmpDir, err := os.MkdirTemp("", "dolt-fresh-heal-*")
-	if err != nil {
-		t.Fatalf("create temp dir: %v", err)
-	}
-	t.Cleanup(func() { os.RemoveAll(tmpDir) })
 
 	dbName := uniqueTestDBName(t)
 
@@ -68,28 +63,45 @@ func TestFreshBootstrapHealSelfHealsAfterMidPassFailure(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	cfg := &Config{
-		Path:            tmpDir,
-		CommitterName:   "test",
-		CommitterEmail:  "test@example.com",
-		Database:        dbName,
-		MaxOpenConns:    1,
-		CreateIfMissing: true, // fresh database: this open must win the create race
+	// A bare CREATE DATABASE on a pinned session, as openServerConnection does
+	// for a database it creates, then the capability captured on that session.
+	initDB, err := sql.Open("mysql", doltutil.ServerDSN{Host: "127.0.0.1", Port: testServerPort, User: "root"}.String())
+	if err != nil {
+		t.Fatalf("open init connection: %v", err)
+	}
+	defer initDB.Close()
+	conn, err := initDB.Conn(ctx)
+	if err != nil {
+		t.Fatalf("pin connection: %v", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "CREATE DATABASE `"+dbName+"`"); err != nil {
+		t.Fatalf("create fresh database: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, "USE `"+dbName+"`"); err != nil {
+		t.Fatalf("select fresh database: %v", err)
+	}
+	endpoint := serverEndpointIdentity(&Config{ServerHost: "127.0.0.1", ServerPort: testServerPort})
+	capability, err := schema.CaptureFreshBootstrapHealCapability(ctx, conn, endpoint, dbName)
+	if err != nil {
+		t.Fatalf("capture fresh-bootstrap capability: %v", err)
 	}
 
-	store, err := New(ctx, cfg)
-	if err != nil {
-		t.Fatalf("New must converge after a mid-pass transient failure on a database it created, "+
-			"not trip the #4566 guard on its own bootstrap debris: %v", err)
+	// Migration path, no baseline: the first pass dies after migration 0001
+	// commits, leaving debris; the second must discard it and converge.
+	if _, err := schema.MigrateUpWithLock(ctx, conn, dbName, schema.WithFreshBootstrapHeal(capability, endpoint)); err == nil {
+		t.Fatal("first migration pass succeeded; want the injected mid-pass failure")
 	}
-	t.Cleanup(func() { store.Close() })
+	if _, err := schema.MigrateUpWithLock(ctx, conn, dbName, schema.WithFreshBootstrapHeal(capability, endpoint)); err != nil {
+		t.Fatalf("second migration pass must converge, not trip the #4566 guard on its own bootstrap debris: %v", err)
+	}
 
 	if !fired {
 		t.Fatal("fault hook never fired; test no longer exercises the mid-pass failure path")
 	}
 
 	var debrisCols int
-	if err := store.db.QueryRowContext(ctx,
+	if err := conn.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'issues' AND column_name = 'bd_freshheal_debris'",
 	).Scan(&debrisCols); err != nil {
 		t.Fatalf("count debris column: %v", err)
@@ -99,7 +111,7 @@ func TestFreshBootstrapHealSelfHealsAfterMidPassFailure(t *testing.T) {
 	}
 
 	var version int
-	if err := store.db.QueryRowContext(ctx,
+	if err := conn.QueryRowContext(ctx,
 		"SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
 	).Scan(&version); err != nil {
 		t.Fatalf("read schema version: %v", err)
@@ -109,7 +121,7 @@ func TestFreshBootstrapHealSelfHealsAfterMidPassFailure(t *testing.T) {
 	}
 
 	var dirtyIssues int
-	if err := store.db.QueryRowContext(ctx,
+	if err := conn.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM dolt_status WHERE table_name = 'issues'",
 	).Scan(&dirtyIssues); err != nil {
 		t.Fatalf("count dirty issues rows: %v", err)
