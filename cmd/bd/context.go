@@ -61,12 +61,6 @@ func initCommandContext() {
 	cmdCtx = &CommandContext{}
 }
 
-// GetCommandContext returns the current CommandContext.
-// Returns nil if called before initialization (e.g., during init() or help).
-func GetCommandContext() *CommandContext {
-	return cmdCtx
-}
-
 // resetCommandContext clears the CommandContext for testing.
 // This ensures tests that manipulate globals directly work correctly.
 // Only call this in tests, never in production code.
@@ -116,36 +110,12 @@ func getActor() string {
 	return cmdCtx.Actor
 }
 
-// setActor updates the actor name in the CommandContext.
-func setActor(a string) {
-	if cmdCtx != nil {
-		cmdCtx.Actor = a
-	}
-	actor = a
-}
-
 // isJSONOutput returns true if JSON output mode is enabled.
 func isJSONOutput() bool {
 	if shouldUseGlobals() {
 		return jsonOutput
 	}
 	return cmdCtx.JSONOutput
-}
-
-// setJSONOutput updates the JSON output flag.
-func setJSONOutput(j bool) {
-	if cmdCtx != nil {
-		cmdCtx.JSONOutput = j
-	}
-	jsonOutput = j
-}
-
-// getDBPath returns the database path.
-func getDBPath() string {
-	if shouldUseGlobals() {
-		return dbPath
-	}
-	return cmdCtx.DBPath
 }
 
 // setDBPath updates the database path.
@@ -181,38 +151,6 @@ func setRootContext(ctx context.Context, cancel context.CancelFunc) {
 	rootCancel = cancel
 }
 
-// getHookRunner returns the hook runner instance.
-func getHookRunner() *hooks.Runner {
-	if shouldUseGlobals() {
-		return hookRunner
-	}
-	return cmdCtx.HookRunner
-}
-
-// setHookRunner updates the hook runner.
-func setHookRunner(h *hooks.Runner) {
-	if cmdCtx != nil {
-		cmdCtx.HookRunner = h
-	}
-	hookRunner = h
-}
-
-// isReadonlyMode returns true if read-only mode is enabled.
-func isReadonlyMode() bool {
-	if shouldUseGlobals() {
-		return readonlyMode
-	}
-	return cmdCtx.ReadonlyMode
-}
-
-// getLockTimeout returns the SQLite lock timeout.
-func getLockTimeout() time.Duration {
-	if shouldUseGlobals() {
-		return lockTimeout
-	}
-	return cmdCtx.LockTimeout
-}
-
 // lockStore acquires the store mutex for thread-safe access.
 func lockStore() {
 	storeMutex.Lock()
@@ -233,14 +171,6 @@ func setStoreActive(active bool) {
 	storeActive = active
 }
 
-// isVerbose returns true if verbose mode is enabled.
-func isVerbose() bool {
-	if shouldUseGlobals() {
-		return verboseFlag
-	}
-	return cmdCtx.Verbose
-}
-
 // isQuiet returns true if quiet mode is enabled.
 func isQuiet() bool {
 	if shouldUseGlobals() {
@@ -255,94 +185,6 @@ func isSandboxMode() bool {
 		return sandboxMode
 	}
 	return cmdCtx.SandboxMode
-}
-
-// setSandboxMode updates the sandbox mode flag.
-func setSandboxMode(sm bool) {
-	if cmdCtx != nil {
-		cmdCtx.SandboxMode = sm
-	}
-	sandboxMode = sm
-}
-
-// isVersionUpgradeDetected returns true if a version upgrade was detected.
-func isVersionUpgradeDetected() bool {
-	if shouldUseGlobals() {
-		return versionUpgradeDetected
-	}
-	return cmdCtx.VersionUpgradeDetected
-}
-
-// setVersionUpgradeDetected updates the version upgrade detected flag.
-func setVersionUpgradeDetected(detected bool) {
-	if cmdCtx != nil {
-		cmdCtx.VersionUpgradeDetected = detected
-	}
-	versionUpgradeDetected = detected
-}
-
-// getPreviousVersion returns the previous bd version.
-func getPreviousVersion() string {
-	if shouldUseGlobals() {
-		return previousVersion
-	}
-	return cmdCtx.PreviousVersion
-}
-
-// setPreviousVersion updates the previous version.
-func setPreviousVersion(v string) {
-	if cmdCtx != nil {
-		cmdCtx.PreviousVersion = v
-	}
-	previousVersion = v
-}
-
-// isUpgradeAcknowledged returns true if the upgrade notification was shown.
-func isUpgradeAcknowledged() bool {
-	if shouldUseGlobals() {
-		return upgradeAcknowledged
-	}
-	return cmdCtx.UpgradeAcknowledged
-}
-
-// setUpgradeAcknowledged updates the upgrade acknowledged flag.
-func setUpgradeAcknowledged(ack bool) {
-	if cmdCtx != nil {
-		cmdCtx.UpgradeAcknowledged = ack
-	}
-	upgradeAcknowledged = ack
-}
-
-// getProfileFile returns the CPU profile file handle.
-func getProfileFile() *os.File {
-	if shouldUseGlobals() {
-		return profileFile
-	}
-	return cmdCtx.ProfileFile
-}
-
-// setProfileFile updates the CPU profile file handle.
-func setProfileFile(f *os.File) {
-	if cmdCtx != nil {
-		cmdCtx.ProfileFile = f
-	}
-	profileFile = f
-}
-
-// getTraceFile returns the trace file handle.
-func getTraceFile() *os.File {
-	if shouldUseGlobals() {
-		return traceFile
-	}
-	return cmdCtx.TraceFile
-}
-
-// setTraceFile updates the trace file handle.
-func setTraceFile(f *os.File) {
-	if cmdCtx != nil {
-		cmdCtx.TraceFile = f
-	}
-	traceFile = f
 }
 
 // syncCommandContext copies all legacy global values to the CommandContext.
