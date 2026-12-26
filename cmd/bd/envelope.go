@@ -154,15 +154,6 @@ func handleNotFoundRespectJSON(format string, args ...any) error {
 	return HandleErrorRespectJSON(format, args...)
 }
 
-// handleClassified is handleClassifiedRespectJSON for call sites that use
-// HandleError (text on stderr even under --json) outside machine mode.
-func handleClassified(err error) error {
-	if machineModeActive() {
-		return &cliError{Kind: errorKindOf(err), Message: err.Error()}
-	}
-	return HandleError("%v", err)
-}
-
 // errorKindOf classifies an error returned by a store or resolver.
 func errorKindOf(err error) errorKind {
 	var ce *cliError

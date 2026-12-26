@@ -915,15 +915,6 @@ func init() {
 	rootCmd.AddCommand(createCmd)
 }
 
-// formatTimeForRPC converts a *time.Time to RFC3339 string for RPC calls.
-// Returns empty string if t is nil, to distinguish "not set" from "set to zero".
-func formatTimeForRPC(t *time.Time) string {
-	if t == nil {
-		return ""
-	}
-	return t.Format(time.RFC3339)
-}
-
 // openDryRunTargetStore opens the store a `create --dry-run --repo <other>`
 // resolves --parent against. It is read-only on BOTH paths and must stay that
 // way: newDoltStoreFromConfig runs schema initialization on whatever it opens

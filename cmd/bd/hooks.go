@@ -1804,17 +1804,6 @@ func runPrepareCommitMsgHook(args []string) int {
 // Hook Helper Functions
 // =============================================================================
 
-// isRebaseInProgress checks if a rebase is in progress.
-func isRebaseInProgress() bool {
-	if _, err := os.Stat(".git/rebase-merge"); err == nil {
-		return true
-	}
-	if _, err := os.Stat(".git/rebase-apply"); err == nil {
-		return true
-	}
-	return false
-}
-
 var hooksRunCmd = &cobra.Command{
 	Use:   "run <hook-name> [args...]",
 	Short: "Execute a git hook (called by thin shims)",
