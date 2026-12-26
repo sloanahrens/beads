@@ -1861,8 +1861,16 @@ func RunBatchApplyReplayMintsANewSetOfRows(t *testing.T, ctx context.Context, fi
 // normalized in place would hand the caller back a request it did not write.
 func RunBatchApplyDoesNotMutateTheCallerRequest(t *testing.T, ctx context.Context, fixture BatchApplyFixture) {
 	t.Helper()
-	spawner := fixture.IssuePrefix + "-snapshot-spawner"
-	batchApplySeedIssue(t, ctx, fixture, spawner, types.StatusOpen)
+	// Seed the spawner through the applier so it carries the store's minted
+	// prefix, matching the created target the edge depends on.
+	seed := batchApplyMust(t, ctx, fixture, publicops.ApplyBatchRequest{
+		Actor: "apply-writer",
+		Items: []publicops.ApplyItem{batchApplyCreate("spawner", batchApplyMintedIssue("snapshot spawner"))},
+	})
+	spawner := seed.Keys["spawner"]
+	if spawner == "" {
+		t.Fatal("the spawner create minted no id")
+	}
 
 	build := func() publicops.ApplyBatchRequest {
 		created := &types.Issue{

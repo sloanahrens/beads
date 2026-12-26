@@ -332,7 +332,7 @@ func TestUpdateIssueIDDependencyTargetCollisionFails(t *testing.T) {
 	// collision row is written by SQL into the external column it names.
 	newID := "other-collision-new"
 	if _, err := store.db.ExecContext(ctx,
-		`INSERT INTO dependencies (issue_id, depends_on_external, type, created_by, metadata) VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO dependencies (id, issue_id, depends_on_external, type, created_by, metadata) VALUES (UUID(), ?, ?, ?, ?, ?)`,
 		source.ID, newID, string(types.DepRelated), "test", `{"target":"external"}`); err != nil {
 		t.Fatalf("failed to seed external dependency: %v", err)
 	}

@@ -21,8 +21,11 @@ import (
 // DOLT_MERGE both succeed — is exercised by
 // TestPullWithAutoResolve_BranchTrackingFallbackSuccess in this file.
 func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
-	store, cleanup := setupTestStore(t)
-	defer cleanup()
+	// setupConcurrentTestStore keeps CREATE PROCEDURE and the pull connection on
+	// one branch; setupTestStore's per-test branch is invisible to the pull's
+	// fresh connection.
+	store, cleanup := setupConcurrentTestStore(t)
+	t.Cleanup(cleanup)
 
 	ctx, cancel := testContext(t)
 	defer cancel()
@@ -37,7 +40,7 @@ func TestPullWithAutoResolve_BranchTrackingFallback(t *testing.T) {
 			SET MESSAGE_TEXT = 'Error 1105: You asked to pull from the remote origin, but did not specify a branch. Because this is not the default configured remote for your current branch, you must specify a branch.';
 		END`
 	if _, err := store.execContext(ctx, createSP); err != nil {
-		t.Skipf("stored procedures with SIGNAL not supported by this Dolt version: %v", err)
+		t.Fatalf("CREATE PROCEDURE inject_tracking_error: %v", err)
 	}
 	defer func() {
 		_, _ = store.execContext(context.Background(), "DROP PROCEDURE IF EXISTS inject_tracking_error")
