@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -48,7 +49,7 @@ func TestRecreateDatabaseEmptyNameSendsNothing(t *testing.T) {
 	if err := recreateDatabase(context.Background(), counted, ""); err == nil {
 		t.Fatal("want error for empty name")
 	}
-	if len(counted.queries) != 0 {
+	if !slices.Equal(counted.queries, []string{}) {
 		t.Fatalf("sent %q, want no statements", counted.queries)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -73,8 +74,12 @@ func TestRecreateDatabaseStepFailureStops(t *testing.T) {
 			if err := recreateDatabase(context.Background(), counted, "bd"); !errors.Is(err, cause) {
 				t.Fatalf("error = %v, want errors.Is of %v", err, cause)
 			}
-			if want := failAt + 1; len(counted.queries) != want {
-				t.Fatalf("sent %q, want only %d statements up to %s", counted.queries, want, failed)
+			var want []string
+			for _, s := range steps[:failAt+1] {
+				want = append(want, s+" `bd`")
+			}
+			if !slices.Equal(counted.queries, want) {
+				t.Fatalf("sent %q, want exactly %q", counted.queries, want)
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {
 				t.Fatalf("expectations: %v", err)
