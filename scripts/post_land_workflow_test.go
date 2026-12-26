@@ -54,6 +54,14 @@ const (
 	// always() is load-bearing: without a status function the runner adds
 	// success(), and a failed head job would skip the tier.
 	postLandSupersededIf = "always() && (needs.head.result != 'success' || needs.head.outputs.superseded != 'true')"
+	// The gate pins the whole script; the integration tier runs it
+	// (TestPostLandHeadScript).
+	postLandHeadScript = `head="$(git ls-remote origin refs/heads/main | cut -f1)" || head=""
+if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+  echo "superseded, not tested: main is at $head"
+  echo "superseded=true" >> "$GITHUB_OUTPUT"
+fi
+`
 )
 
 // postLandWorkflow is the parsed workflow document plus the bytes it came from.
@@ -310,18 +318,21 @@ func postLandHeadFaults(job *yaml.Node) []string {
 	if output != postLandHeadOutput {
 		faults = append(faults, fmt.Sprintf("head output superseded = %s, want %s", output, postLandHeadOutput))
 	}
-	var script string
-	for _, step := range postLandSteps(job) {
-		if postLandScalar(postLandField(step, "id")) == "main" {
-			script = postLandScalar(postLandField(step, "run"))
-		}
-	}
-	for _, want := range []string{"git ls-remote origin refs/heads/main", `|| head=""`, `[ -n "$head" ]`, "GITHUB_SHA", "not tested", "superseded=true"} {
-		if !strings.Contains(script, want) {
-			faults = append(faults, "head step main lacks "+want)
-		}
+	if script := postLandHeadStepScript(job); script != postLandHeadScript {
+		faults = append(faults, "head step main differs from the reviewed script:\n"+script)
 	}
 	return faults
+}
+
+// postLandHeadStepScript returns the run text of the head job's step main, or
+// "<absent>".
+func postLandHeadStepScript(job *yaml.Node) string {
+	for _, step := range postLandSteps(job) {
+		if postLandScalar(postLandField(step, "id")) == "main" {
+			return postLandScalar(postLandField(step, "run"))
+		}
+	}
+	return "<absent>"
 }
 
 // TestPostLandIntegrationFaults breaks a scratch copy of the reviewed text one
@@ -349,7 +360,7 @@ func TestPostLandIntegrationFaults(t *testing.T) {
 			step := postLandSteps(head(r))[1]
 			script := postLandScalar(postLandField(step, "run"))
 			postLandSetScalar(step, "run", strings.Replace(script, `[ -n "$head" ] && `, "", 1))
-		}, "head step main lacks"},
+		}, "head step main differs"},
 		{"check does not wait for head", func(r *yaml.Node) { postLandSetScalar(job(r), "needs", "other") }, "integration needs"},
 		{"wrong name", func(r *yaml.Node) { postLandSetScalar(r, "name", "post-land") }, "name ="},
 		{"group per commit", func(r *yaml.Node) {
