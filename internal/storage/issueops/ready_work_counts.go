@@ -139,7 +139,7 @@ func finishReadyWorkWithCounts(items []*types.IssueWithCounts, filter types.Work
 //
 // The page IDs are chunked into sqlbuild.QueryBatchSize batches so a large page
 // stays within every backend's per-statement placeholder limit (the by-IDs form
-// binds the page up to eight times) without falling back to the quadratic query.
+// binds the page up to twelve times) without falling back to the quadratic query.
 //
 // For limit <= 0 (unbounded) there is no page to push down, so it runs the
 // predicate-form mega-query unchanged.
@@ -161,19 +161,30 @@ func runReadyCountsInTx(ctx context.Context, tx *sql.Tx, tables FilterTables, li
 	if err != nil {
 		return nil, err
 	}
-	if len(pageIDs) == 0 {
+	return readCountsRowsForIDsInTx(ctx, tx, tables, pageIDs, includeWispReverseDeps, hyd)
+}
+
+// readCountsRowsForIDsInTx hydrates counted rows for the given IDs, in the
+// order of ids. The by-IDs form of sqlbuild.SearchCountsSQL is run in chunks
+// of sqlbuild.QueryBatchSize so a large list stays within every backend's
+// per-statement placeholder limit (it binds the list up to twelve times). An
+// empty ids runs no statement. An id with no row is left out. A chunk error is
+// returned immediately.
+//
+//nolint:gosec // G201: SQL is builder-produced; user input rides ? placeholders.
+func readCountsRowsForIDsInTx(ctx context.Context, tx *sql.Tx, tables FilterTables, ids []string, includeWispReverseDeps bool, hyd sqlbuild.CountsHydration) ([]*types.IssueWithCounts, error) {
+	if len(ids) == 0 {
 		return nil, nil
 	}
-
-	// Hydrate the counts for the resolved page, chunking the IN-list. The page
-	// IDs are already distinct, so a per-chunk scan needs no cross-chunk dedup.
-	byID := make(map[string]*types.IssueWithCounts, len(pageIDs))
-	for start := 0; start < len(pageIDs); start += sqlbuild.QueryBatchSize {
+	// The page IDs are already distinct, so a per-chunk scan needs no
+	// cross-chunk dedup.
+	byID := make(map[string]*types.IssueWithCounts, len(ids))
+	for start := 0; start < len(ids); start += sqlbuild.QueryBatchSize {
 		end := start + sqlbuild.QueryBatchSize
-		if end > len(pageIDs) {
-			end = len(pageIDs)
+		if end > len(ids) {
+			end = len(ids)
 		}
-		countsSQL, idArgs := sqlbuild.SearchCountsSQL(tables, pageIDs[start:end], "", "", "", includeWispReverseDeps, hyd)
+		countsSQL, idArgs := sqlbuild.SearchCountsSQL(tables, ids[start:end], "", "", "", includeWispReverseDeps, hyd)
 		rows, scanErr := scanCountsRowsInTx(ctx, tx, tables.Main, countsSQL, idArgs, hyd)
 		if scanErr != nil {
 			return nil, scanErr
@@ -185,10 +196,10 @@ func runReadyCountsInTx(ctx context.Context, tx *sql.Tx, tables FilterTables, li
 		}
 	}
 
-	// Restore the ready order the ID query already computed so the result stays
-	// identical to the unbounded mega-query's ORDER BY … LIMIT.
-	ordered := make([]*types.IssueWithCounts, 0, len(pageIDs))
-	for _, id := range pageIDs {
+	// Restore the caller's order (the ready order the ID query computed) so the
+	// result stays identical to the unbounded mega-query's ORDER BY … LIMIT.
+	ordered := make([]*types.IssueWithCounts, 0, len(ids))
+	for _, id := range ids {
 		if r, ok := byID[id]; ok {
 			ordered = append(ordered, r)
 		}
