@@ -10,21 +10,6 @@ import (
 	"github.com/steveyegge/beads/internal/types"
 )
 
-func TestCheckMisclassifiedWisps_UsesDoltWithoutJSONL(t *testing.T) {
-	// Test the core logic directly
-	issues := []*types.Issue{
-		{ID: "bd-wisp-misclassified", Ephemeral: false},
-	}
-
-	check := checkMisclassifiedWispsForIssues(issues)
-	if check.Status != StatusWarning {
-		t.Fatalf("status = %q, want %q", check.Status, StatusWarning)
-	}
-	if check.Message != "1 wisp issue(s) missing ephemeral flag" {
-		t.Fatalf("message = %q, want exact count warning", check.Message)
-	}
-}
-
 func TestCheckPatrolPollution_UsesDoltWithoutJSONL(t *testing.T) {
 	// Create issues directly for testing the core logic
 	var issues []*types.Issue

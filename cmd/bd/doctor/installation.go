@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/steveyegge/beads/cmd/bd/doctor/fix"
 	"github.com/steveyegge/beads/internal/configfile"
 	"github.com/steveyegge/beads/internal/git"
 	"github.com/steveyegge/beads/internal/storage/dolt"
@@ -240,9 +239,4 @@ func CheckUntrackedBeadsFiles(path string) DoctorCheck {
 		Detail:  "These files should be committed to propagate changes to other clones",
 		Fix:     "Run 'bd doctor --fix' to stage and commit untracked files, or manually: git add .beads/*.jsonl && git commit",
 	}
-}
-
-// FixPermissions fixes file permission issues in the .beads directory
-func FixPermissions(path string) error {
-	return fix.Permissions(path)
 }

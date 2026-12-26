@@ -3,7 +3,6 @@ package doctor
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -103,15 +102,4 @@ func CheckPendingMigrations(path string) DoctorCheck {
 		Fix:      strings.Join(fixes, "\n"),
 		Category: CategoryMaintenance,
 	}
-}
-
-// hasGitRemote checks if the repository has a git remote
-func hasGitRemote(repoPath string) bool {
-	cmd := exec.Command("git", "remote")
-	cmd.Dir = repoPath
-	output, err := cmd.Output()
-	if err != nil {
-		return false
-	}
-	return len(strings.TrimSpace(string(output))) > 0
 }
