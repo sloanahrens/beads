@@ -31,7 +31,7 @@ These flags apply to all commands:
       --mem-profile string        Write heap profile to FILE on exit (also respects BEADS_MEM_PROFILE)
       --no-color                  Disable color output (also: NO_COLOR=1 or CLICOLOR=0)
   -q, --quiet                     Suppress non-essential output (errors only)
-      --readonly                  Read-only mode: block write operations (for worker sandboxes)
+      --readonly                  Read-only mode: block write operations (for worker sandboxes); an empty .gate.lock file may still be created
       --sandbox                   Sandbox mode: disables Dolt auto-push
   -v, --verbose                   Enable verbose/debug output
 ```
