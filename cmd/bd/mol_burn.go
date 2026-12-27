@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -28,6 +29,7 @@ The burn operation differs based on molecule phase:
 
 CAUTION: This is a destructive operation. The molecule's data will be
 permanently lost. If you want to preserve a summary, use 'bd mol squash'.
+With --json, pass --force to delete or --dry-run to preview.
 
 Example:
   bd mol burn bd-abc123              # Delete molecule with no trace
@@ -62,6 +64,9 @@ func runMolBurn(cmd *cobra.Command, args []string) error {
 	if yes, _ := cmd.Flags().GetBool("yes"); yes {
 		force = true
 	}
+	if err := molBurnRefusal(jsonOutput, dryRun, force); err != nil {
+		return HandleErrorRespectJSON("%v", err)
+	}
 
 	ctx := rootCtx
 
@@ -74,6 +79,16 @@ func runMolBurn(cmd *cobra.Command, args []string) error {
 	}
 
 	return burnMultipleMolecules(ctx, args, dryRun, force)
+}
+
+// molBurnRefusal returns the refusal for JSON output without a preview or
+// confirmation override. The interactive prompt cannot run under --json, so
+// --json alone would delete permanently without asking.
+func molBurnRefusal(json, dryRun, force bool) error {
+	if json && !dryRun && !force {
+		return errors.New("mol burn deletes permanently with no digest; with --json pass --force to delete or --dry-run to preview")
+	}
+	return nil
 }
 
 func burnSingleMolecule(ctx context.Context, moleculeID string, dryRun, force bool) error {
