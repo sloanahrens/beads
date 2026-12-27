@@ -5411,6 +5411,7 @@ The burn operation differs based on molecule phase:
 
 CAUTION: This is a destructive operation. The molecule's data will be
 permanently lost. If you want to preserve a summary, use 'bd mol squash'.
+With --json, pass --force to delete or --dry-run to preview.
 
 Example:
   bd mol burn bd-abc123              # Delete molecule with no trace
