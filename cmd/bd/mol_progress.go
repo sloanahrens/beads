@@ -114,7 +114,7 @@ func findInProgressMoleculeIDs(ctx context.Context, s molReader, agent string) [
 	for i, issue := range inProgressIssues {
 		issueIDs[i] = issue.ID
 	}
-	moleculeRoots := findParentMolecules(ctx, s, issueIDs)
+	moleculeRoots := bestEffortParentMolecules(ctx, s, issueIDs)
 
 	seen := make(map[string]bool)
 	var moleculeIDs []string

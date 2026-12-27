@@ -157,7 +157,7 @@ func findGateReadyMolecules(ctx context.Context, s molReader) ([]*GatedMolecule,
 			hookedIDs[i] = issue.ID
 			hookedMolecules[issue.ID] = true // Mark hooked issue itself
 		}
-		hookedRoots := findParentMolecules(ctx, s, hookedIDs)
+		hookedRoots := bestEffortParentMolecules(ctx, s, hookedIDs)
 		for _, molID := range hookedRoots {
 			hookedMolecules[molID] = true
 		}
@@ -186,7 +186,7 @@ func findGateReadyMolecules(ctx context.Context, s molReader) ([]*GatedMolecule,
 	}
 
 	// Batch-find molecule roots for all ready dependents
-	depMolRoots := findParentMolecules(ctx, s, readyDepIDs)
+	depMolRoots := bestEffortParentMolecules(ctx, s, readyDepIDs)
 
 	moleculeMap := make(map[string]*GatedMolecule)
 	for _, gd := range readyDependents {

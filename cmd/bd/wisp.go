@@ -915,42 +915,10 @@ func runWispPurgeClosed(ctx context.Context, dryRun bool, force bool, excludeTyp
 	// (GH#4394). Roots are resolved with the shared parent/molecule walk
 	// (findParentMolecules) so a wisp with no molecule parent, and a wisp
 	// whose molecule is itself closed, remain purgeable.
-	openMoleculeCount := 0
-	if len(closedIssues) > 0 {
-		candidateIDs := make([]string, len(closedIssues))
-		for i, issue := range closedIssues {
-			candidateIDs[i] = issue.ID
-		}
-		roots := findParentMolecules(ctx, store, candidateIDs)
-		if len(roots) > 0 {
-			rootIDs := make([]string, 0, len(roots))
-			seenRoot := make(map[string]bool, len(roots))
-			for _, rootID := range roots {
-				if !seenRoot[rootID] {
-					seenRoot[rootID] = true
-					rootIDs = append(rootIDs, rootID)
-				}
-			}
-			rootIssues, err := store.GetIssuesByIDs(ctx, rootIDs)
-			if err != nil {
-				return HandleError("reading parent molecules for wisp purge: %v", err)
-			}
-			openRoots := make(map[string]bool, len(rootIssues))
-			for _, root := range rootIssues {
-				if root.Status != types.StatusClosed {
-					openRoots[root.ID] = true
-				}
-			}
-			kept := make([]*types.Issue, 0, len(closedIssues))
-			for _, issue := range closedIssues {
-				if rootID, ok := roots[issue.ID]; ok && openRoots[rootID] {
-					openMoleculeCount++
-					continue
-				}
-				kept = append(kept, issue)
-			}
-			closedIssues = kept
-		}
+	// A failed read aborts before anything is previewed or deleted (be-1msj).
+	closedIssues, openMoleculeCount, err := filterOpenMoleculeSteps(ctx, store, closedIssues)
+	if err != nil {
+		return HandleError("filtering steps of open molecules for wisp purge: %v", err)
 	}
 	if openMoleculeCount > 0 && !jsonOutput {
 		fmt.Printf("Skipping %d step(s) of open molecules (protected from cleanup)\n", openMoleculeCount)
@@ -1009,6 +977,48 @@ func runWispPurgeClosed(ctx context.Context, dryRun bool, force bool, excludeTyp
 		fmt.Printf("\nHint: Run 'bd gc' to reclaim disk space\n")
 	}
 	return nil
+}
+
+// filterOpenMoleculeSteps removes closed wisps that are finished steps of an
+// open molecule, returning the remaining purge candidates and the protected
+// count. A failed dependency or parent read returns an error and no
+// candidates, never "no molecule" (be-1msj).
+func filterOpenMoleculeSteps(ctx context.Context, r molReader, closedIssues []*types.Issue) ([]*types.Issue, int, error) {
+	candidateIDs := make([]string, len(closedIssues))
+	for i, issue := range closedIssues {
+		candidateIDs[i] = issue.ID
+	}
+	roots, err := findParentMolecules(ctx, r, candidateIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(roots) == 0 {
+		return closedIssues, 0, nil
+	}
+	rootIDs := make([]string, 0, len(roots))
+	for _, rootID := range roots {
+		rootIDs = append(rootIDs, rootID)
+	}
+	rootIssues, err := r.GetIssuesByIDs(ctx, rootIDs)
+	if err != nil {
+		return nil, 0, fmt.Errorf("reading parent molecules: %w", err)
+	}
+	openRoots := make(map[string]bool, len(rootIssues))
+	for _, root := range rootIssues {
+		if root.Status != types.StatusClosed {
+			openRoots[root.ID] = true
+		}
+	}
+	kept := make([]*types.Issue, 0, len(closedIssues))
+	openMoleculeCount := 0
+	for _, issue := range closedIssues {
+		if rootID, ok := roots[issue.ID]; ok && openRoots[rootID] {
+			openMoleculeCount++
+			continue
+		}
+		kept = append(kept, issue)
+	}
+	return kept, openMoleculeCount, nil
 }
 
 func init() {

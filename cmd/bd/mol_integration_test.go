@@ -1382,7 +1382,10 @@ func TestFindParentMoleculesBatch(t *testing.T) {
 	}
 
 	// Batch-find molecule roots for all issues at once
-	roots := findParentMolecules(ctx, s, []string{grandchild.ID, child.ID, root.ID, orphan.ID})
+	roots, err := findParentMolecules(ctx, s, []string{grandchild.ID, child.ID, root.ID, orphan.ID})
+	if err != nil {
+		t.Fatalf("findParentMolecules: %v", err)
+	}
 
 	if got := roots[grandchild.ID]; got != root.ID {
 		t.Errorf("findParentMolecules[grandchild] = %q, want %q", got, root.ID)
@@ -1398,8 +1401,8 @@ func TestFindParentMoleculesBatch(t *testing.T) {
 	}
 
 	// Empty input should return nil
-	if result := findParentMolecules(ctx, s, nil); result != nil {
-		t.Errorf("findParentMolecules(nil) = %v, want nil", result)
+	if result, err := findParentMolecules(ctx, s, nil); err != nil || result != nil {
+		t.Errorf("findParentMolecules(nil) = %v, %v; want nil, nil", result, err)
 	}
 }
 
@@ -1475,7 +1478,10 @@ func TestFindParentMolecule_RootShapes(t *testing.T) {
 			}
 
 			wantBatch := map[string]string{child.ID: wantSingle}
-			gotBatch := findParentMolecules(ctx, s, []string{child.ID})
+			gotBatch, err := findParentMolecules(ctx, s, []string{child.ID})
+			if err != nil {
+				t.Fatalf("findParentMolecules: %v", err)
+			}
 			if got := gotBatch[child.ID]; got != wantBatch[child.ID] {
 				t.Errorf("findParentMolecules(child) = %q, want %q", got, wantBatch[child.ID])
 			}

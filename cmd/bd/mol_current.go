@@ -254,7 +254,7 @@ func findInProgressMolecules(ctx context.Context, s molReader, agent string) []*
 	for i, issue := range inProgressIssues {
 		issueIDs[i] = issue.ID
 	}
-	moleculeRoots := findParentMolecules(ctx, s, issueIDs)
+	moleculeRoots := bestEffortParentMolecules(ctx, s, issueIDs)
 
 	moleculeMap := make(map[string]*MoleculeProgress)
 	for _, issue := range inProgressIssues {
@@ -369,15 +369,16 @@ func findHookedMolecules(ctx context.Context, s molReader, agent string) []*Mole
 
 // findParentMolecules batch-finds the root molecule for multiple issue IDs.
 // Returns a map of issueID → moleculeRootID for issues that belong to a molecule.
-// Issues not part of a molecule are omitted from the result.
+// Issues not part of a molecule are omitted from the result. A failed
+// dependency or root read is returned as an error, never an empty map.
 //
 // This replaces the previous N+1 pattern where findParentMolecule was called
 // in a loop, issuing GetDependencyRecords + GetIssue per level per issue.
 // Instead, this walks parent-child chains level-by-level using batch queries,
 // reducing O(N * depth) round-trips to O(depth). (bd-hn4q)
-func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) map[string]string {
+func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) (map[string]string, error) {
 	if len(issueIDs) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	// rootOf accumulates: startID -> rootID for chains that terminated
@@ -404,7 +405,7 @@ func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) ma
 		// Batch fetch parent-child deps for all current ancestors
 		allDeps, err := s.GetDependencyRecordsForIssues(ctx, toCheck)
 		if err != nil {
-			return nil
+			return nil, fmt.Errorf("reading parent dependencies: %w", err)
 		}
 
 		// Build parent lookup: childID -> parentID
@@ -447,7 +448,7 @@ func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) ma
 
 	rootIssues, err := s.GetIssuesByIDs(ctx, rootIDs)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("reading parent molecules: %w", err)
 	}
 
 	isMolecule := make(map[string]bool, len(rootIssues))
@@ -476,14 +477,23 @@ func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) ma
 		}
 	}
 
-	return result
+	return result, nil
+}
+
+// bestEffortParentMolecules is for display and best-effort callers: a failed
+// read is treated as "no molecule"; destructive callers call findParentMolecules.
+func bestEffortParentMolecules(ctx context.Context, s molReader, issueIDs []string) map[string]string {
+	roots, err := findParentMolecules(ctx, s, issueIDs)
+	if err != nil {
+		return nil
+	}
+	return roots
 }
 
 // findParentMolecule walks up the parent-child chain to find the root molecule
 // for a single issue. Returns "" if the issue is not part of a molecule.
 func findParentMolecule(ctx context.Context, s molReader, issueID string) string {
-	roots := findParentMolecules(ctx, s, []string{issueID})
-	return roots[issueID]
+	return bestEffortParentMolecules(ctx, s, []string{issueID})[issueID]
 }
 
 // sortStepsByDependencyOrder sorts steps by their dependency order
