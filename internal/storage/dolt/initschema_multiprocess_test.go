@@ -19,7 +19,6 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/steveyegge/beads/internal/doltserver"
 	"github.com/steveyegge/beads/internal/storage/doltutil"
-	"github.com/steveyegge/beads/internal/testutil"
 	"github.com/steveyegge/beads/internal/testutil/integration"
 	"golang.org/x/sync/errgroup"
 )
@@ -98,9 +97,7 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
 
-	if testServerPort == 0 {
-		testutil.SkipOrFailUnavailable(t, "no Dolt test server available")
-	}
+	port := isolatedDoltPort(t)
 
 	modRoot := integration.ModuleRoot(t)
 	diag := integration.NewDiagnostics(t, ".")
@@ -115,7 +112,7 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 
 	// Create a fresh database.
 	dbName := uniqueTestDBName(t)
-	initDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: testServerPort, User: "root"}.String()
+	initDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: port, User: "root"}.String()
 	initDB, err := sql.Open("mysql", initDSN)
 	if err != nil {
 		t.Fatalf("open init connection: %v", err)
@@ -131,7 +128,7 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 
 	// Spawn N subprocesses.
 	const numProcs = 8
-	portStr := strconv.Itoa(testServerPort)
+	portStr := strconv.Itoa(port)
 
 	var successCount atomic.Int32
 	// Each subprocess writes only its own slot. No sibling is cancelled on
@@ -207,7 +204,7 @@ func TestMultiProcessSchemaInit(t *testing.T) {
 	t.Logf("All %d subprocesses completed successfully", numProcs)
 
 	// Verify schema integrity.
-	verifyDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: testServerPort, User: "root", Database: dbName}.String()
+	verifyDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: port, User: "root", Database: dbName}.String()
 	verifyDB, err := sql.Open("mysql", verifyDSN)
 	if err != nil {
 		t.Fatalf("open verify connection: %v", err)

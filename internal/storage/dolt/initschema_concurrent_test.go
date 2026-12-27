@@ -25,16 +25,14 @@ func TestConcurrentInitSchema(t *testing.T) {
 	acquireAllTestSlots()
 	t.Cleanup(releaseAllTestSlots)
 
-	if testServerPort == 0 {
-		testutil.SkipOrFailUnavailable(t, "no Dolt test server available")
-	}
+	port := isolatedDoltPort(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	// Create a fresh database that has never been initialized.
 	dbName := uniqueTestDBName(t)
-	initDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: testServerPort, User: "root"}.String()
+	initDSN := doltutil.ServerDSN{Host: "127.0.0.1", Port: port, User: "root"}.String()
 	initDB, err := sql.Open("mysql", initDSN)
 	if err != nil {
 		t.Fatalf("open init connection: %v", err)
@@ -48,7 +46,7 @@ func TestConcurrentInitSchema(t *testing.T) {
 	// Open N independent sql.DB pools pointing at the fresh database.
 	// Each simulates a separate bd process connecting simultaneously.
 	const numConcurrent = 20
-	dsn := doltutil.ServerDSN{Host: "127.0.0.1", Port: testServerPort, User: "root", Database: dbName}.String()
+	dsn := doltutil.ServerDSN{Host: "127.0.0.1", Port: port, User: "root", Database: dbName}.String()
 
 	tmpDir, err := os.MkdirTemp("", "dolt-concurrent-init-*")
 	if err != nil {

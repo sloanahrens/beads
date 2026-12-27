@@ -258,6 +258,7 @@ func TestBaselineBuildParity(t *testing.T) {
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
 
+	port := isolatedDoltPort(t)
 	ctx, cancel := testContext(t)
 	defer cancel()
 
@@ -267,7 +268,7 @@ func TestBaselineBuildParity(t *testing.T) {
 			CommitterName:   "test",
 			CommitterEmail:  "test@example.com",
 			ServerHost:      "127.0.0.1",
-			ServerPort:      testServerPort,
+			ServerPort:      port,
 			Database:        name,
 			CreateIfMissing: true,
 		})
@@ -285,7 +286,7 @@ func TestBaselineBuildParity(t *testing.T) {
 
 	baselineStore := newStore(uniqueTestDBName(t))
 	migrationName := uniqueTestDBName(t)
-	createTestDatabase(t, testServerPort, migrationName)
+	createTestDatabase(t, port, migrationName)
 	migrationStore := newStore(migrationName)
 
 	commitCount := func(db *sql.DB, condition string) int {
