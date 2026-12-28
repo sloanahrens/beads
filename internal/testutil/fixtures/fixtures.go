@@ -8,7 +8,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/steveyegge/beads/internal/storage/dolt"
@@ -259,10 +258,12 @@ func generateFromJSONL(ctx context.Context, store *dolt.DoltStore, tempDir strin
 		return fmt.Errorf("failed to get all issues: %w", err)
 	}
 
-	for _, issue := range allIssues {
-		if err := store.DeleteIssue(ctx, issue.ID); err != nil {
-			return fmt.Errorf("failed to delete issue %s: %w", issue.ID, err)
-		}
+	ids := make([]string, len(allIssues))
+	for i, issue := range allIssues {
+		ids[i] = issue.ID
+	}
+	if _, err := store.DeleteIssues(ctx, ids, false, true, false); err != nil {
+		return fmt.Errorf("failed to delete issues: %w", err)
 	}
 
 	// Import from JSONL
@@ -340,47 +341,47 @@ func importFromJSONL(ctx context.Context, store *dolt.DoltStore, path string) er
 		issues = append(issues, &issue)
 	}
 
-	// Import issues directly using storage interface
-	// Step 1: Create all issues first (without dependencies/labels)
-	type savedMetadata struct {
-		deps   []*types.Dependency
-		labels []string
-	}
-	metadata := make(map[string]savedMetadata)
+	// Take the dependencies off the issues; labels stay for CreateIssues.
+	edges := takeImportEdges(issues)
 
+	ranges, err := planChunks(len(issues), fixtureChunkSize)
+	if err != nil {
+		return fmt.Errorf("failed to plan issue chunks: %w", err)
+	}
+	created := 0
+	for index, r := range ranges {
+		chunk := issues[r[0]:r[1]]
+		start := time.Now()
+		if err := store.CreateIssues(ctx, chunk, "fixture"); err != nil {
+			return chunkCreateError(index, len(chunk), created, time.Since(start), err)
+		}
+		created += len(chunk)
+	}
+
+	if len(edges) == 0 {
+		return nil
+	}
+	editor, err := store.DependencyEditor()
+	if err != nil {
+		return fmt.Errorf("failed to open dependency editor: %w", err)
+	}
+	if _, err := editor.AddDependencies(ctx, issueops.AddDependenciesRequest{Actor: "fixture", Edges: edges}); err != nil {
+		return fmt.Errorf("failed to add dependencies: %w", err)
+	}
+	return nil
+}
+
+// takeImportEdges removes the dependencies from issues, in issue order, as
+// edges between the real issue IDs the JSONL carries, and leaves the labels.
+func takeImportEdges(issues []*types.Issue) []issueops.DependencyEdge {
+	var edges []issueops.DependencyEdge
 	for _, issue := range issues {
-		// Save dependencies and labels for later
-		metadata[issue.ID] = savedMetadata{
-			deps:   issue.Dependencies,
-			labels: issue.Labels,
+		for _, dep := range issue.Dependencies {
+			edges = append(edges, issueops.DependencyEdge{IssueID: dep.IssueID, DependsOnID: dep.DependsOnID, Type: dep.Type})
 		}
 		issue.Dependencies = nil
-		issue.Labels = nil
-
-		if err := store.CreateIssue(ctx, issue, "fixture"); err != nil {
-			return fmt.Errorf("failed to create issue %s: %w", issue.ID, err)
-		}
 	}
-
-	// Step 2: Add all dependencies (now that all issues exist)
-	for issueID, meta := range metadata {
-		for _, dep := range meta.deps {
-			if err := store.AddDependency(ctx, dep, "fixture"); err != nil {
-				// Ignore duplicate and cycle errors
-				if !strings.Contains(err.Error(), "already exists") &&
-					!strings.Contains(err.Error(), "cycle") {
-					return fmt.Errorf("failed to add dependency for %s: %w", issueID, err)
-				}
-			}
-		}
-
-		// Add labels
-		for _, label := range meta.labels {
-			_ = store.AddLabel(ctx, issueID, label, "fixture")
-		}
-	}
-
-	return nil
+	return edges
 }
 
 // splitLines splits a string by newlines

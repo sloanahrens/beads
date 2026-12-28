@@ -389,6 +389,55 @@ func TestPlanWriteStopsOnError(t *testing.T) {
 	}
 }
 
+func TestTakeImportEdges(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		issues     []*types.Issue
+		want       []issueops.DependencyEdge
+		wantLabels [][]string
+	}{
+		{
+			name:       "no dependencies",
+			issues:     []*types.Issue{{ID: "bd-1", Labels: []string{"api"}}},
+			wantLabels: [][]string{{"api"}},
+		},
+		{
+			name: "issue order, types, labels kept, dependencies cleared",
+			issues: []*types.Issue{
+				{ID: "bd-1", Labels: []string{"api", "backend"}, Dependencies: []*types.Dependency{
+					{IssueID: "bd-1", DependsOnID: "bd-3", Type: types.DepParentChild},
+					{IssueID: "bd-1", DependsOnID: "bd-2", Type: types.DepBlocks},
+				}},
+				{ID: "bd-2", Labels: []string{"ux"}},
+				{ID: "bd-3", Dependencies: []*types.Dependency{
+					{IssueID: "bd-3", DependsOnID: "bd-1", Type: types.DepBlocks},
+				}},
+			},
+			want: []issueops.DependencyEdge{
+				{IssueID: "bd-1", DependsOnID: "bd-3", Type: types.DepParentChild},
+				{IssueID: "bd-1", DependsOnID: "bd-2", Type: types.DepBlocks},
+				{IssueID: "bd-3", DependsOnID: "bd-1", Type: types.DepBlocks},
+			},
+			wantLabels: [][]string{{"api", "backend"}, {"ux"}, nil},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := takeImportEdges(tt.issues)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("edges = %v, want %v", got, tt.want)
+			}
+			for i, issue := range tt.issues {
+				if len(issue.Dependencies) != 0 || !reflect.DeepEqual(issue.Labels, tt.wantLabels[i]) {
+					t.Errorf("issue %d deps %v labels %v, want none and %v", i, issue.Dependencies, issue.Labels, tt.wantLabels[i])
+				}
+			}
+		})
+	}
+}
+
 func TestPlanBlockGraphRefusesSelfDuplicateAndCycle(t *testing.T) {
 	g := newBlockGraph()
 	tests := []struct {
