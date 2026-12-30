@@ -52,8 +52,7 @@ func (r *issueSQLRepositoryImpl) getReadyWorkIDPage(ctx context.Context, filter 
 
 	sortOrder := buildReadyWorkOrder(filter.SortPolicy)
 	// The window keeps the +1 overfetch for hasMore, honors Offset when Limit
-	// is 0 (the hand-rolled guard here used to drop the offset entirely in that
-	// case, bd-6dnrw.44 P3) and carries the defensive cap.
+	// is 0 and carries the defensive cap.
 	window := readyWindowForFilter(filter)
 
 	//nolint:gosec // G201: subqueries built from hardcoded fragments and ? placeholders.

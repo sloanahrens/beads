@@ -48,7 +48,7 @@ type CloseOpenChildrenError = issueops.CloseOpenChildrenError
 // by a different actor. Releasing another actor's claim requires the force
 // escape hatch (bd unclaim --force), reserved for admin/reaper use.
 //
-// It is an ALIAS of issueops.ErrNotOwner, which now declares it: a refusal the
+// It is an ALIAS of issueops.ErrNotOwner: a refusal the
 // public Releaser role raises has to be classifiable by a caller that cannot
 // import this package. The identity is preserved, so every errors.Is site in
 // the tree keeps matching the same value.
@@ -80,7 +80,7 @@ var ErrCommitIndeterminate = errors.New("write commit result indeterminate")
 // consumer still agree character for character.
 //
 // One refusal deliberately omits the " by <assignee>" tail: an OPEN issue held
-// by someone else answers with holder-steering copy instead (wy-yuclk), so its
+// by someone else answers with holder-steering copy instead, so its
 // assignee is recovered from the typed field rather than the prose.
 const (
 	ClaimedByFragment          = " by "
@@ -381,7 +381,7 @@ type Storage interface {
 	// CloseIssueChecked closes an issue, but refuses with ErrCloseOpenChildren
 	// when it has open parent-child dependents, or ErrCloseBlocked when it has a
 	// live direct blocker (an open blocks/waits-for/
-	// conditional-blocks edge) unless opts.Force is set — the historical
+	// conditional-blocks edge) unless opts.Force is set — the
 	// `bd close` guard. A bare is_blocked=1 with no live direct blocker (a purely
 	// transitive parent-child block, or a stale column) is not refused. The
 	// blocked-check and the close run in ONE transaction, so the guard is atomic
@@ -493,10 +493,10 @@ type Storage interface {
 	// (or unbounded if limit == 0).
 	CountEvents(ctx context.Context, issueID string, limit int) (int64, error)
 
-	// Streaming iterators (be-jaavsb / be-yinl4d).
+	// Streaming iterators.
 	//
 	// IterDependentsWithMetadata streams dependents (issues that depend on
-	// issueID) with the relationship metadata attached. Replaces the slice
+	// issueID) with the relationship metadata attached. Avoids the slice
 	// path for bd show --json --include-dependents on hub beads.
 	IterDependentsWithMetadata(ctx context.Context, issueID string) (Iter[types.IssueWithDependencyMetadata], error)
 	// IterIssueComments streams comments on an issue, ordered by created_at.
@@ -593,7 +593,7 @@ type UpdateIssueOptions struct {
 	ExpectedVersion *int64
 
 	// ExpectedAssignee and ExpectedStatus are semantic-field compare-and-swap
-	// guards (bd-wsqvw, `bd update --if-assignee/--if-status`): when non-nil,
+	// guards (`bd update --if-assignee/--if-status`): when non-nil,
 	// the update proceeds only if the issue's current assignee/status equals
 	// the expected value, else it refuses atomically with
 	// ErrAssigneeMismatch/ErrStatusMismatch naming the actual state. A non-nil
@@ -725,7 +725,7 @@ type Flattener interface {
 // RemoteRefPruner manages the cached remote-tracking refs that anchor Dolt
 // history. After a squash (Flatten/Compact) those refs still point at the
 // pre-squash chain, making the follow-up GC a silent no-op on any workspace
-// that has ever pushed or fetched (bd-agctw) — callers must prune them before
+// that has ever pushed or fetched — callers must prune them before
 // GC. Pruning only touches the local cache; the next push/fetch re-creates
 // the refs at the new tip. Tags anchor history the same way but are
 // user-created, so they are listed for warning rather than deleted.
@@ -767,9 +767,8 @@ type StateHasher interface {
 // fmt and nothing else, so it cannot name anything in this package; this
 // package can name it. Declaring the canon down there and aliasing up here is
 // what makes the leaf a leaf. And because a Go alias is the SAME TYPE, every
-// existing implementation, every errors.As site and every caller compiles
-// unchanged across the move — which is why the journal became a role without a
-// line of behavior changing.
+// implementation, every errors.As site and every caller compiles
+// unchanged.
 //
 // The two interfaces BELOW these aliases stay declared here on purpose. They
 // are the operator's half of the plane — retention and per-instance activation
@@ -877,8 +876,8 @@ type BackupStore interface {
 // THAT IDENTITY IS THIS INTERFACE'S WHOLE CONTRACT. issueops.ReadyCounter
 // states it for every backend, and the store-backed body behind ReadyCounter()
 // (internal/workapi/storereadycounter) is this method plus the shared filter
-// builder. `bd ready`'s "Showing X of N" reaches it that way on both routes; it
-// no longer type-asserts for the capability itself, so a store that cannot
+// builder. `bd ready`'s "Showing X of N" reaches it that way on both routes, so
+// a store that cannot
 // answer fails to compile rather than falling back to an unbounded query.
 type ReadyWorkCounter interface {
 	CountReadyWork(ctx context.Context, filter types.WorkFilter) (int, error)
@@ -971,8 +970,8 @@ type Transaction interface {
 	// "" when none does. It sees the transaction's own uncommitted dependency
 	// writes, which must already include the edges. Lets bulk paths that add
 	// edges run one merged whole-graph check before commit and roll back instead
-	// of committing cycles (bd-6dnrw.8); pre-existing
-	// cycles not using any of the new edges never block (bd-578h9.9).
+	// of committing cycles; pre-existing
+	// cycles not using any of the new edges never block.
 	CycleThroughEdges(ctx context.Context, edges [][2]string) (string, error)
 
 	// Label operations
@@ -1020,7 +1019,7 @@ type Transaction interface {
 	// subject to the two-session wisp caveat on the server backend. Note it merges
 	// committed wisps into the buckets while the transaction's SearchIssues reads
 	// the issues table only, so their totals need not agree when committed wisps
-	// exist — a pre-existing count-vs-search wisp-scoping asymmetry, not a tear.
+	// exist — a count-vs-search wisp-scoping asymmetry, not a tear.
 	CountIssuesByGroup(ctx context.Context, filter types.IssueFilter, groupBy string) (map[string]int, error)
 
 	// GetDependentRecords returns the raw inbound dependency rows whose target is
@@ -1076,8 +1075,7 @@ type DependencyAddOptions struct {
 	// SkipCycleCheck bypasses the recursive pre-insert cycle check. Callers
 	// that set it MUST run Transaction.CycleThroughEdges before commit and fail
 	// on new blocks/conditional-blocks/parent-child cycles (waits-for is excluded) — skipping the per-edge check trades
-	// per-edge cost for one whole-graph check, never graph integrity
-	// (bd-6dnrw.8).
+	// per-edge cost for one whole-graph check, never graph integrity.
 	SkipCycleCheck bool
 	// EmitEvent records a dependency_added history event on the source's event
 	// table for a genuine new edge. Only the explicit dependency verbs set it;

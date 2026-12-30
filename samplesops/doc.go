@@ -21,7 +21,7 @@
 // notice. The size cap is on the bytes given, not on any normalized form.
 //
 // KINDS ARE OPAQUE STRINGS. The first ones gastown uses are deepseek_balance,
-// claude_plan and usage_record (operator ruling 2026-11-11), but the plane
+// claude_plan and usage_record, but the plane
 // deliberately does not enumerate them: bd validates the shape of a kind and
 // leaves its vocabulary to the producer. A registry here would make every new
 // producer a bd release.

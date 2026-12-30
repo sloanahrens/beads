@@ -238,7 +238,7 @@ func (s *DoltStore) closeWispChecked(ctx context.Context, id string, actor strin
 // wisp_child_counters is keyed on parent_id (a wisp can be a parent whose
 // children hold the counter row); the other three are keyed on issue_id.
 // Some deployed stores enforce this via FK ON DELETE CASCADE and some do not
-// (be-zdqyl: the migration adding those FKs was never promoted out of
+// (the migration adding those FKs was never promoted out of
 // migrations/ignored/), so the delete paths below must not rely on the
 // database to do it for them.
 var wispAuxCascadeTables = []struct{ table, column string }{
@@ -326,11 +326,7 @@ func (s *DoltStore) deleteWisp(ctx context.Context, id string) error {
 // deleteWispBatch permanently removes multiple wisps using one transaction per
 // batch of 200. Committing per-batch keeps each transaction short enough to
 // complete within Dolt's writeTimeout (10 s), preventing i/o timeout errors
-// when GC-ing hundreds of wisps at once (ff-tqm).
-//
-// Previously the entire set was wrapped in one mega-transaction; at 631 wisps
-// the commit exceeded the driver write timeout and failed with
-// "read tcp …: i/o timeout".
+// when GC-ing hundreds of wisps at once.
 //
 // Partial cleanup is acceptable: if one batch fails the earlier batches are
 // already committed and the next GC run will handle the remainder.

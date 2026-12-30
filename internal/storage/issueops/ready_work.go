@@ -54,8 +54,8 @@ func buildReadyWorkPredicates(ctx context.Context, tx DBTX, filter types.WorkFil
 		inputs.DeferredChildIDs = deferredChildIDs
 	}
 	// Parent filtering: return all transitive descendants of parentID.
-	// GH#3396: previously was a one-hop subquery against dependencies, so
-	// grandchildren were silently dropped despite the help text and
+	// A one-hop subquery against dependencies would silently drop
+	// grandchildren despite the help text and
 	// WorkFilter.ParentID godoc both promising "descendants (recursive)".
 	if filter.ParentID != nil {
 		descendantIDs, descErr := GetDescendantIDsInTx(ctx, tx, *filter.ParentID, 0)
@@ -147,7 +147,7 @@ func GetReadyWorkInTx(
 }
 
 func mergeReadyWisps(ordered []*types.Issue, wisps []*types.Issue, filter types.WorkFilter) []*types.Issue {
-	// Prefer the canonical wisp record when an ID exists in both tables (be-iabdi).
+	// Prefer the canonical wisp record when an ID exists in both tables.
 	wispByID := make(map[string]*types.Issue, len(wisps))
 	for _, w := range wisps {
 		wispByID[w.ID] = w
@@ -323,12 +323,12 @@ func readyWorkWispIssueFilter(filter types.WorkFilter) types.IssueFilter {
 		Pinned:         &pinnedFalse,
 		MetadataFields: filter.MetadataFields,
 		HasMetadataKey: filter.HasMetadataKey,
-		// be-x42v.4 follow-up (review SHOULD-FIX 8): without this,
-		// getReadyWispsInTx's unbounded (Limit<=0) branch called
-		// searchTableInTxT with MaxRows=0, so EffectiveSearchLimit emitted
+		// Without this,
+		// getReadyWispsInTx's unbounded (Limit<=0) branch calls
+		// searchTableInTxT with MaxRows=0, so EffectiveSearchLimit emits
 		// no SQL LIMIT at all — the entire wisps table matching the
-		// predicate was scanned and hydrated before GetReadyWorkInTx's
-		// post-merge EnforceMaxRowsCap ever ran. Propagating the cap here
+		// predicate is scanned and hydrated before GetReadyWorkInTx's
+		// post-merge EnforceMaxRowsCap runs. Propagating the cap here
 		// lets EffectiveSearchLimit bound that query to cap+1 up front.
 		MaxRows:       filter.MaxRows,
 		MaxRowsSource: filter.MaxRowsSource,
@@ -568,7 +568,7 @@ func getChildrenOfDeferredParentsInTx(ctx context.Context, tx DBTX) ([]string, e
 				// This FROM names two tables at once, so the gate has to key on
 				// which one the driver reports missing. The wisp plane is the
 				// only half a database may legitimately lack; keyed on the error
-				// class alone, the tolerance written for it also excused a
+				// class alone, the tolerance for the wisp plane also excuses a
 				// missing dependencies or issues on the same leg.
 				if optionalBlockedTable(depTable) && dberrors.IsMissingTable(err, depTable) {
 					break

@@ -247,7 +247,6 @@ func addIssueCommentInTx(ctx context.Context, tx *sql.Tx, issueID, author, text 
 		commentTable = "wisp_comments"
 	}
 
-	// Verify issue exists.
 	var exists bool
 	if err := tx.QueryRowContext(ctx, fmt.Sprintf(
 		`SELECT EXISTS(SELECT 1 FROM %s WHERE id = ?)`, issueTable), issueID).Scan(&exists); err != nil {

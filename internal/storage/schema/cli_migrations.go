@@ -26,15 +26,8 @@ package schema
 // TestAllMigrationsSQLUsesDirectDDLForKnownCLIIncompatibilities — which need
 // no Dolt binary at all — are the guard that survives a CLI version bump.
 //
-// The measurement that check stands in for: run AllMigrationsSQL() through
-// each CLI and diff information_schema. On 2026-08-21, with 0060's and 0065's
-// overrides both in place, dolt 2.1.8, 2.2.0 (the pinned CLI) and 2.3.1 agree
-// on all 504 snapshot lines including the wisp_ tables the parity oracle
-// excludes — so no prepared statement the bundle still carries changes its
-// committed schema. Before that, 2.3.1 landed three extra columns (0060's
-// storage_class, gastownhall/beads#5903) and one extra widening (0065's
-// wisp_comments.text). cli_prepared_ddl.go is what keeps a new migration from
-// re-opening that gap.
+// cli_prepared_ddl.go is what keeps a new migration from re-opening a bundle
+// that disagrees with the runtime committed schema.
 //
 // Every override below is written for the fresh bundle, where the whole main
 // series has run in order. A caller replaying the substitution over a drifted
@@ -120,9 +113,8 @@ func cliCompatibleMigrationSQL(name, sqlText string) string {
 		// Direct DDL for the same reason as 0060: the source migration's
 		// PREPARE guard (INFORMATION_SCHEMA probe) makes it idempotent on
 		// upgraded databases, and the 2.2.x CLI no-ops the prepared ALTER
-		// (measured 2026-08-20: AllMigrationsSQL() through dolt 2.2.0 lands
-		// bd_events_journal WITHOUT actor; 2.3.1 — and 2.2.3, which already
-		// carries the #11345 fix — land it; CI pins 2.2.0). The table
+		// (on the 2.2.x CLI AllMigrationsSQL() lands bd_events_journal
+		// WITHOUT actor; 2.3.1 lands it; CI pins 2.2.0). The table
 		// itself is always present here: 0064's prepared RENAME executes on
 		// 2.2.0 (same measurement), so a fresh bundle always needs the column.
 		return cliMigration0066AddEventsJournalActor
@@ -136,7 +128,7 @@ func cliCompatibleMigrationSQL(name, sqlText string) string {
 //
 // AllMigrationsSQL() always satisfies that presumption — the main series
 // creates every wisp table on its way past — so the bundle route is
-// unaffected. A replay over a drifted database is not: #4695/#4176 is the
+// unaffected. A replay over a drifted database is not: the
 // shape where the main cursor arrives at-latest with the wisp tables never
 // synced (they are dolt_ignored, so a clone can simply not have them), and
 // 0047's repair recreates only wisps and wisp_dependencies. On that database

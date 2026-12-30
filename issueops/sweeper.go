@@ -59,7 +59,7 @@ type SweepRequest struct {
 	// It is one half of the DURABLE TIER'S SAFETY GATE: a SweepDurable request
 	// with neither ClosedBefore nor IDPattern set is ErrValidation, never an
 	// unfiltered mass delete. That refusal lives HERE, below every front door,
-	// rather than in the CLI handler that historically owned it. The gate is a
+	// rather than in a CLI handler. The gate is a
 	// safety invariant and not presentation: a second front door — an HTTP
 	// operation, a library embedder — that inherited the capability without
 	// the guard would be one handler away from erasing every closed issue in a
@@ -78,8 +78,8 @@ type SweepRequest struct {
 	// in the tier.
 	//
 	// A MALFORMED PATTERN IS ErrValidation, not a pattern that matches
-	// nothing. Both front doors previously discarded filepath.Match's error,
-	// so `--pattern '['` reported "no beads to prune" — indistinguishable from
+	// nothing. Discarding filepath.Match's error would make `--pattern '['`
+	// report "no beads to prune" — indistinguishable from
 	// a correct pattern over an empty set, on a command whose whole job is to
 	// delete what it matched.
 	//
@@ -239,17 +239,17 @@ type Sweeper interface {
 	//	the set this result describes IS the set it deleted
 	//
 	// A row created, closed, unpinned or cited between the selection and the
-	// deletion cannot change which rows go. The direct CLI route did not have
-	// that property before this role existed — it selected in one transaction
-	// and deleted in another, so a bead closed in the window was reported and
-	// not deleted, and a bead pinned in the window was deleted after being
+	// deletion cannot change which rows go. A two-transaction implementation
+	// does not have that property: it selects in one transaction
+	// and deletes in another, so a bead closed in the window is reported and
+	// not deleted, and a bead pinned in the window is deleted after being
 	// judged unpinned.
 	//
 	// WHAT THAT COSTS, said out loud because it is a real trade and not a free
 	// win: a sweep is ALL OR NOTHING. A sweep large enough to exceed a
 	// backend's write timeout fails whole and deletes nothing, where a
 	// batching implementation would have deleted some of it. That is the
-	// better of the two failures — the partial one previously reported a
+	// better of the two failures — the partial one reports a
 	// deleted count of zero while having deleted rows — but a caller sweeping
 	// a very large set narrows the request rather than expecting progress.
 	//

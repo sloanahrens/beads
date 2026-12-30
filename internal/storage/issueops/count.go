@@ -52,10 +52,10 @@ func CountIssuesInTx(ctx context.Context, tx DBTX, query string, filter types.Is
 	// wisps row), so the two counts don't double-count.
 	//
 	// This count TRUSTS that disjoint-table invariant and no read enforces it:
-	// SearchIssuesInTx used to be described here as the corruption detector, and
-	// it is not one — it collapses a cross-table duplicate to the canonical wisp
-	// row and answers (be-iabdi), as the union seam now does too. So a store
-	// holding one dual-resident id counts it TWICE here while the listing shows
+	// SearchIssuesInTx is not a corruption detector — it collapses a
+	// cross-table duplicate to the canonical wisp row and answers, as the
+	// union seam does too. So a store holding one dual-resident id counts it
+	// TWICE here while the listing shows
 	// it once. `bd doctor`'s Cross-Table Duplicates check is the detector, and
 	// `--check=validate --fix` the repair. (There is no `--check=cross-table`
 	// selector: the four the flag accepts are artifacts, conventions, pollution

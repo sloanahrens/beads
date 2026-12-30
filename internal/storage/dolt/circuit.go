@@ -47,15 +47,14 @@ const (
 
 	// legacyClosedSweepTTL is how long a CLOSED breaker file in the legacy
 	// "/tmp/beads-circuit" directory must sit unmodified before the legacy
-	// sweep removes it. The sweep's original premise — that the directory is
-	// abandoned, with "no live process left to reuse or clean" its files
-	// (GH#4636) — is false wherever os.TempDir() still resolves to /tmp: any
+	// sweep removes it. The directory is NOT abandoned wherever os.TempDir()
+	// still resolves to /tmp: any
 	// TMPDIR-less process (launchd, cron, a bare ssh command) uses the legacy
 	// path as its LIVE directory and rewrites its closed file on every
-	// successful connection. An unconditional remove therefore fought those
-	// writers forever — recreate, delete, log, on every alternation of
-	// TMPDIR-set and TMPDIR-less invocations. A live writer keeps its file's
-	// mtime fresh, so an mtime TTL preserves the GH#4636 cleanup (a genuinely
+	// successful connection. An unconditional remove would fight those
+	// writers forever on every alternation of TMPDIR-set and TMPDIR-less
+	// invocations. A live writer keeps its file's mtime fresh, so an mtime TTL
+	// preserves the cleanup (a genuinely
 	// abandoned file only ages) without the churn. Generous on purpose: a
 	// writer that runs even once a day keeps its state.
 	legacyClosedSweepTTL = 24 * time.Hour
@@ -66,9 +65,8 @@ const (
 	// one is to avoid churn against a live writer, and a live writer touches
 	// its file on every connection. Servers that die without cleaning up
 	// (test suites start Dolt on an ephemeral port per package) never touch
-	// theirs again: 5,170 such files had accumulated by 2026-09-21, and every
-	// store open read and parsed all of them, which under gate disk load
-	// turned a 0.1 s bd startup into 10 s (be-0v4). One hour is far longer
+	// theirs again, and every store open reads and parses each one, so
+	// unswept files pile up and slow every bd startup. One hour is far longer
 	// than any production breaker goes without a connection.
 	liveClosedSweepTTL = time.Hour
 )
@@ -118,7 +116,7 @@ func maybeNewCircuitBreaker(host string, port int, database string) *circuitBrea
 // files. Using a subdirectory avoids scanning all of the temp root (which may
 // contain millions of entries) when cleaning up stale breaker files on
 // startup. Derived from os.TempDir() so it is correct on every platform:
-// hardcoding "/tmp" resolved to C:\tmp on Windows, silently accumulating
+// hardcoding "/tmp" resolves to C:\tmp on Windows, silently accumulating
 // breaker files there forever (GH#4636).
 func circuitBreakerDir() string {
 	return filepath.Join(os.TempDir(), "beads-circuit")
@@ -148,10 +146,9 @@ func newCircuitBreaker(host string, port int, database string) *circuitBreaker {
 	safeHost := sanitize.Replace(host)
 	safeDB := sanitize.Replace(database)
 
-	// Include database in filename when non-empty. This keeps backward
-	// compatibility for callers that don't pass a database name (the old
-	// per-host:port files are still valid and will be cleaned up by
-	// CleanStaleCircuitBreakerFiles).
+	// Include database in filename when non-empty; callers that pass no
+	// database name keep the per-host:port filename, which
+	// CleanStaleCircuitBreakerFiles cleans up too.
 	var filename string
 	if safeDB != "" {
 		filename = fmt.Sprintf("beads-dolt-circuit-%s-%d-%s.json", safeHost, port, safeDB)
@@ -209,8 +206,8 @@ func (cb *circuitBreaker) Allow() bool {
 		}
 		return false
 	case circuitHalfOpen:
-		// Legacy state from older breaker versions — treat as open with
-		// immediate probe since we no longer use half-open passively.
+		// Legacy half-open state: treat as open with an immediate probe,
+		// since half-open is never entered passively.
 		if cb.probe() {
 			state.State = circuitClosed
 			state.Failures = 0
@@ -239,7 +236,7 @@ func (cb *circuitBreaker) Allow() bool {
 // (dial-accepted-but-mute) still counts as reachable. The connection is closed
 // through doltserver.DrainAndCloseProbe, which drains the MySQL handshake
 // first — a bare close sends the dolt sql-server a TCP RST it would interpret
-// as an aborted handshake (gastownhall/beads#4132, #4133).
+// as an aborted handshake.
 func (cb *circuitBreaker) probe() bool {
 	addr := net.JoinHostPort(cb.host, fmt.Sprintf("%d", cb.port))
 	conn, err := serverDial("tcp", addr, serverFirstDialTimeout)
@@ -383,7 +380,7 @@ func (cb *circuitBreaker) writeState(state circuitState) {
 // CleanStaleCircuitBreakerFiles removes stale circuit breaker files.
 // This cleans up leftover files that could poison fresh inits or, in bulk,
 // slow every store open:
-//   - Legacy port-0 files (beads-dolt-circuit-0.json) from before the port-0 fix
+//   - Legacy port-0 files (beads-dolt-circuit-0.json)
 //   - Any breaker file untouched for longer than its directory's closed-sweep
 //     TTL (liveClosedSweepTTL live, legacyClosedSweepTTL legacy) — removed on
 //     the stat alone, whatever its state or validity
@@ -394,11 +391,9 @@ func (cb *circuitBreaker) writeState(state circuitState) {
 func CleanStaleCircuitBreakerFiles() {
 	dir, legacyFile := circuitBreakerPaths()
 
-	// Remove the legacy port-0 file that lived directly in the temp root before
-	// the subdirectory move (GH#2598). Best-effort: remove from the resolved
-	// legacy path and, for real (non-test) runs, from the historical hardcoded
-	// "/tmp" location too (which resolved to C:\tmp on Windows, GH#4636).
-	// Double-remove is harmless when they coincide.
+	// Remove the legacy port-0 file in the temp root and, for real (non-test)
+	// runs, the hardcoded "/tmp" location too (which resolves to C:\tmp on
+	// Windows). Best-effort: double-remove is harmless when they coincide.
 	_ = os.Remove(legacyFile)
 	if os.Getenv(testCircuitBreakerDirEnv) == "" {
 		_ = os.Remove(filepath.Join("/tmp", "beads-dolt-circuit-0.json"))
@@ -411,8 +406,7 @@ func CleanStaleCircuitBreakerFiles() {
 	cleanStaleCircuitBreakerFilesIn(dir, liveClosedSweepTTL)
 
 	// Also sweep the legacy hardcoded "/tmp/beads-circuit" location
-	// (C:\tmp\beads-circuit on Windows) where older builds accumulated files
-	// before the os.TempDir() fix (GH#4636). Unlike the live directory above,
+	// (C:\tmp\beads-circuit on Windows). Unlike the live directory above,
 	// remove *closed* files here too — but only past an mtime TTL: this
 	// directory is NOT fully abandoned. Any TMPDIR-less process (launchd,
 	// cron, a bare ssh command) resolves os.TempDir() to /tmp and uses it as
@@ -448,7 +442,7 @@ func cleanStaleCircuitBreakerFilesIn(dir string, closedTTL time.Duration) {
 	}
 	for _, path := range matches {
 		// Always remove legacy port-0 files — they should never exist
-		// (the port-0 fix prevents creating them, but old ones may linger).
+		// (port 0 never creates them, but old ones may linger).
 		base := filepath.Base(path)
 		if base == "beads-dolt-circuit-0.json" {
 			_ = os.Remove(path)

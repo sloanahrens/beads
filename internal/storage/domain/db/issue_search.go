@@ -18,7 +18,7 @@ import (
 const queryBatchSize = 200
 
 // filterTables aliases the shared table-name config so both stacks build
-// against the same definitions (bd-6dnrw.46).
+// against the same definitions.
 type filterTables = sqlbuild.FilterTables
 
 var (
@@ -133,7 +133,7 @@ func (r *issueSQLRepositoryImpl) searchUnion(ctx context.Context, query string, 
 // order is total and there are no ties for the bound to break arbitrarily.
 //
 // It is empty when the sort has no SQL ORDER BY, and that is not a missed case:
-// a LIMIT on an UNORDERED leg is the bug this exists to remove, one level
+// a LIMIT on an UNORDERED leg would take an arbitrary prefix, one level
 // further down and harder to see.
 func (r *issueSQLRepositoryImpl) buildUnionSubquery(query string, filter types.IssueFilter, tables filterTables, srcTag, legWindow string) (string, []any, error) {
 	plan := buildLabelDrivenSearch(filter, tables)
@@ -188,9 +188,7 @@ func (r *issueSQLRepositoryImpl) fetchIssuesByIDs(ctx context.Context, ids []str
 	// issueLiteProjection does (internal/storage/issueops/search.go). The
 	// uncounted read paths — SearchIssues and the bare GetReadyWork — serve the
 	// text renderings, which print none of the six fields the lite SELECT
-	// drops; before this the lite flag reached this stack only through the
-	// counts mega-query, so a caller that set it on an uncounted request got
-	// correct rows with every body hydrated anyway.
+	// drops, so a caller that sets it on an uncounted request gets lite rows.
 	columns, scan := issueSelectColumns, issueops.ScanIssueFrom
 	if filter.Lite {
 		columns, scan = issueops.IssueSelectColumnsLite, issueops.ScanIssueLiteFrom
@@ -506,12 +504,12 @@ type idSrcPage struct {
 // transaction. Replication can, by merging a durable row into a clone that
 // still holds the wisp.
 //
-// THE WISP COPY IS CANONICAL AND THE READ STILL ANSWERS. This used to be a hard
-// error for the whole query, which made a store with one corrupt id unable to
-// answer any question about the other rows. Three things say that was the wrong
-// verdict. The per-table seam has always resolved it the other way and says why
-// — "hard-erroring breaks every lookup city-wide" (issueops.searchInTx, and the
-// three sibling merges beside it, be-iabdi). `bd doctor` detects the state with
+// THE WISP COPY IS CANONICAL AND THE READ STILL ANSWERS. A hard error for the
+// whole query would make a store with one corrupt id unable to
+// answer any question about the other rows. The per-table seam resolves it the
+// other way and says why
+// — "hard-erroring breaks every lookup city-wide" (issueops.searchInTx).
+// `bd doctor` detects the state with
 // a query of its own rather than by watching reads fail, so nothing is blinded
 // by answering; and its fix removes the stale ISSUES copy, calling the wisps row
 // canonical. And its own check text names the hard failure as the damage:
@@ -522,10 +520,10 @@ type idSrcPage struct {
 // come back one row short of its limit when this fires; that is a corrupt row
 // being withheld, not a paging bug, and the repair is a doctor run.
 //
-// THE DROP REACHES ONLY THE SCANNED WINDOW, which is narrower than "wherever it
-// sits" — the phrase this used to use. Both copies have to be inside the rows
+// THE DROP REACHES ONLY THE SCANNED WINDOW, not "wherever it sits". Both copies
+// have to be inside the rows
 // this query returned for the shadow to be seen at all, and under a bounded
-// search they need not be: legs carry the outer bound now (legWindowSQL), so a
+// search they need not be: legs carry the outer bound (legWindowSQL), so a
 // durable copy inside the window whose wisp twin ranks past it survives the
 // scan and is reported. That is a corrupt store answering approximately, not a
 // second bug; the detector is `bd doctor`, not this loop.
@@ -620,8 +618,7 @@ func reassembleBySrc[T comparable](ordered []idSrcRef, issues, wisps map[string]
 // DISPLAY.
 //
 // It honors sortDesc, as sqlbuild.Less and the per-table seam's
-// sortRowsGoSide now also do for this key (both were once live sibling bugs
-// this comment named; bd-jao3t/bd-69c1a closed them).
+// sortRowsGoSide do for this key.
 func (p *idSrcPage) sortGoSide(sortBy string, sortDesc bool) {
 	if !sqlbuild.IsGoSideSort(sortBy) || len(p.ordered) <= 1 {
 		return
@@ -720,18 +717,18 @@ func orderBySQL(sortBy string, sortDesc bool, prefix string) string {
 //
 // With no cap the engine carries it — LIMIT n OFFSET k — except when there is
 // no LIMIT to hang one on. MySQL has no OFFSET without a LIMIT, and the
-// sentinel this used to render for that shape
-// ("LIMIT 18446744073709551615 OFFSET k") makes the Dolt engine size a result
-// buffer from limit+offset and answer with a recovered "makeslice: cap out of
-// range" out of topRowsIter instead of rows. An unbounded query reads every
-// matching row anyway, so skipping here is the same answer at the same cost.
+// sentinel ("LIMIT 18446744073709551615 OFFSET k") makes the Dolt engine size
+// a result buffer from limit+offset and answer with a recovered "makeslice:
+// cap out of range" out of topRowsIter instead of rows. An unbounded query
+// reads every matching row anyway, so skipping here is the same answer at the
+// same cost.
 //
 // THE CALLERS THAT COMBINE AN OFFSET WITH A CAP are the ones that consume the
 // FILTER as a value and run their own query: proxied `bd list --watch`, with
-// and without --ready, and the proxied hierarchical --parent walk. They used to
-// get the engine's OFFSET and a cap counted on the survivors, which answered a
-// page for the very request `bd list --offset --max-rows` refuses one row of
-// result set earlier. The role that pages — issueops.Reader — hands this seam
+// and without --ready, and the proxied hierarchical --parent walk. A cap
+// counts skipped rows too, so an engine OFFSET with a cap counted on the
+// survivors would answer a page for a request `bd list --offset --max-rows`
+// refuses. The role that pages — issueops.Reader — hands this seam
 // no offset at all; it applies its own in the shared page epilogue for the
 // reason internal/workapi.FinishPageAt gives. The unit-of-work Querier does set
 // one here, and a query request carries no cap, so that is the shape still
@@ -761,10 +758,9 @@ type searchWindow struct {
 //
 // A PAGE BOUND IS ONLY EVER PUSHED UNDER AN ORDER THE QUERY CAN EXPRESS, and
 // that is the whole of what goSideSort changes here. A LIMIT with no ORDER BY
-// does not return the first n rows; it returns n rows. Measured on a two-plane
-// store with ids interleaved across the planes, `--sort id --limit 5` answered
-// with five DURABLE rows and no wisp at all — a page whose order was right, and
-// whose membership silently excluded an entire plane.
+// does not return the first n rows; it returns n rows — on a two-plane store
+// with ids interleaved across the planes that can be a page whose order is
+// right and whose membership silently excludes an entire plane.
 //
 // So a Go-side sort takes the same window internal/workapi.SQLLimit gives the
 // reader role for the same reason: none. The query returns the complete
@@ -775,8 +771,8 @@ type searchWindow struct {
 // order in memory reports ErrTooManyRows instead of scanning the workspace.
 //
 // The cost is stated rather than absorbed: a caller combining `--sort id` with
-// a small limit and NO cap now reads every matching row where it used to read
-// limit+1. It read the wrong ones, and the reader role has always paid this
+// a small limit and NO cap reads every matching row instead of limit+1. The
+// alternative is returning the wrong ones, and the reader role pays this
 // price on the same query.
 func searchWindowFor(limit, offset, maxRows int, maxRowsSource string, goSideSort bool) searchWindow {
 	// The window the cap is sized against is the one the query TOUCHES, so a

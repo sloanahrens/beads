@@ -52,8 +52,7 @@ var issueRowCounter = func(ctx context.Context, db DBConn) (int64, error) {
 
 // emitLargeRigNotice writes the one-line large-rig warning to out when the
 // issues count exceeds largeRigThreshold. An error from the counter is
-// treated as "fresh install / table missing" and suppresses the warning —
-// see be-8ja for the UX rationale.
+// treated as "fresh install / table missing" and suppresses the warning.
 func emitLargeRigNotice(out io.Writer, count int64, err error) {
 	if err != nil || count <= largeRigThreshold {
 		return
@@ -219,11 +218,11 @@ var (
 		dir:         "migrations/ignored",
 		cursorTable: "ignored_schema_migrations",
 		// Created by ignored 0001 (the series' foundation) and required by
-		// the wisp write path. wisp_dependencies is the one gh 5033 reports
-		// missing; wisps is checked too so a partially materialized database
+		// the wisp write path. wisp_dependencies is one reported missing;
+		// wisps is checked too so a partially materialized database
 		// is caught by whichever is absent.
 		sentinelTables: []string{"wisps", "wisp_dependencies"},
-		// A historical ignored-v16 ordinal collision can leave the local
+		// An ignored-v16 ordinal collision can leave the local
 		// leases table present but without the column frozen 0016 adds.
 		sentinelColumns: []schemaSentinelColumn{{table: "leases", column: "granted_node"}},
 	}
@@ -237,15 +236,15 @@ var (
 )
 
 // doltIgnorePatterns is the canonical set of clone-local table patterns every
-// database must carry in dolt_ignore. Four of them are historically seeded as
-// one-shot up.sql side effects of migrations 0019/0028, which never re-execute
+// database must carry in dolt_ignore. Four of them are seeded only as
+// one-shot up.sql side effects of migrations 0019/0028, which do not re-execute
 // once the schema_migrations cursor is at-latest: a database materialized
 // out-of-band (table-by-table copy/rename, dump restore) arrives with the
 // cursor at-latest and misses them permanently, so wisp/local-state churn
 // pollutes dolt_status and feeds the dirty-table migration gates. MigrateUp
 // re-asserts the full set idempotently at the top of every write-mode open.
 var doltIgnorePatterns = []string{
-	// The events journal tables (bd-opisf) are seeded here rather than
+	// The events journal tables are seeded here rather than
 	// version-gated: they have never existed on the versioned plane, so
 	// asserting the pattern before 0064 runs is what keeps the CREATE from
 	// landing as tracked-at-HEAD in the first place.
@@ -272,7 +271,7 @@ var versionGatedDoltIgnorePatterns = []struct {
 	pattern        string
 	minMainVersion int
 }{
-	{"events", 62}, // 0062_events_dolt_ignore (bd-red8u)
+	{"events", 62}, // 0062_events_dolt_ignore
 }
 
 // doltIgnoreSeedCandidates is the pattern set this open should assert: the
@@ -309,8 +308,8 @@ func doltIgnoreSeedCandidates(ctx context.Context, db DBConn) []string {
 //
 // A read failure is not fatal: dolt_ignore does not exist on a never-migrated
 // database (the first INSERT creates it), and that path is privileged by
-// construction. Treat the probe as "nothing present" and let the writes run,
-// which is exactly the pre-read behavior. A partial read (the query succeeds
+// construction. Treat the probe as "nothing present" and let the writes run.
+// A partial read (the query succeeds
 // but iteration fails partway) degrades identically: the half-filled result is
 // discarded so it can never misclassify a registered pattern as missing.
 func missingDoltIgnorePatterns(ctx context.Context, db DBConn, candidates []string) []string {
@@ -394,7 +393,7 @@ func seedDoltIgnorePatterns(ctx context.Context, db DBConn) (bool, error) {
 		}
 		// A RowsAffected error degrades to changed=false for that row: the
 		// seed then stays an uncommitted working-set diff swept up by the
-		// next commit, exactly the pre-scoped-commit behavior.
+		// next commit.
 		if n, raErr := res.RowsAffected(); raErr == nil && n > 0 {
 			changed = true
 		}
@@ -478,7 +477,7 @@ func parseVersion(name string) (int, error) {
 // MigrateUpTo applies main-source migrations up to and including maxVersion,
 // without the dirty-table guards, backfills, rekeys, or ignored-source pass
 // that MigrateUp layers on. It exists so cross-upgrade-boundary tests
-// (bd-6dnrw.16) can reconstruct the schema as it stood at a historical
+// can reconstruct the schema as it stood at a historical
 // release and use it as a Dolt merge ancestor. Production code must use
 // MigrateUp: stopping short of the latest version on a real database leaves
 // it half-upgraded by design.
@@ -515,7 +514,7 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 		}
 		return 0, nil
 	}
-	// be-b23: the unit test tier never pays for migrations (one fsync'd
+	// The unit test tier never pays for migrations (one fsync'd
 	// DOLT_COMMIT per step). Production never sets BD_TEST_TIER.
 	if err := testtier.Refuse("schema migration"); err != nil {
 		return 0, err
@@ -550,9 +549,9 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 		return 0, fmt.Errorf("reading pre-migration status: %w", err)
 	}
 	delete(dirtyBefore, "dolt_ignore")
-	// A previous pass that crashed mid-aux-rekey left its partial UPDATEs
-	// dirty in the working set with the in-progress sentinel still recorded
-	// (bd-578h9.16). Those tables are this pass's own migration state, not
+	// A pass that crashed mid-aux-rekey leaves its partial UPDATEs
+	// dirty in the working set with the in-progress sentinel still recorded.
+	// Those tables are this pass's own migration state, not
 	// pre-existing user writes: dropping them from dirtyBefore exempts them
 	// from the changed-signature guard (the resumed rekey is about to change
 	// them) and lets stageSchemaTables commit them with the rest of the pass.
@@ -577,7 +576,7 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 	// Captured before the main migrations run: the aux re-key uses it to
 	// distinguish the lineage's first rekey-aware migration (run the pass)
 	// from a fresh clone of an already-converged lineage (record the marker
-	// only, bd-578h9.4).
+	// only).
 	mainVersionBefore, err := mainSource.currentVersion(ctx, db)
 	if err != nil {
 		return 0, fmt.Errorf("reading pre-migration schema version: %w", err)
@@ -593,8 +592,8 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 		return applied, fmt.Errorf("backfill custom tables: %w", err)
 	}
 
-	// #4259: rewrite any per-clone-random dependency ids (minted by 0043's
-	// DEFAULT (UUID()) before this fix) to the deterministic key, so independently
+	// Rewrite any per-clone-random dependency ids (minted by 0043's
+	// DEFAULT (UUID())) to the deterministic key, so independently
 	// migrated clones converge to byte-identical, merge-safe dependencies. Runs
 	// here, after the schema migrations (0050 has asserted the canonical schema),
 	// and only on a pass where migration work was needed.
@@ -604,16 +603,15 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 	}
 	backfilled = backfilled || rekeyed
 
-	// bd-6dnrw.2: converge the events/comments/snapshots primary keys that
+	// Converge the events/comments/snapshots primary keys that
 	// migration 0037 randomized per-clone, the same hazard class on the aux
 	// tables. Gated on the clone-local ignored marker (recorded later in this
 	// pass by ignoredSource.migrate) so it runs exactly once per clone instead
 	// of churning synced rows on every later migration pass — and on the
 	// pre-pass main cursor, so fresh clones of converged lineages record the
-	// marker without re-running the rewrite (bd-578h9.4).
-	// ...and the bd-ri8bd sibling: one more pass over the same tables for the
-	// rows minted with random UUIDv7 ids between the initial backfill and the
-	// switch to content-derived ids at insert time. Same machinery, own
+	// marker without re-running the rewrite.
+	// One more pass over the same tables for rows minted with random UUIDv7 ids
+	// before content-derived ids at insert time. Same machinery, own
 	// marker/sentinel/shipped-version gates, one shared cursor read.
 	auxRekeyed, err := rekeyAuxRowIDsAllPasses(ctx, db, mainVersionBefore)
 	if err != nil {
@@ -635,7 +633,7 @@ func MigrateUp(ctx context.Context, db DBConn) (int, error) {
 		// The ignored source also tracks bd-internal state (dolt_ignore'd
 		// tables like ignored_schema_migrations), not expected user data, so
 		// there is no dirty-commit recovery story to support here the way
-		// there is for the main-source guard (#4566 scope).
+		// there is for the main-source guard.
 		return applied, fmt.Errorf("pending ignored schema migrations alter pre-existing dirty tables: %s", strings.Join(touchedIgnoredDirtyTables, ", "))
 	}
 
@@ -679,10 +677,10 @@ func migrationWorkNeeded(ctx context.Context, db DBConn) (bool, error) {
 		return true, nil
 	}
 	// A database already at the latest numbered migration still needs work if it
-	// predates the content_hash column (gastownhall/beads#4259 reporter fix No.2).
+	// predates the content_hash column.
 	// Without this, MigrateUp short-circuits before migrate() runs the idempotent
 	// ALTER, so the recording/detection surface is never installed on exactly the
-	// already-upgraded databases the fix is meant to protect.
+	// already-upgraded databases it needs to protect.
 	hasMainHash, err := mainSource.hasContentHashColumn(ctx, db)
 	if err != nil {
 		return false, err
@@ -1025,7 +1023,7 @@ func (m migrationSource) hasContentHashColumn(ctx context.Context, db DBConn) (b
 }
 
 // ensureContentHashColumn adds the content_hash column to an existing cursor
-// table that predates it (gastownhall/beads#4259 reporter fix No.2: record a
+// table that predates it (record a
 // per-migration content hash so two clones at the same MAX(version) but with
 // divergent migration content are detectable). Fresh tables already have it via
 // bootstrapSQL; this idempotently upgrades older databases without a numbered
@@ -1104,7 +1102,7 @@ func (m migrationSource) currentVersion(ctx context.Context, db DBConn) (int, er
 	// pinned to its pre-statement catalog snapshot, so a bare SELECT against a
 	// not-yet-created cursor table poisons the pooled connection: tables
 	// created afterwards on other connections stay invisible to this one for
-	// the rest of its life in the pool (be-bv7x).
+	// the rest of its life in the pool.
 	cursorExists, err := showTableExists(ctx, db, m.cursorTable)
 	if err != nil {
 		return 0, fmt.Errorf("probing %s existence: %w", m.cursorTable, err)
@@ -1125,8 +1123,8 @@ func (m migrationSource) currentVersion(ctx context.Context, db DBConn) (int, er
 		return 0, nil
 	}
 	// A missing cursor TABLE already meant "nothing applied". A cursor whose
-	// tables are absent means the same thing and was previously believed
-	// (gh 5033, gh 4356): ignored_schema_migrations is itself dolt-ignored and
+	// tables are absent means the same thing: ignored_schema_migrations is itself
+	// dolt-ignored and
 	// clone-local, so a database materialized out of band — table-by-table
 	// copy, dump restore, or a clone that picked up the cursor rows without
 	// the clone-local tables they describe — arrives claiming at-latest with
@@ -1187,16 +1185,15 @@ var sentinelTableExists = showTableExists
 // this probe runs on the store-open path once per migration source for cursor
 // existence (twice per open) plus once per sentinel table, so it is a fixed
 // per-invocation cost for every bd command. An INFORMATION_SCHEMA.TABLES predicate is not pushed
-// down, so Dolt materializes the full table catalog to answer it — measured at
-// ~100 ms/query against the town's shared server, the single most-sampled query
-// in its processlist. SHOW TABLES asks for one database's table list directly
+// down, so Dolt materializes the full table catalog to answer it, while
+// SHOW TABLES asks for one database's table list directly
 // and answers from the catalog snapshot; the same swap (INFORMATION_SCHEMA.
-// COLUMNS -> SHOW COLUMNS) already cut hasContentHashColumn to ~0 ms (see
+// COLUMNS -> SHOW COLUMNS) applies to hasContentHashColumn (see
 // BenchmarkContentHashColumnProbe).
 //
 // It also keeps the always-succeeds property currentVersion relies on: SHOW
 // TABLES on a missing table returns an empty result set, it does not error, so
-// it cannot pin a pooled session to a pre-statement catalog snapshot (be-bv7x).
+// it cannot pin a pooled session to a pre-statement catalog snapshot.
 //
 // table is always a compile-time constant from a migrationSource; the
 // identifier check is belt-and-braces so a future caller cannot splice SQL
@@ -1272,14 +1269,12 @@ var sentinelColumnExists = showColumnExists
 // SHOW COLUMNS, not `SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS`: the
 // INFORMATION_SCHEMA predicate is not pushed down, so Dolt materializes the
 // column catalog to answer it, while SHOW COLUMNS reads one table's schema
-// directly. BenchmarkContentHashColumnProbe measured the same swap at 19-60
-// ms/conn (multi-database deployment) versus ~0 ms. This probe sits on the
+// directly. This probe sits on the
 // store-open path (the cursor's content_hash column and the ignored series'
 // leases.granted_node sentinel), so it is a per-invocation cost, not a
 // migration-only one.
 //
-// A missing table is "no such column", matching the INFORMATION_SCHEMA count-0
-// answer this replaces (SHOW COLUMNS errors 1146 on an absent table).
+// A missing table is "no such column" (SHOW COLUMNS errors 1146 on an absent table).
 // The LIKE narrows the result set, but we still compare the Field name exactly
 // because '_' is a LIKE single-character wildcard.
 //
@@ -1645,8 +1640,8 @@ func runMigrations(ctx context.Context, db DBConn, src migrationSource, minVersi
 	// "one-shot" framing. Treats a missing issues table as "fresh install"
 	// and emits nothing — on a first-ever run there is no rig to warn about,
 	// and the COUNT(*) query would error on the missing table.
-	// issueRowCounter/emitLargeRigNotice predate this call site (be-8ja);
-	// this just threads them onto main's existing TTY-gated `stderr` writer
+	// issueRowCounter/emitLargeRigNotice thread onto main's existing
+	// TTY-gated `stderr` writer
 	// instead of a second progressOut.
 	if src.cursorTable == mainSource.cursorTable {
 		rowCount, rowCountErr := issueRowCounter(ctx, db)
@@ -1665,7 +1660,7 @@ func runMigrations(ctx context.Context, db DBConn, src migrationSource, minVersi
 
 		// Snapshot the working set BEFORE the pre-migration repair runs, not
 		// just before the migration's own SQL. preMigrationRepair (below) can
-		// itself mutate synced tables (e.g. #4690's ensureDependenciesIDColumn
+		// itself mutate synced tables (e.g. ensureDependenciesIDColumn
 		// ALTERs `dependencies`); snapshotting after it ran would misclassify
 		// that mutation as pre-existing dirt to exclude from this step's
 		// commit, so the repair would sit uncommitted in the working set while

@@ -29,7 +29,7 @@ func cliRemoteLock(dbPath string) *sync.Mutex {
 // failure mode (e.g. a multi-DB server root) that otherwise takes ~12s to
 // error out. There is never a real answer coming from a directory in this
 // state, so failing fast here carries no risk of mistaking a slow-but-valid
-// remote list for "absent". (be-1he)
+// remote list for "absent".
 const listCLIRemotesTimeoutBroken = 2 * time.Second
 
 // listCLIRemotesTimeoutHealthy caps `dolt remote -v` wallclock for a
@@ -39,8 +39,7 @@ const listCLIRemotesTimeoutBroken = 2 * time.Second
 // EnsureCLIRemote then blind-adds on that signal, which hard-fails if the
 // remote in fact exists. A real repo's `dolt remote -v` is ~130ms even when
 // under load, so 30s only ever bites a genuinely hung subprocess — it must
-// not be tightened to a value a slow-but-valid call could plausibly cross
-// (review should-fix, 2026-07-24).
+// not be tightened to a value a slow-but-valid call could plausibly cross.
 const listCLIRemotesTimeoutHealthy = 30 * time.Second
 
 // listCLIRemotesTimeout picks the wallclock cap for dbPath based on whether
@@ -82,7 +81,7 @@ func IsGitProtocolURL(url string) bool {
 // PersistedRemotes reads the Dolt remotes recorded in
 // <dbPath>/.dolt/repo_state.json directly, without shelling out to the dolt
 // CLI — so it works when the dolt binary is absent and its failure modes are
-// distinguishable (bd-6dnrw.33). A missing .dolt directory or repo_state.json
+// distinguishable. A missing .dolt directory or repo_state.json
 // means "not a dolt repository here" and returns (nil, nil); an unreadable or
 // unparseable file returns an error so callers can tell "definitely none"
 // from "could not tell". Results are sorted by name.

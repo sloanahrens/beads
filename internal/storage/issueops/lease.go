@@ -81,24 +81,21 @@ func Now(ctx context.Context) time.Time {
 // races care about (claim, close, updateIssueInTx, reclaim, unclaim all do).
 // Paths that touch only orthogonal cells (is_blocked, compaction_level,
 // dependency metadata, rename, or reopen — which acts on closed rows) are safe
-// to merge with a reclaim and intentionally do NOT rewrite it. Heartbeats no
-// longer touch the issues row at all (bd-lrgn1): the lease lives in the
+// to merge with a reclaim and intentionally do NOT rewrite it. Heartbeats
+// never touch the issues row: the lease lives in the
 // ephemeral leases table, where a racing heartbeat and reclaim contend on the
 // SAME lease row and conflict without any help. Adding a new path that sets
 // status/assignee outside updateIssueInTx without rewriting row_lock would
 // silently reintroduce the zombie-merge bug.
 //
-// The exemptions are load-bearing in the OTHER direction too (analysis
-// absorbed from gastownhall/beads#4682, Julian Knutsen): row_lock doubles as
+// The exemptions are load-bearing in the OTHER direction too: row_lock doubles as
 // the RowVersion optimistic-concurrency token (types.Issue.RowVersion), so a
 // path that reminted it WITHOUT changing the content a CAS holder cares about
 // would spuriously fail honest ExpectedVersion checks. The is_blocked
 // recompute is the canonical case: it is a denormalized aux-marker refresh
 // that already goes out of its way to preserve updated_at
 // (blocked_state.go), and bumping the token there would clobber a concurrent
-// whole-row CAS over a cell derived from OTHER rows. (The PR's second
-// exemption of this kind, the lease heartbeat, no longer arises here — since
-// bd-lrgn1 heartbeats never touch the issues row at all.) So the invariant
+// whole-row CAS over a cell derived from OTHER rows. So the invariant
 // cuts both ways: status/ownership writes MUST remint, aux-marker writes MUST
 // NOT. The remint direction is enforced at build time by
 // TestAllIssueRowWritesStampRowLock (row_lock_guard_test.go), whose exemption
@@ -170,13 +167,13 @@ func NodeID(ctx context.Context) string {
 
 // UpsertLeaseInTx grants or re-grants the lease on an issue to holder: a
 // future expiry, a now heartbeat. The lease row lives in the ephemeral leases
-// table (dolt_ignored on the Dolt backend, bd-lrgn1), NOT on the issues row,
+// table (dolt_ignored on the Dolt backend), NOT on the issues row,
 // so granting or renewing it mints no Dolt commit and no history. Leases are
 // deliberately node-local: they are only enforceable on the replica that
 // granted them; cross-machine claim VISIBILITY rides status/assignee on the
 // issues row, which still commits.
 //
-// granted_node records WHICH replica that is (config.NodeID(), wy-jpd3.7).
+// granted_node records WHICH replica that is (config.NodeID()).
 // A re-grant through this node makes this node the granting replica, so the
 // value is rewritten unconditionally alongside holder/granted_at.
 //
@@ -216,8 +213,7 @@ func DeleteLeaseInTx(ctx context.Context, tx DBTX, id string) error {
 
 // RestoreLeaseOnImportInTx reconciles an issue's lease row after an
 // import/upsert wrote the issue row (protocol L1.2: lease fields round-trip
-// the JSONL interchange, wy-urlct — bd-lrgn1 moved them from issues columns
-// to the ephemeral leases table).
+// the JSONL interchange).
 //
 // Two duties, both keyed off the STORED row (the winner after any stale-guard
 // merge), never the snapshot alone:
@@ -233,9 +229,8 @@ func DeleteLeaseInTx(ctx context.Context, tx DBTX, id string) error {
 // A restored lease keeps the granting replica the SNAPSHOT names
 // (issue.LeaseGrantedNode), never this node — this is the one path that can
 // materialize a foreign lease row locally, and mislabelling it as local is
-// exactly the cross-replica reclaim hazard (wy-jpd3.7). A snapshot written by
-// a pre-wy-jpd3.7 binary carries no node, which restores as "" (unknown) and
-// therefore behaves exactly as it did before this change.
+// exactly the cross-replica reclaim hazard. A snapshot carrying no node
+// restores as "" (unknown), which is treated as local.
 //
 // Wisps are never leased; callers route them away before calling this.
 func RestoreLeaseOnImportInTx(ctx context.Context, tx DBTX, issue *types.Issue, isNew bool) error {
@@ -284,7 +279,7 @@ func RestoreLeaseOnImportInTx(ctx context.Context, tx DBTX, issue *types.Issue, 
 	// actorMatches — a query predicate can't canonicalize across a join the
 	// way Go code can, so a lease granted under one spelling of an identity
 	// can be dropped here if the issue's stored assignee is later written
-	// under a different, equivalent spelling (ga-v2k49). Bounded and
+	// under a different, equivalent spelling. Bounded and
 	// self-healing: HeartbeatIssueInTx's disambiguation fallback re-arms the
 	// lease under the caller's current spelling on the next beat, so the gap
 	// is one issue briefly in_progress with no lease row (visible to
@@ -315,7 +310,7 @@ func RestoreLeaseOnImportInTx(ctx context.Context, tx DBTX, issue *types.Issue, 
 // The write touches ONLY the leases table (ephemeral, dolt_ignored): a
 // heartbeat mints no Dolt commit and no history, and deliberately does NOT
 // stamp issues.updated_at — updated_at keeps its merge/LWW meaning and bd
-// stale consults leases.heartbeat_at for in_progress rows instead (bd-lrgn1).
+// stale consults leases.heartbeat_at for in_progress rows instead.
 //
 //nolint:gosec // G201: table names come from WispTableRouting (hardcoded constants)
 func HeartbeatIssueInTx(ctx context.Context, tx DBTX, id, actor string) error {
@@ -329,7 +324,7 @@ func HeartbeatIssueInTx(ctx context.Context, tx DBTX, id, actor string) error {
 	// unnamed deployment this backfill writes '' over '' and changes nothing:
 	// the fail-open default cannot be silently converted to fail-closed.
 	//
-	// THE TRAP THIS INVARIANT COSTS (wy-sp2l4 F4), reviewed and KEPT. A
+	// THE TRAP THIS INVARIANT COSTS, reviewed and KEPT. A
 	// heartbeat that affects 1 row is proof the holder is alive on THIS store,
 	// yet a row positively naming another node keeps that name forever, so the
 	// replica guard in ReclaimExpiredLeasesInTx declines it and only
@@ -362,12 +357,12 @@ func HeartbeatIssueInTx(ctx context.Context, tx DBTX, id, actor string) error {
 	// SCOPE, precisely: the no-re-home invariant holds on THIS fast path only.
 	// The disambiguation fallback below re-homes, by design and unavoidably —
 	// when `holder = ?` misses because the lease row spells the same identity
-	// differently (ga-v2k49/ga-wzl83), it re-arms through UpsertLeaseInTx, whose
+	// differently, it re-arms through UpsertLeaseInTx, whose
 	// ON DUPLICATE KEY UPDATE stamps the LOCAL node over whatever was there.
 	// So "a heartbeat never re-homes a foreign lease" is false for a
 	// spelling-mismatched holder, and RestoreLeaseOnImportInTx can relabel in
 	// the other direction (it takes granted_node from the snapshot when the
-	// local row is expired). Neither is changed here: both are pre-existing
+	// local row is expired). Neither is changed here: both are other
 	// paths with their own rationale, and the point of this note is that the
 	// invariant is a property of the common path, not of the lease row.
 	result, err := tx.ExecContext(ctx, `
@@ -395,12 +390,12 @@ func HeartbeatIssueInTx(ctx context.Context, tx DBTX, id, actor string) error {
 		if qerr != nil {
 			return fmt.Errorf("%w: %s", storage.ErrNotClaimable, id)
 		}
-		// Judged under actorMatches, not verbatim (ga-v2k49): the primary
+		// Judged under actorMatches, not verbatim: the primary
 		// UPDATE's own `holder = ?` predicate above stays a verbatim SQL
 		// comparison deliberately — fixing it would mean pre-reading the
 		// lease row on every heartbeat (the hottest write in the fleet, see
 		// above) just to bind back its own holder value. A spelling
-		// difference across layers (ga-wzl83) already makes that predicate
+		// difference across layers already makes that predicate
 		// affect 0 rows and fall here; fixing the disambiguation instead
 		// means the caller still self-heals correctly (re-arms below, under
 		// its current spelling) at the cost of the slow path on a spelling
@@ -411,9 +406,9 @@ func HeartbeatIssueInTx(ctx context.Context, tx DBTX, id, actor string) error {
 		if !isWisp && actorMatches(assignee, actor) && status == string(types.StatusInProgress) {
 			// The caller genuinely holds the claim but has no lease row — e.g.
 			// the claim was hand-doled through a generic update (which never
-			// arms a lease, bd-9hpgf), the worker is now opting into lease
-			// semantics, or (ga-v2k49) the existing lease row's holder is a
-			// different spelling of the same identity (ga-wzl83) and the
+			// arms a lease), the worker is opting into lease
+			// semantics, or the existing lease row's holder is a
+			// different spelling of the same identity and the
 			// primary UPDATE's verbatim predicate above missed it. A real
 			// worker's heartbeat re-arms recovery — under actor's current
 			// spelling, which is what the next heartbeat's fast path will see.
@@ -443,13 +438,13 @@ func warnReplica(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format, args...)
 }
 
-// Output bounds for the foreign-skip audit (wy-sp2l4). A foreign stale lease is
+// Output bounds for the foreign-skip audit. A foreign stale lease is
 // by construction NEVER reclaimed, so this report is not a one-off: it repeats
-// identically on every reclaim run, forever. The original shape — one stderr
-// line per foreign ROW — meant a supervisor on a 1-minute timer against a
-// federated store with N stranded remote leases printed N lines/minute
+// identically on every reclaim run, forever. One stderr
+// line per foreign ROW would let a supervisor on a 1-minute timer against a
+// federated store with N stranded remote leases print N lines/minute
 // indefinitely. So the default is ONE summary line per run, and the per-issue
-// naming moved behind verbose (`bd -v` / BD_DEBUG), itself capped.
+// naming sits behind verbose (`bd -v` / BD_DEBUG), itself capped.
 const (
 	// foreignSkipNamedNodes is how many granting replicas the summary line
 	// names before collapsing the rest into a count.
@@ -494,9 +489,9 @@ func reportForeignSkips(ctx context.Context, tx DBTX, cutoff time.Time, filter t
 //
 // One row per granting REPLICA, not per stale lease: the row count is bounded
 // by the deployment's topology (peers whose leases ever landed in this store
-// via RestoreLeaseOnImportInTx), not by the amount of stranded work — which is
-// exactly the unboundedness this replaced. A query error yields no groups and
-// a zero total, so the caller stays silent.
+// via RestoreLeaseOnImportInTx), not by the amount of stranded work, so the
+// line stays bounded however much work is stranded. A query error yields no
+// groups and a zero total, so the caller stays silent.
 func foreignSkipGroups(ctx context.Context, tx DBTX, cutoff time.Time, filter types.ReclaimFilter, localNode string) ([]foreignSkipGroup, int) {
 	scopeSQL, scopeArgs := sqlbuild.ReclaimScopeSQL(filter, sqlbuild.IssuesFilterTables, "i")
 	args := append([]any{cutoff, localNode}, scopeArgs...)
@@ -653,7 +648,7 @@ func reclaimReplicaSQL(filter types.ReclaimFilter, localNode string) (string, []
 // replicate), so a reclaim can only recover claims granted through this node —
 // which is the only place the lease was ever enforceable anyway.
 //
-// REPLICA GUARD (wy-jpd3.7). "Through this node" is now enforced, not merely
+// REPLICA GUARD. "Through this node" is enforced, not merely
 // implied by the transport. The one path that can materialize a foreign lease
 // row locally is RestoreLeaseOnImportInTx (lease fields round-trip the JSONL
 // interchange), and a lease imported from another replica carries a liveness
@@ -665,10 +660,10 @@ func reclaimReplicaSQL(filter types.ReclaimFilter, localNode string) (string, []
 // The guard is OPT-IN and deliberately fail-open. An empty granted_node (a lease
 // row predating ignored migration 0016, or the default state of any
 // deployment that has not set config.NodeID()) is treated as local, so an
-// upgrade can never strand a stale lease the reaper could previously recover,
+// upgrade never strands a stale lease the reaper can recover,
 // and a single-store deployment — including many hosts sharing one dolt
 // sql-server, where there is no sync interval to defend against — keeps
-// exactly its old behavior. See config.NodeID for why there is no hostname
+// the same behavior. See config.NodeID for why there is no hostname
 // fallback. The invariant the guard cannot enforce, and that every federated
 // deployment still owes:
 //
@@ -687,7 +682,7 @@ func reclaimReplicaSQL(filter types.ReclaimFilter, localNode string) (string, []
 // Dolt versioning.
 //
 // filter narrows which stale leases are eligible (see types.ReclaimFilter); the
-// zero filter keeps the historical global behavior. Scoping is applied to the
+// zero filter keeps the global behavior. Scoping is applied to the
 // snapshot SELECT only — the per-row DELETE/UPDATE re-checks staleness by id,
 // and the ids it re-checks all came from the already-scoped snapshot, so a
 // label removed mid-reclaim cannot smuggle an out-of-scope issue into the
