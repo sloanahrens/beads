@@ -5,17 +5,18 @@
 **Platforms:** macOS, Linux, Windows, FreeBSD
 
 [![License](https://img.shields.io/github/license/gastownhall/beads)](LICENSE)
-[![Go Report Card](https://goreportcard.com/badge/github.com/steveyegge/beads)](https://goreportcard.com/report/github.com/steveyegge/beads)
-[![Release](https://img.shields.io/github/v/release/gastownhall/beads)](https://github.com/gastownhall/beads/releases)
-[![npm version](https://img.shields.io/npm/v/@beads/bd)](https://www.npmjs.com/package/@beads/bd)
-[![PyPI](https://img.shields.io/pypi/v/beads-mcp)](https://pypi.org/project/beads-mcp/)
 
 **Docs:** https://beads.gascity.com/
 
-**This repository is a fork of upstream beads**
+**This repository is Gas Town's fork of upstream beads**
 ([github.com/gastownhall/beads](https://github.com/gastownhall/beads)), which
-Gas Town runs pinned to its own commit. It has removed parts of upstream, so
-upstream documentation and badges may describe features this fork lacks. See
+Gas Town runs pinned to its own commit. **Do not install upstream `bd` over
+this fork by any channel** — no install script, Homebrew, npm, bun, mise or
+`go install`. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Build this fork from source with the Makefile
+targets (`make build`, `make install`), never `go install` or a bare `go build`
+(`build-docs.md`). Town agents use the installed `bd` and never point a locally
+built binary at the town database
+(`.gastown/directives/_common.md`). See
 [Fork and Upstream Sync](engdocs/fork-upstream-sync.md).
 
 Beads provides a persistent, structured memory for coding agents. It replaces messy markdown plans with a dependency-aware graph, allowing agents to handle long-horizon tasks without losing context.
@@ -40,8 +41,8 @@ This repository is one part of Gas Town.
 ## ⚡ Quick Start
 
 ```bash
-# Install beads CLI (system-wide - don't clone this repo into your project)
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+# Build and install this fork from source (see docs/getting-started/installation.md)
+make install
 
 # Initialize in YOUR project
 cd your-project
@@ -52,7 +53,7 @@ bd init
 bd prime --hook-json
 ```
 
-**Note:** Beads is a CLI tool you install once and use everywhere. You don't need to clone this repository into your project.
+**Note:** Beads is a CLI tool you build and install once and use everywhere. You don't need to copy this repository into your project.
 
 `bd init` writes a managed section into `AGENTS.md` so any AGENTS.md-aware agent — Codex, Cursor, Factory Droid, Mux, OpenCode — discovers the beads workflow with no further setup. Pass `--agents-profile full` for a complete command reference instead of the default pointer to `bd prime`, `--agents-file` for a different instruction file, or `--skip-agents` to leave instruction files alone. [Agent and IDE setup](docs/getting-started/ide-setup.md) covers the three layers — instructions, `bd prime` session context, and git hooks — and how each tool uses them.
 
@@ -104,34 +105,31 @@ Beads supports hierarchical IDs for epics:
 
 ## 📦 Installation
 
+This fork is not distributed through package managers. From a checkout of this
+repository at the commit Gas Town pins, build and install with the Makefile:
+
 ```bash
-brew install beads           # macOS / Linux (recommended)
-npm install -g @beads/bd     # Node.js users
+make build      # build ./bd with the gms_pure_go tag and commit ldflags
+make install    # build and install to ~/.local/bin (or INSTALL_DIR)
 ```
 
-**Other methods:** [install script](docs/getting-started/installation.md#quick-install-script-all-platforms) | [go install](docs/getting-started/installation.md#a-note-on-go-install-capability) | [from source](docs/getting-started/installation.md#build-dependencies-contributors-only) | [Windows](docs/getting-started/installation.md#windows-11) | [Arch AUR](docs/getting-started/installation.md#linux)
+**Never install upstream `bd` over this fork** — by install script, Homebrew,
+npm, bun, mise or `go install`. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Town agents use the
+installed `bd`; never point a locally built binary at the town database
+(`.gastown/directives/_common.md`).
 
-**Requirements:** macOS, Linux, Windows, or FreeBSD. See [docs/getting-started/installation.md](docs/getting-started/installation.md) for complete installation guide.
+**Requirements and make targets:** see
+[docs/getting-started/installation.md](docs/getting-started/installation.md).
 
 **Upgrading?** Replacing the binary is not always the whole story. Short
 version: sync remote-backed databases with your current `bd`, back up with
-`bd export --all`, upgrade the binary, then run `bd info --whats-new`,
-`bd hooks install`, and `bd version`. If the upgrade crosses a schema
-migration on a remote-backed database, exactly one designated clone runs
-`bd migrate` and `bd dolt push`; other clones install the new binary
+`bd export --all`, rebuild and reinstall the fork with `make install`, then run
+`bd info --whats-new`, `bd hooks install`, and `bd version`. If the upgrade
+crosses a schema migration on a remote-backed database, exactly one designated
+clone runs `bd migrate` and `bd dolt push`; other clones install the new binary
 and run `bd bootstrap`. See the full
 [upgrade guide](https://beads.gascity.com/getting-started/upgrading)
-or [docs/getting-started/installation.md](docs/getting-started/installation.md#updating-bd).
-
-### Security And Verification
-
-Before trusting any downloaded binary, verify its checksum against the release `checksums.txt`.
-
-The install scripts verify release checksums before install. For manual installs, do this verification yourself before first run.
-
-On macOS, `scripts/install.sh` preserves the downloaded signature by default. Local ad-hoc re-signing is explicit opt-in via `BEADS_INSTALL_RESIGN_MACOS=1`.
-
-See [docs/reference/antivirus.md](docs/reference/antivirus.md) for Windows AV false-positive guidance and verification workflow.
+or [docs/getting-started/upgrading.md](docs/getting-started/upgrading.md).
 
 ## 💾 Storage
 
@@ -158,16 +156,18 @@ schema version mismatch: database is at v45, binary knows up to v42 (3 migration
   Your bd binary is stale. Queries for dropped or renamed columns will fail
   with cryptic SQL errors (e.g. "column X could not be found in any table in scope").
 
-  Rebuild from main:
-    CGO_ENABLED=0 go build -tags gms_pure_go ./cmd/bd
+  Rebuild from this fork:
+    make install
 
-  Or install the latest release:
-    CGO_ENABLED=0 go install -tags gms_pure_go github.com/steveyegge/beads/cmd/bd@latest
+  Do not install upstream bd: it numbers schema migrations differently
+  (engdocs/fork-upstream-sync.md).
 
   To proceed despite the risk (some read commands may still work):
     BD_IGNORE_SCHEMA_SKEW=1 bd <command>
     bd --ignore-schema-skew <command>
 ````
+
+The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md).
 
 **When this fires:** only when the database schema is *ahead* of the binary
 (a newer binary migrated the database; this binary doesn't know those

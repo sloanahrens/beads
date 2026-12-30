@@ -5,7 +5,7 @@ description: Dependency-aware, Dolt-backed issue tracker built for AI coding age
 
 **Beads** (`bd`) is a Dolt-powered issue tracker designed for AI-supervised coding workflows.
 
-These docs are for the 1.1.0 release of beads — see the [v1.1.0 release notes](https://github.com/gastownhall/beads/releases/tag/v1.1.0).
+This is Gas Town's fork of beads. Never install upstream `bd` over it by any channel. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Build this fork from source with the Makefile targets — see [Installation](/getting-started/installation).
 
 ## Why Beads?
 
@@ -20,11 +20,8 @@ Traditional issue trackers (Jira, GitHub Issues) weren't designed for AI agents.
 ## Quick Start
 
 ```bash
-# Install via Homebrew (macOS/Linux)
-brew install beads
-
-# Or quick install (macOS/Linux/FreeBSD)
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+# Build and install this fork from source (see Installation)
+make install
 
 # Initialize in your project
 cd your-project
