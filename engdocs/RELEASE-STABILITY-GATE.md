@@ -2,9 +2,9 @@
 
 A release MUST NOT ship until the upgrade smoke tests pass. They guard against
 silent upgrade regressions: a mode flip, a cleared role, a missing config.
-The person cutting the release checks the gate (see
-[RELEASING.md](../RELEASING.md)); a failure blocks the release until the bug
-is fixed or the breaking change is documented with migration steps.
+The person cutting the release checks the gate; a failure blocks the release
+until the bug is fixed or the breaking change is documented with migration
+steps.
 
 ## Running it
 

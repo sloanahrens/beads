@@ -306,10 +306,6 @@ go run -tags gms_pure_go ./cmd/bd -v create "Test"
 dlv debug ./cmd/bd -- create "Test issue"
 ```
 
-## Release Process
-
-For maintainers: see [RELEASING.md](RELEASING.md).
-
 ## Questions?
 
 - Check existing [issues](https://github.com/gastownhall/beads/issues)

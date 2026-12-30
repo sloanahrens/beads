@@ -41,9 +41,6 @@ jobs:
           fi
           echo "OK: tag and version.go agree on $code_version"
 
-      - name: Check version consistency
-        run: ./scripts/check-versions.sh
-
   release-package-mcp:
     name: Release Package Gate (MCP)
     if: ${{ github.repository == 'gastownhall/beads' && startsWith(github.ref, 'refs/tags/v') }}

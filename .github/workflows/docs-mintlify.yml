@@ -17,7 +17,6 @@ on:
       - 'AGENT_INSTRUCTIONS.md'
       - 'CONTRIBUTING.md'
       - 'CLAUDE.md'
-      - 'RELEASING.md'
       - 'PR_MAINTAINER_GUIDELINES.md'
       - '.github/scripts/docs-render-check.sh'
       - '.github/workflows/docs-mintlify.yml'

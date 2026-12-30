@@ -112,24 +112,6 @@ uv pip install beads-mcp
 
 Update the README.md to reflect this simpler installation method.
 
-## Version Management
-
-When releasing a new version:
-
-1. Update version in `src/beads_mcp/__init__.py`
-2. Update version in `pyproject.toml`
-3. Use the version bump script from the parent project:
-   ```bash
-   cd ../..
-   ./scripts/bump-version.sh 0.9.5 --commit
-   ```
-4. Create a git tag:
-   ```bash
-   git tag v0.9.5
-   git push origin v0.9.5
-   ```
-5. Clean, rebuild, and republish to PyPI
-
 ## Troubleshooting
 
 ### Package Already Exists

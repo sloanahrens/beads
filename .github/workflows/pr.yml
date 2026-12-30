@@ -328,16 +328,6 @@ jobs:
           GOCACHE: ${{ runner.temp }}/go-cache/non-race
         run: go test -tags gms_pure_go -count=1 -run '^TestWorktreeRemove' ./cmd/bd
 
-  # Fast check to ensure all version files are in sync
-  check-version-consistency:
-    name: Check version consistency
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-
-      - name: Check all versions match
-        run: ./scripts/check-versions.sh
-
   # Migration hygiene: duplicate version numbers, nondeterministic SQL
   # (UUID()/NOW()/RAND(), the #4259 root-cause class), and edits to migration
   # files that already exist on the base branch (shipped migrations are
@@ -1322,7 +1312,6 @@ jobs:
       - check-cmd-bd-puregeo-tests
       - test-windows-liveness
       - worktree-remove-windows
-      - check-version-consistency
       - check-migration-hygiene
       - check-doc-flags
       - check-doc-freshness-platforms
@@ -1352,7 +1341,6 @@ jobs:
             CHECK_CMD_BD_PUREGEO_TESTS
             TEST_WINDOWS_LIVENESS
             WORKTREE_REMOVE_WINDOWS
-            CHECK_VERSION_CONSISTENCY
             CHECK_MIGRATION_HYGIENE
             CHECK_DOC_FLAGS
             CHECK_DOC_FRESHNESS_PLATFORMS
@@ -1374,7 +1362,6 @@ jobs:
           CHECK_CMD_BD_PUREGEO_TESTS: ${{ needs.check-cmd-bd-puregeo-tests.result }}
           TEST_WINDOWS_LIVENESS: ${{ needs.test-windows-liveness.result }}
           WORKTREE_REMOVE_WINDOWS: ${{ needs.worktree-remove-windows.result }}
-          CHECK_VERSION_CONSISTENCY: ${{ needs.check-version-consistency.result }}
           CHECK_MIGRATION_HYGIENE: ${{ needs.check-migration-hygiene.result }}
           CHECK_DOC_FLAGS: ${{ needs.check-doc-flags.result }}
           CHECK_DOC_FRESHNESS_PLATFORMS: ${{ needs.check-doc-freshness-platforms.result }}

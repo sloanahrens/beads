@@ -57,7 +57,6 @@ The wisp lifecycle:
   4. Or burn: bd mol burn <id> (deletes without creating digest)
 
 Examples:
-  bd mol wisp beads-release --var version=1.0  # Release workflow
   bd mol wisp mol-my-workflow                  # Ephemeral operational cycle
   bd mol wisp list                             # List all wisps
   bd mol wisp gc                               # Garbage collect old wisps

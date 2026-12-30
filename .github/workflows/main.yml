@@ -179,16 +179,6 @@ jobs:
         run: |
           go test -tags gms_pure_go -count=1 -short -run '^Test(Help|CheckRemoteSafety|FormatDestroyToken|ShouldWireInitRemote|ExtractPrefix|IsNumericID|GetWorktreeGitDir|DriftItemStatuses|RunDriftChecks|IsServerProbablyRunning|CheckHooksDriftNotGitRepo|CheckServerDriftNoBeadsDir|CheckRemoteDriftNoBeadsDir)' ./cmd/bd
 
-  # Fast check to ensure all version files are in sync
-  check-version-consistency:
-    name: Check version consistency
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-
-      - name: Check all versions match
-        run: ./scripts/check-versions.sh
-
   # Catch duplicate migration version numbers before any Go build.
   # Two long-lived branches both claiming 'the next number' produce a silent
   # under-apply when merged; this job fails at PR time with the conflicting

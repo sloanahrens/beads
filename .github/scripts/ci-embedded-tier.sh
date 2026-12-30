@@ -80,7 +80,7 @@ while IFS= read -r path; do
       reason="changed $path"
       break
       ;;
-    AGENTS.md|AGENT_INSTRUCTIONS.md|CONTRIBUTING.md|RELEASING.md)
+    AGENTS.md|AGENT_INSTRUCTIONS.md|CONTRIBUTING.md)
       full_embedded=true
       reason="changed $path"
       break
