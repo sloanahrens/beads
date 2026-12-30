@@ -1,53 +1,29 @@
 # The integration tier for this rig: every test the landing gate skips, against
-# a Dolt container in the runner's Docker engine, on main after every landing.
+# a Dolt container in the runner's Docker engine, on main every six hours.
 #
-# It posts its own status, `post-land-integration / check (push)`, which the
-# rig setting merge_queue.post_land_status_context does not name: a red run is
-# visible and neither blocks nor reverts a landing.
+# It posts its own status, `post-land-integration / check (schedule)`, on the
+# commit that was main's head when the run was scheduled. A red run is visible
+# and neither blocks nor reverts a landing.
 #
-# It is separate from post-land.yml so that a newer push does not cancel it. All
-# its runs share one concurrency group with cancel-in-progress false, so Forgejo
-# runs one at a time, oldest first, and keeps the others waiting: at most one of
-# ci-aux's two job slots holds this tier, and a landing gate keeps the other.
-#
-# So that a streak of landings does not build a queue of old commits, the `head`
-# job looks up main when a run's turn comes. If main has moved on, the `check`
-# job is skipped: that commit was NOT tested, and a skipped status is not a
-# pass. The newer head has its own run. `check` is skipped only when `head`
-# succeeded and said superseded: a failed lookup, or a failed `head` job, runs
-# the tier.
+# It does not run on a push: a whole run takes about 20 minutes, and one per
+# landing held one of ci-aux's two job slots all day (operator Q78, 2026-12-30).
+# The one concurrency group keeps a slow run from overlapping the next.
 #
 # The live copy is .forgejo/workflows/post-land-integration.yml. Committing it
 # is a HUMAN step: the workflow-protect hook refuses an agent push into that
 # directory. scripts/post_land_workflow_test.go fails if the two copies differ.
 name: post-land-integration
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: post-land-integration
   cancel-in-progress: false
 
 jobs:
-  head:
-    runs-on: ci-aux
-    timeout-minutes: 5
-    outputs:
-      superseded: ${{ steps.main.outputs.superseded }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned so the runner reads it from its action cache (dv-edlch)
-      - name: Is this commit still the head of main
-        id: main
-        run: |
-          head="$(git ls-remote origin refs/heads/main | cut -f1)" || head=""
-          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
-            echo "superseded, not tested: main is at $head"
-            echo "superseded=true" >> "$GITHUB_OUTPUT"
-          fi
   check:
-    needs: head
-    if: always() && (needs.head.result != 'success' || needs.head.outputs.superseded != 'true')
     runs-on: ci-aux
     timeout-minutes: 30
     steps:
