@@ -126,48 +126,7 @@ bd hooks install
 
 ## Git Workflow: Landing in Gas Town
 
-This repository is Gas Town's fork of upstream beads (see [engdocs/fork-upstream-sync.md](engdocs/fork-upstream-sync.md)). Polecats and crew work on a branch, finish with `gt done`, and the landing worker merges onto `main` after the gate runs; nobody pushes `main`. The pull-request rules below are upstream's, for contributor PRs on GitHub.
-
-### Maintainer PR Guidelines
-
-Before triaging, reviewing, landing, closing, or otherwise maintaining PRs,
-read [PR_MAINTAINER_GUIDELINES.md](PR_MAINTAINER_GUIDELINES.md). The
-maintainer policy is to maximize community throughput: find useful contributor
-value, absorb or transform it locally when practical, preserve attribution, and
-use request-changes only as a last resort.
-
-Sign agent-written GitHub comments and reviews using
-[engdocs/AGENT_SIGNING.md](engdocs/AGENT_SIGNING.md).
-
-### External Contributor PRs: Check Before You Build
-
-**Read [CONTRIBUTING.md](CONTRIBUTING.md)** — it contains promises we've made to contributors. Violating them damages trust and community.
-
-Run the read-only preflight before implementing related work, opening a PR, or
-merging/closing a PR:
-
-```bash
-scripts/pr-preflight.sh --search "<topic keywords>" --repo gastownhall/beads
-scripts/pr-preflight.sh <pr-number> --repo gastownhall/beads
-```
-
-**Before implementing any feature or fix, check for existing open PRs on the same topic:**
-
-```bash
-gh pr list --repo gastownhall/beads --state open --search "<topic keywords>" --json number,title,author,headRefName
-```
-
-**Contributor work gets priority.** If an external PR already exists:
-1. **Review it first** — read the diff, understand the approach
-2. **Build on their work, don't rewrite it** — checkout their branch, fix/adapt as needed
-3. **Preserve their tests** — contributor tests are signal; keep them unless they're wrong
-4. **Attribute properly** — use `Co-authored-by:` in commits, reference their PR number
-5. **Never auto-close a contributor PR** by merging a rewrite — that discards their contribution silently
-
-If you must rewrite (e.g., fundamentally different approach needed), explain why on the original PR and credit the contributor's design/tests in your commits.
-
-Do not rely on auto-discovery of CONTRIBUTING.md; the preflight is the agent
-gate for PR handling.
+Work lands through Gas Town, not GitHub. Finish your branch with `gt done`; the landing worker merges onto `main` after the gate runs. Never push `main` yourself. See [engdocs/forgejo-gate.md](engdocs/forgejo-gate.md) for the landing path.
 
 ## Landing the Plane
 
@@ -399,45 +358,6 @@ For testing commands, test design, and PR-readiness gates, use
 ## Version Management
 
 `scripts/bump-version.sh` is deprecated and exits with an error. To cut a release, use the release molecule (`bd mol wisp beads-release --var version=X.Y.Z`, from `.beads/formulas/beads-release.formula.toml`). For a local-only bump, `./scripts/update-versions.sh X.Y.Z` updates every version file the script lists (`cmd/bd/version.go`, the plugin manifests, `.claude-plugin/marketplace.json`, `integrations/beads-mcp/pyproject.toml`, `npm-package/package.json`, `default.nix` and more) together, so they cannot drift apart.
-
-## Release Process (Maintainers)
-
-See [RELEASING.md](RELEASING.md) for the complete release process, including
-the automated `./scripts/release.sh <version>` script and the manual,
-step-by-step channel-by-channel instructions.
-
-## Checking GitHub Issues and PRs
-
-**IMPORTANT**: When asked to check GitHub issues or PRs, use command-line tools like `gh` instead of browser/playwright tools.
-
-**Preferred approach:**
-
-```bash
-# List open issues with details
-gh issue list --limit 30
-
-# List open PRs
-gh pr list --limit 30
-
-# View specific issue
-gh issue view 201
-```
-
-**Then provide an in-conversation summary** highlighting:
-
-- Urgent/critical issues (regressions, bugs, broken builds)
-- Common themes or patterns
-- Feature requests with high engagement
-- Items that need immediate attention
-
-**Why this matters:**
-
-- Browser tools consume more tokens and are slower
-- CLI summaries are easier to scan and discuss
-- Keeps the conversation focused and efficient
-- Better for quick triage and prioritization
-
-**Do NOT use:** `browser_navigate`, `browser_snapshot`, or other playwright tools for GitHub PR/issue reviews unless specifically requested by the user.
 
 ## Questions?
 
