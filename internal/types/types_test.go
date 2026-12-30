@@ -359,7 +359,7 @@ func TestValidateWithCustomStatuses(t *testing.T) {
 	}
 }
 
-// TestValidateForImport tests the federation trust model (bd-9ji4z):
+// TestValidateForImport tests the federation trust model:
 // - Built-in types are validated (catch typos)
 // - Non-built-in types are trusted (child repo already validated)
 func TestValidateForImport(t *testing.T) {
@@ -900,7 +900,7 @@ func TestIssueStructFields(t *testing.T) {
 
 // TestIssueLeaseJSONSerialization verifies the leasing columns (migration 0054)
 // are surfaced in JSON when present and omitted when absent, while the internal
-// row_lock is never exposed. Backs `bd show <id> --json` (wy-9cdw).
+// row_lock is never exposed. Backs `bd show <id> --json`.
 func TestIssueLeaseJSONSerialization(t *testing.T) {
 	now := time.Now().UTC()
 	expires := now.Add(15 * time.Minute)

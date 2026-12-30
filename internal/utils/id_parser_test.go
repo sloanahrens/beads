@@ -54,7 +54,7 @@ func TestResolvePartialID(t *testing.T) {
 	store := newTestStore(t)
 
 	// Create test issues with sequential IDs (current implementation)
-	// When hash IDs (bd-165) are implemented, these can be hash-based
+	// When hash IDs are implemented, these can be hash-based
 	issue1 := &types.Issue{
 		ID:        "bd-1",
 		Title:     "Test Issue 1",

@@ -159,8 +159,7 @@ func SetupSharedTestDB(port int, dbName string) (*sql.DB, error) {
 	// FIREWALL: refuse when the ambient BEADS_DOLT_SERVER_PORT disagrees
 	// with the port we were asked to use — proceeding would silently
 	// create the shared test DB against whichever server
-	// BEADS_DOLT_SERVER_PORT points at instead of our own testcontainer
-	// (be-33se).
+	// BEADS_DOLT_SERVER_PORT points at instead of our own testcontainer.
 	if ambient := os.Getenv("BEADS_DOLT_SERVER_PORT"); ambient != "" && ambient != strconv.Itoa(port) {
 		_ = db.Close()
 		return nil, fmt.Errorf("SetupSharedTestDB: REFUSED — port %d disagrees with ambient BEADS_DOLT_SERVER_PORT=%s", port, ambient)

@@ -201,7 +201,7 @@ func TestDeprecatedMetadataPortNoticeWhenLiveMetadataWinsOverDeadPortFile(t *tes
 }
 
 // TestDeprecatedMetadataPortNoticeQuiet pins that the notice honours the quiet
-// flag (be-g9x7) when metadata.json decides the port: the port is still resolved
+// flag when metadata.json decides the port: the port is still resolved
 // from the key, and nothing is written.
 func TestDeprecatedMetadataPortNoticeQuiet(t *testing.T) {
 	isolateDoltConfig(t)

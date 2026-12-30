@@ -1199,7 +1199,7 @@ func RunDeleterRefusesAnExpectedVersionAcrossSeveralIDs(t *testing.T, ctx contex
 }
 
 // RunDeleterWriteGuardsRefuseTheWholeRequest pins DeleteRequest.ExpectedStatus
-// and ExpectedAssignee (be-pgd): a mismatch on ANY named row refuses the whole
+// and ExpectedAssignee: a mismatch on ANY named row refuses the whole
 // request with a *DeleteGuardError naming every mismatched id in request
 // order, deletes nothing (not even the rows whose guards held), and neither
 // Force nor DryRun changes that; guards that hold on every row delete.

@@ -176,7 +176,7 @@ func TestLibraryIntegration(t *testing.T) {
 	}
 	defer store.Close()
 
-	// CRITICAL (bd-166): Set issue_prefix to prevent "database not initialized" errors
+	// CRITICAL: Set issue_prefix to prevent "database not initialized" errors
 	if err := store.SetConfig(ctx, "issue_prefix", "bd"); err != nil {
 		t.Fatalf("Failed to set issue_prefix: %v", err)
 	}
@@ -342,7 +342,7 @@ func TestBatchCreateIssues(t *testing.T) {
 	}
 	defer store.Close()
 
-	// CRITICAL (bd-166): Set issue_prefix to prevent "database not initialized" errors
+	// CRITICAL: Set issue_prefix to prevent "database not initialized" errors
 	if err := store.SetConfig(ctx, "issue_prefix", "bd"); err != nil {
 		t.Fatalf("Failed to set issue_prefix: %v", err)
 	}
@@ -425,7 +425,7 @@ func TestRoundTripIssue(t *testing.T) {
 	}
 	defer store.Close()
 
-	// CRITICAL (bd-166): Set issue_prefix to prevent "database not initialized" errors
+	// CRITICAL: Set issue_prefix to prevent "database not initialized" errors
 	if err := store.SetConfig(ctx, "issue_prefix", "bd"); err != nil {
 		t.Fatalf("Failed to set issue_prefix: %v", err)
 	}

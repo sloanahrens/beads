@@ -118,7 +118,7 @@ func lsofCwdFields(pid int) ([]byte, error) {
 // isProcessInDirWith is isProcessInDir with the lsof lookup injected, so a test
 // can drive every branch without running the host's lsof: on some hosts that
 // lsof form does not return, and asking it hung the package's whole test
-// binary until its timeout (be-x4e8).
+// binary until its timeout.
 func isProcessInDirWith(pid int, dir string, cwdFields func(pid int) ([]byte, error)) bool {
 	out, err := cwdFields(pid)
 	if err != nil {

@@ -118,7 +118,7 @@ func Initialize() error {
 	// any workspace discovered outside the module root: anything further up is
 	// outside this repo entirely (e.g. an outer orchestration project's own
 	// unrelated .beads/config.yaml) and must never leak into a
-	// beads-under-test process (be-yjp4z).
+	// beads-under-test process.
 	//
 	// The ignore set applies to every source that can name those paths, including
 	// BEADS_DIR. In-process CLI dispatch sets BEADS_DIR at the checkout's own
@@ -249,7 +249,7 @@ func Initialize() error {
 	v.SetDefault("routing.maintainer", ".")
 	v.SetDefault("routing.contributor", "~/.beads-planning")
 
-	// Sync configuration defaults (bd-4u8)
+	// Sync configuration defaults
 	v.SetDefault("sync.require_confirmation_on_mass_delete", false)
 
 	// Federation configuration (optional Dolt remote)
@@ -271,7 +271,7 @@ func Initialize() error {
 	// Create command defaults
 	v.SetDefault("create.require-description", false)
 
-	// Validation configuration defaults (bd-t7jq)
+	// Validation configuration defaults
 	// Values: "warn" | "error" | "none"
 	// - "none": no validation (default, backwards compatible)
 	// - "warn": validate and print warnings but proceed
@@ -336,7 +336,7 @@ func Initialize() error {
 	// 0 = hide title, N > 0 = truncate to N chars with "…"
 	v.SetDefault("output.title-length", 255)
 
-	// External projects for cross-project dependency resolution (bd-h807)
+	// External projects for cross-project dependency resolution
 	// Maps project names to paths for resolving external: blocked_by references
 	v.SetDefault("external_projects", map[string]string{})
 

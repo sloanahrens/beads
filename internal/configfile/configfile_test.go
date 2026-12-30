@@ -58,7 +58,7 @@ func TestLoadNonexistent(t *testing.T) {
 	}
 }
 
-// Corrupt must never be conflated with absent (bd-aj3g5): the proxied
+// Corrupt must never be conflated with absent: the proxied
 // provider takes the fresh-workspace defaults on (nil, nil), so a parse
 // failure that returned nil would silently reroute it to the wrong database.
 func TestLoadCorruptIsError(t *testing.T) {
@@ -213,7 +213,7 @@ func TestGetDeletionsRetentionDays(t *testing.T) {
 	}
 }
 
-// TestDoltServerMode tests the Dolt server mode configuration (bd-dolt.2.2)
+// TestDoltServerMode tests the Dolt server mode configuration
 func TestDoltServerMode(t *testing.T) {
 	t.Run("IsDoltServerMode", func(t *testing.T) {
 		tests := []struct {
@@ -836,7 +836,7 @@ func TestProxiedServerClientInfo_RoundTrip(t *testing.T) {
 	})
 
 	// The absent-vs-corrupt distinction is load-bearing for the proxied
-	// provider (bd-aj3g5): absent means (nil, nil) and the caller may take
+	// provider: absent means (nil, nil) and the caller may take
 	// the fresh-workspace defaults; a file that EXISTS but cannot be parsed
 	// must be an error, or the caller silently forks a fresh database.
 	t.Run("corrupt sidecar is an error, not nil", func(t *testing.T) {

@@ -265,7 +265,7 @@ func (c *IsolatedDoltContainer) Exec(ctx context.Context, cmd []string) (int, st
 }
 
 // requireIsolatedDolt fails a not-ready isolated-server test in the integration
-// tier and skips it elsewhere (be-6o2b), via SkipOrFailUnavailable.
+// tier and skips it elsewhere, via SkipOrFailUnavailable.
 func requireIsolatedDolt(t testing.TB, state doltReadiness) {
 	t.Helper()
 	SkipOrFailUnavailable(t, "isolated Dolt container unavailable: %s", state)

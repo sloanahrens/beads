@@ -53,7 +53,7 @@ func ValidatePriority(priorityStr string) (int, error) {
 }
 
 // ValidateIDFormat validates that an ID has the correct format.
-// Supports: prefix-number (bd-42), prefix-hash (bd-a3f8e9), or hierarchical (bd-a3f8e9.1)
+// Supports: prefix-number, prefix-hash, or hierarchical
 // Also supports hyphenated prefixes like "bead-me-up-3e9" or "web-app-abc123".
 // Returns the prefix part or an error if invalid.
 func ValidateIDFormat(id string) (string, error) {

@@ -764,7 +764,7 @@ func RunBatchCloserDurableHistoryNeverNamesAWisp(t *testing.T, ctx context.Conte
 // request is still invalid.
 //
 // The same clause says force never bypasses a per-item LIFECYCLE
-// PRECONDITION: BatchCloseItem.ExpectedStatus/ExpectedAssignee (be-pgd). A
+// PRECONDITION: BatchCloseItem.ExpectedStatus/ExpectedAssignee. A
 // forced batch whose guarded item no longer matches refuses that item with the
 // mismatch sentinel and writes nothing to it, while its matching sibling
 // closes.

@@ -383,7 +383,7 @@ func RunCommenterTakesTheClockWhenTheThreadIsBehindIt(t *testing.T, ctx context.
 // dual-resident id arriving by pull is a corrupt store — the merge-based
 // lookups behind ready and search hard-error for all of it — so there is no
 // well-defined answer for a case to pin, and staging it would mean writing
-// rows this library refuses to write (bd-yby99.22).
+// rows this library refuses to write.
 func RunCommenterCommentOnAWispLandsOnTheWispThread(t *testing.T, ctx context.Context, fixture CommenterFixture) {
 	t.Helper()
 	wisp := fixture.IssuePrefix + "-wisp"

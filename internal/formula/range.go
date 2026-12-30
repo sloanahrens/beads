@@ -1,6 +1,6 @@
 // Package formula provides range expression evaluation for computed loops.
 //
-// Range expressions enable loops with computed bounds (gt-8tmz.27):
+// Range expressions enable loops with computed bounds:
 //
 //	range: "1..10"           // Simple integer range
 //	range: "1..2^{disks}"    // Expression with variable

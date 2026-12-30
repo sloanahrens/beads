@@ -359,7 +359,7 @@ func propagateTargetDeps(target *Step, expandedSteps []*Step) {
 // {target.title} and {target.description} placeholders.
 //
 // This enables expansion formulas to be directly instantiated via wisp/pour
-// without requiring a Compose wrapper (bd-qzb).
+// without requiring a Compose wrapper.
 //
 // No-op if the formula is not an expansion type, has no Template, or already
 // has Steps.

@@ -99,7 +99,7 @@ const (
 // lets SweepOrphanedTestServers recognize a server whose owning test process
 // died without a chance to call Stop() — e.g. a SIGKILLed `go test` run —
 // and reap it on the next suite's startup sweep, regardless of which suite's
-// temp root it happens to live under (be-4c2).
+// temp root it happens to live under.
 const TestOwnerPIDFileName = "dolt-server.test-owner-pid"
 
 // testOwnerPIDPath returns the path of the test-owner marker file inside a
@@ -805,7 +805,7 @@ const (
 	// the caller before applyConfigDefaults runs (e.g. `bd init
 	// --server-port`, or initGlobalDatabaseConfig's copy-forward of it) —
 	// a direct user/tooling assertion, outranking the
-	// BEADS_DOLT_SERVER_PORT/BEADS_DOLT_PORT env vars (be-wf9a.1).
+	// BEADS_DOLT_SERVER_PORT/BEADS_DOLT_PORT env vars.
 	PortSourceCallerExplicit PortSource = "caller_explicit"
 	// PortSourceSharedServerDefault is DefaultSharedServerPort (3308), filled
 	// in when shared-server mode is on and no other source resolved a port.
@@ -911,7 +911,7 @@ var portSources = []portSource{
 // package writes to stderr. It is set once per process by QuietDeprecationNotices
 // when the caller's output is machine-readable: the CLI merges stdout and stderr
 // into one JSON document for a `--json` consumer, and three lines of prose in
-// the middle of it make the document unparseable (be-g9x7).
+// the middle of it make the document unparseable.
 //
 // The switch is package state rather than a DefaultConfig parameter because the
 // sink is the process's own stderr: a caller passing a writer would have to
@@ -974,7 +974,7 @@ func emitDeprecatedMetadataPortWarning(w io.Writer, quiet bool) {
 // liveAuthoritativePort returns the port and source of the first authoritative
 // configured source (see PortSource.IsAuthoritative) whose port accepts a
 // connection, in precedence order. It exists for the dead-port-file
-// reconciliation in DefaultConfig (be-60t): only a source the user (or config
+// reconciliation in DefaultConfig: only a source the user (or config
 // on the user's behalf) asserted can displace bd's own bookkeeping, and only
 // while a server is actually listening there.
 func liveAuthoritativePort(beadsDir, host string, probe func(host string, port int) bool) (int, PortSource, bool) {
@@ -1012,7 +1012,7 @@ func PortSourceLabels() []string {
 // A port-file entry outranks the YAML sources (GH#2372), but only while the
 // server it names is listening. A dead entry is bookkeeping left over from a
 // server that is gone, and it yields to an authoritative configured port with
-// a live listener (be-60t); see the reconciliation after the walk.
+// a live listener; see the reconciliation after the walk.
 func DefaultConfig(beadsDir string) *Config {
 	return defaultConfig(beadsDir, processMetadataPortNotice, portAcceptsConnections)
 }
@@ -1762,7 +1762,7 @@ func Start(beadsDir string) (*State, error) {
 
 	// Record the test-run owner (no-op outside test harnesses) so a future
 	// startup sweep can recognize this server as debris if its owner never
-	// gets to call Stop() (be-4c2).
+	// gets to call Stop().
 	writeTestOwnerPIDFile(doltDir)
 
 	// Wait for server to accept connections

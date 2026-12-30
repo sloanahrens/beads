@@ -212,7 +212,7 @@ func RunBlockingAnnotatorOrdersAndCollapsesEachList(t *testing.T, ctx context.Co
 //
 // Two flavors are seeded — an `external:` reference and a dangling id carrying
 // no prefix — because the add path allows both where a bare cross-prefix target
-// is refused (be-39t0). The case exists so that "we could not find the blocker,
+// is refused. The case exists so that "we could not find the blocker,
 // so the work is ready" can never be introduced as an optimization.
 func RunBlockingAnnotatorCountsAnUnresolvableBlockerAsOpen(t *testing.T, ctx context.Context, fixture BlockingAnnotatorFixture) {
 	t.Helper()

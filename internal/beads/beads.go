@@ -181,7 +181,7 @@ func followRedirectWarn(beadsDir string) (string, bool, error) {
 
 // warnBrokenRedirectInWalk reports a .beads/redirect that FindBeadsDir's
 // ancestor walk refused to follow. Discovery stops at that directory rather
-// than continuing upward (be-929): a redirect names the workspace the
+// than continuing upward: a redirect names the workspace the
 // directory belongs to, so an ancestor workspace's database is not a
 // substitute for the one the redirect points at.
 func warnBrokenRedirectInWalk(beadsDir string, err error) {
@@ -480,7 +480,7 @@ func FindBeadsDirFrom(startDir string) string {
 // This is the ONE predicate answering "does a workspace already exist here?".
 // Discovery (FindBeadsDir, FollowRedirect) and the cmd/bd create/--repo guards
 // that refuse to fabricate a workspace all route through it, so the two can no
-// longer disagree about a directory that is already initialized (be-n2s). A
+// longer disagree about a directory that is already initialized. A
 // guard keyed on metadata.json alone disagreed with discovery on the two
 // marker-less-but-initialized shapes discovery accepts — config.yaml only, and
 // a bare embeddeddolt/ database directory — and each disagreement ended in a
@@ -498,7 +498,7 @@ func HasBeadsProjectFiles(beadsDir string) bool {
 // is safe to gate creation on: a directory whose sole claim is a database
 // directory is a directory bd may OPEN, but it is also exactly the shape a
 // stale, fossil, or misresolved path leaves behind — a bare embeddeddolt/
-// shell created by an earlier misdirected open (be-n2s). Fabricating a
+// shell created by an earlier misdirected open. Fabricating a
 // database into that shell is what makes a phantom self-perpetuating, since
 // findDatabaseInBeadsDir's fallback then finds it forever after.
 //
@@ -526,7 +526,7 @@ func hasBeadsDatabase(beadsDir string) bool {
 
 // invalidBeadsDirEnvReason explains why the directory BEADS_DIR names is not a
 // usable workspace, or returns "" when it is one. It is the validation
-// FindBeadsDir applies to BEADS_DIR (bd-420).
+// FindBeadsDir applies to BEADS_DIR.
 func invalidBeadsDirEnvReason(beadsDir string) string {
 	info, err := os.Stat(beadsDir)
 	switch {
@@ -544,12 +544,12 @@ func invalidBeadsDirEnvReason(beadsDir string) string {
 
 // invalidBeadsDirEnvWarned guards the one stderr line announcing that BEADS_DIR
 // was rejected: FindBeadsDir runs many times per process, and the line is said
-// once (be-qm8.2.1).
+// once.
 var invalidBeadsDirEnvWarned sync.Once
 
 // warnRejectedBeadsDirEnv says once per process that BEADS_DIR named a
 // directory that is not a workspace, and which directory discovery used
-// instead. Discovery keeps falling back as it always has (bd-420); this line
+// instead. Discovery keeps falling back as it always has; this line
 // makes the substitution visible. It does nothing when BEADS_DIR was not
 // rejected (reason == "").
 func warnRejectedBeadsDirEnv(beadsDir, reason, found string) {
@@ -577,7 +577,7 @@ func resetRejectedBeadsDirEnvWarning() {
 //  1. BEADS_DIR environment variable (highest priority). A value that does not
 //     name an existing directory holding workspace files is ignored and
 //     discovery continues from CWD. The substitution is announced once per
-//     process on stderr (be-qm8.2.1).
+//     process on stderr.
 //  2. workspace.Discover(cwd): walk up from CWD, following each
 //     .beads/redirect, bounded by the nearest repo root -- a directory holding
 //     .git or .jj, checked itself -- or by the filesystem root when CWD is
@@ -586,17 +586,17 @@ func resetRejectedBeadsDirEnvWarning() {
 //
 // The walk bound is the one config loading and the workspace gate use, so the
 // database, the config.yaml and redirects all resolve to the same .beads from
-// any cwd (be-8ff). A directory above the repo root belongs to a different
+// any cwd. A directory above the repo root belongs to a different
 // project and never supplies this workspace's .beads.
 //
 // A .beads/redirect the walk cannot follow ends discovery here with a warning
-// and an empty result (be-929): a redirect names the workspace its directory
+// and an empty result: a redirect names the workspace its directory
 // belongs to, and an ancestor workspace must not stand in for it.
 func FindBeadsDir() string {
 	// 1. BEADS_DIR, validated: a directory without workspace files is skipped
-	// rather than returned (bd-420). Skipping it means step 2 may run against a
+	// rather than returned. Skipping it means step 2 may run against a
 	// different workspace than the caller named, so the rejection is said
-	// outright rather than left silent (be-qm8.2.1).
+	// outright rather than left silent.
 	rejectedDir, rejectedReason := "", ""
 	if absBeadsDir, set := beadsDirFromEnv(); set {
 		rejectedReason = invalidBeadsDirEnvReason(absBeadsDir)

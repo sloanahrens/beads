@@ -14,7 +14,7 @@ import (
 )
 
 // DetailOptions selects the two expensive halves of the detail view. Both
-// default to off: the detail response carries counts only (be-ijck6q), and a
+// default to off: the detail response carries counts only, and a
 // caller that wants the rows asks for them.
 //
 // BriefDeps is opt-in for the opposite reason: dependencies are populated by
@@ -109,7 +109,7 @@ func GetIssueOrWisp(ctx context.Context, src DetailSource, id string) (*types.Is
 // Labels, dependencies, and counts are best effort, matching what both CLI
 // paths have always shipped: a detail view missing an edge list still beats
 // refusing to show the issue. A failed dependency read is not silent, though:
-// it sets DependenciesUnread, so an empty list is not read as "none" (gt-rxlpuq).
+// it sets DependenciesUnread, so an empty list is not read as "none".
 // The opt-in row streams are not best effort, because a caller that asked for
 // the rows gets a truthful answer or an error rather than a silently short list.
 func BuildIssueDetails(ctx context.Context, src DetailSource, issue *types.Issue, isWisp bool, opts DetailOptions) (*types.IssueDetails, error) {
@@ -158,7 +158,7 @@ func BuildIssueDetails(ctx context.Context, src DetailSource, issue *types.Issue
 // from a batch of rows, and both hand it to the same assembly below. A field
 // added to the view is added here once and reaches both callers, which is what
 // `bd show --json` needs: its batch path must answer exactly what its per-id
-// path answers (be-2wkz).
+// path answers.
 type detailRows struct {
 	labels          []string
 	dependencies    []*types.IssueWithDependencyMetadata
@@ -316,7 +316,7 @@ type dependentRow struct {
 // is one UNION ALL over a whole id list, so its plan is a different one. The
 // rows carry their created_at to this function from both paths, and ordering
 // them here is what makes `bd show --json` render a batch id exactly as it
-// renders that id alone, ties included (be-2wkz).
+// renders that id alone, ties included.
 func orderDependents(rows []dependentRow) []*types.IssueWithDependencyMetadata {
 	sort.SliceStable(rows, func(i, j int) bool {
 		if !rows[i].createdAt.Equal(rows[j].createdAt) {

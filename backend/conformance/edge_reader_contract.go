@@ -130,7 +130,7 @@ func RunEdgeReaderDistinguishesNoEdgesFromNoAnchor(t *testing.T, ctx context.Con
 // This is the sharpest difference from Relations, which drops such an edge
 // because it has no far end to hydrate. Two flavors are seeded — an
 // "external:" reference and a dangling id carrying no prefix — because the add
-// path allows both where a bare cross-prefix target is refused (be-39t0).
+// path allows both where a bare cross-prefix target is refused.
 func RunEdgeReaderReturnsTargetsVerbatim(t *testing.T, ctx context.Context, fixture EdgeReaderFixture) {
 	t.Helper()
 	anchor := fixture.IssuePrefix + "-verbatim-src"

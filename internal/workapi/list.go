@@ -452,7 +452,7 @@ func applyTypeSuppressions(in issueops.ListRequest, cfg ListConfig, filter *type
 	// listing: it names ONE bead and asks for its children, and the children
 	// of an ephemeral (wisp) parent are themselves wisps, whose parent-child
 	// edges live in wisp_dependencies. Suppressing the plane here answered
-	// "no children" for every ephemeral parent (be-8ws): the durable leg's
+	// "no children" for every ephemeral parent: the durable leg's
 	// ParentID subquery reads `dependencies`, where such a parent has no
 	// edges, and the wisp leg — the one that reads wisp_dependencies — never
 	// ran. Admitting the plane does not widen a DURABLE subtree's answer: an

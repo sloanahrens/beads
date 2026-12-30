@@ -209,7 +209,7 @@ func testAuditCrossTypeEpicTaskBlocking(t *testing.T, f Factory) {
 	must(t, s.CreateIssue(ctx(), withDefaults(&types.Issue{ID: "tk", Title: "Task", IssueType: types.TypeTask}), "a"))
 	must(t, s.CreateIssue(ctx(), withDefaults(&types.Issue{ID: "tk2", Title: "Task 2", IssueType: types.TypeTask}), "a"))
 
-	// Cross-type blocking is allowed between unrelated issues (bd-wg7ve):
+	// Cross-type blocking is allowed between unrelated issues:
 	// gating a task on an epic closing, or an epic on a task closing.
 	if err := s.AddDependency(ctx(), &types.Dependency{IssueID: "ep", DependsOnID: "tk", Type: types.DepBlocks}, "a"); err != nil {
 		t.Errorf("epic gated on unrelated task err = %v, want nil", err)

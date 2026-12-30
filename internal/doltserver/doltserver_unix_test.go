@@ -76,7 +76,7 @@ func TestParseDoltProcessPIDs(t *testing.T) {
 // TestIsProcessInDir drives isProcessInDirWith, the parse-and-compare step of
 // isProcessInDir, with lsof's -Fn field output injected. The host's lsof is
 // never run: on some hosts `lsof -a -p <pid> -d cwd -Fn` does not return, and
-// asking it hung this package's whole test binary until its timeout (be-x4e8).
+// asking it hung this package's whole test binary until its timeout.
 func TestIsProcessInDir(t *testing.T) {
 	dir := t.TempDir()
 

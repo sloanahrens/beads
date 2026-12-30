@@ -626,7 +626,7 @@ func testAuditSearchTextWordsAnyOrder(t *testing.T, f Factory) {
 // LIKE over raw-cased operands is case-sensitive on both implementations: Dolt uses
 // a binary table collation, and SQLite set PRAGMA case_sensitive_like (formerly sqlite/dsn.go).
 // SQLite's default LIKE is
-// ASCII-case-insensitive and silently diverged (bd-oyvc2.10). IDPrefix filtering
+// ASCII-case-insensitive and silently diverged. IDPrefix filtering
 // (sqlbuild/filter.go `id LIKE ?`) must therefore distinguish test-AB from test-ab.
 func testAuditSearchIDPrefixCaseSensitive(t *testing.T, f Factory) {
 	s := f(t)
@@ -650,7 +650,7 @@ func testAuditSearchIDPrefixCaseSensitive(t *testing.T, f Factory) {
 // The ParentID descendant branch (sqlbuild/filter.go `id LIKE CONCAT(?, '.%')`)
 // is likewise case-sensitive: with two sibling parents differing only by case,
 // each with a dotted child and no parent-child dep rows, listing one parent's
-// descendants must not leak the other-cased parent's child (bd-oyvc2.10).
+// descendants must not leak the other-cased parent's child.
 func testAuditSearchParentDescendantCaseSensitive(t *testing.T, f Factory) {
 	s := f(t)
 	c := ctx()

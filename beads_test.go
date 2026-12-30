@@ -23,10 +23,10 @@ func TestMain(m *testing.M) {
 
 // testMainInner holds TestMain's body so its defers run before the process
 // exits — os.Exit skips deferred calls, so TestMain itself must never defer
-// anything (be-5kkk6).
+// anything.
 func testMainInner(m *testing.M) int {
 	os.Setenv("BEADS_TEST_MODE", "1")
-	// AD-01 (be-c5p): allow root tests to connect to the test container.
+	// AD-01: allow root tests to connect to the test container.
 	os.Setenv("BEADS_TEST_SERVER", "1")
 	if err := testutil.EnsureDoltContainerForTestMain(); err != nil {
 		fmt.Fprintf(os.Stderr, "WARN: %v, skipping Dolt tests\n", err)
