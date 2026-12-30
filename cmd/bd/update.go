@@ -93,8 +93,8 @@ pointless).`,
 	// The non-interactive no-ID refusal lives in argument validation, which
 	// cobra runs before root's PersistentPreRunE — so a scripted `bd update
 	// $ID ...` with an empty $ID fails fast, before the pre-run hooks can
-	// open the store, run a version-bump migration, or auto-import JSONL.
-	// The interactive fallback itself is resolved in RunE.
+	// open the store, run a version-bump migration, or auto-import JSONL. The
+	// interactive fallback itself is resolved in RunE.
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && !AllowLastTouchedFallback() {
 			return HandleErrorRespectJSON("no issue ID provided (the last-touched fallback only applies in interactive sessions; pass an explicit issue ID or set BD_LAST_TOUCHED_FALLBACK=1)")

@@ -171,8 +171,8 @@ func testMainInner(m *testing.M) int {
 
 	// Clear BD_BACKUP_ENABLED / BEADS_BACKUP_ENABLED (legacy alias) so tests
 	// asserting on backup.enabled's auto-detected default aren't overridden by
-	// whatever the invoking shell happens to export for real bd usage.
-	// Tests that need a specific value set it explicitly via
+	// whatever the invoking shell happens to export for real bd usage. Tests
+	// that need a specific value set it explicitly via
 	// t.Setenv.
 	origBackupEnabled := os.Getenv("BD_BACKUP_ENABLED")
 	os.Unsetenv("BD_BACKUP_ENABLED")

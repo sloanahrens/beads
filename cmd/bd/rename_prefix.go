@@ -219,8 +219,8 @@ NOTE: This is a rare operation. Most users never need this command.`,
 // renamePrefixConfigOnlySample caps how many offending ids a refusal names.
 const renamePrefixConfigOnlySample = 5
 
-// runRenamePrefixConfigOnly sets issue_prefix without rewriting any id.
-// It is the one verb for a database whose prefix is unset, equal or
+// runRenamePrefixConfigOnly sets issue_prefix without rewriting any id. It is
+// the one verb for a database whose prefix is unset, equal or
 // stale while every stored id already carries the new prefix: `bd config set`
 // refuses the key, and a plain rename-prefix needs a current prefix to rename
 // from. When any id carries another prefix, setting the cell alone would split

@@ -28,8 +28,8 @@ This subcommand provides additional operations like merge and commit.`,
 var vcMergeStrategy string
 
 // blockedAfterMergeRecomputer is the narrow store surface that repairs the
-// denormalized is_blocked column for the rows a merge brought in.
-// Only the concrete stores implement it
+// denormalized is_blocked column for the rows a merge brought in. Only the
+// concrete stores implement it
 // (internal/storage/dolt/store.go, internal/storage/embeddeddolt/version_control.go);
 // it is NOT part of storage.DoltStorage.
 type blockedAfterMergeRecomputer interface {

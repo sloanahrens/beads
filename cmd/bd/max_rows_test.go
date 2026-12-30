@@ -25,8 +25,8 @@ import (
 // assert the *absence* of the false cap error and the trimmed row count — it
 // couldn't observe the truncation *notice* text, which printTruncationHint
 // gates on ui.IsStderrTerminal() and is unconditionally suppressed for a
-// subprocess's piped stderr. That subprocess test went with embedded Dolt.
-// This unit test asserts the underlying signal directly: with
+// subprocess's piped stderr. That subprocess test went with embedded Dolt. This
+// unit test asserts the underlying signal directly: with
 // Limit==MaxRows, both must bump by one so the query still over-fetches by
 // one row (restoring len(results) > effectiveLimit detection) while
 // EnforceMaxRowsCap doesn't trip on that extra row.
