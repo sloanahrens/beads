@@ -68,7 +68,7 @@ func TestAddDependencyCreatedAtUsesUTC(t *testing.T) {
 //
 // GetDependenciesWithMetadata and GetDependentsWithMetadata make nested GetIssue
 // calls inside a rows cursor, which the embedded engine cannot serve on one
-// connection (bd-tdgo.3). The populated-graph tests for both were unconditional
+// connection. The populated-graph tests for both were unconditional
 // t.Skip bodies with no assertion in them at all — green forever, including
 // against the limitation they were named for — so they were removed rather than
 // left reading as coverage. The empty-graph case below runs for real.
@@ -626,7 +626,7 @@ func TestGetNewlyUnblockedByClose_ClosedDependent(t *testing.T) {
 }
 
 // =============================================================================
-// Custom Status Visibility Tests (bd-1x0)
+// Custom Status Visibility Tests
 // =============================================================================
 
 // TestIsBlocked_CustomStatusBlocker verifies that a blocker with a custom status
@@ -864,7 +864,7 @@ func TestIsCrossPrefixDep(t *testing.T) {
 }
 
 // TestAddDependency_CrossPrefix_Refused pins the storage-side refusal of a
-// plain cross-prefix edge (be-39t0): it would be stored in depends_on_external
+// plain cross-prefix edge: it would be stored in depends_on_external
 // and counted, but never honored as a blocker, so AddDependency refuses it
 // before writing anything and points at the external form instead. The
 // external: reference keeps the old "skip target existence" behavior —
@@ -1451,7 +1451,7 @@ func TestAddDependency_ParentChild_CrossType_Allowed(t *testing.T) {
 }
 
 // =============================================================================
-// Self-Dependency Rejection Tests (bd-2qr)
+// Self-Dependency Rejection Tests
 // =============================================================================
 
 func TestAddDependency_SelfDependencyRejected(t *testing.T) {

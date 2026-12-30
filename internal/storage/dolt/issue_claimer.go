@@ -24,8 +24,8 @@ func NewIssueClaimer(store *DoltStore) (issueops.Claimer, error) {
 
 type issueClaimer struct{ store *DoltStore }
 
-// Claim runs the compare-and-set under claim-family verify-after-write
-// (bd-zccb9): under a degraded server the write's exit status is not truth in
+// Claim runs the compare-and-set under claim-family verify-after-write: under
+// a degraded server the write's exit status is not truth in
 // either direction, and a phantom claim is a duplicated implementation. Replay
 // is safe because the CAS is re-checked inside the replayed transaction.
 func (c *issueClaimer) Claim(ctx context.Context, request issueops.ClaimRequest) (issueops.ClaimResult, error) {

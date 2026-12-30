@@ -239,7 +239,7 @@ func TestRunInTransactionCrossTierCycleRejected(t *testing.T) {
 
 // A committed cycle that crosses the wisp tier mid-walk must still be found.
 // The cycle walk now expands one node's edges per recursion step in either
-// table (be-zbnm), so it has to follow A -> W (a dependencies row whose target
+// table, so it has to follow A -> W (a dependencies row whose target
 // is a wisp) and then W -> B (a wisp_dependencies row) to close A -> W -> B -> A.
 func TestCycleThroughWispEdgeIsFound(t *testing.T) {
 	store, cleanup := setupTestStore(t)
@@ -371,7 +371,7 @@ func TestRunInTransactionMixedTierCycleSameTierClosingEdgeRejected(t *testing.T)
 // It is the arm worth pinning because it is the SILENT one. It refuses nothing
 // and logs nothing, so the day types.IsSchedulingEdge grows a fifth member, a
 // stale inline copy of that set here would drop the new type into this arm and
-// commit real cycles with no signal at all (ga-2ltro.10).
+// commit real cycles with no signal at all.
 func TestRunInTransactionCrossTierNonSchedulingEdgeIsNotGated(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()

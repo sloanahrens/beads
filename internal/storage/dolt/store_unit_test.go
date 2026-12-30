@@ -189,7 +189,7 @@ func TestApplyConfigDefaults_TestModeWithPort(t *testing.T) {
 // This is the fix for Clown Show #14: The orchestrator's beads module injects
 // BEADS_DOLT_PORT=3307 from metadata.json, bypassing the test mode guard.
 //
-// AD-01 (be-c5p): port == DefaultSQLPort (3307) is never suppressed by
+// AD-01: port == DefaultSQLPort (3307) is never suppressed by
 // BEADS_TEST_SERVER=1 (see productionPortReasons Rule 1); only the
 // BEADS_PRODUCTION_PORT and dolt-server.port heuristics honor that opt-in.
 // This case covers the no-opt-in path (operator did NOT signal "I'm on a
@@ -570,7 +570,7 @@ func TestExecWithLongTimeoutDSNRewrite(t *testing.T) {
 
 // TestBuildServerDSN_PoolTimeouts verifies the shared pool's per-I/O deadlines:
 // 10s defaults when unset, and Config.PoolReadTimeout/PoolWriteTimeout
-// overrides carried through to the DSN (bd-vz0y9).
+// overrides carried through to the DSN.
 func TestBuildServerDSN_PoolTimeouts(t *testing.T) {
 	tests := []struct {
 		name         string

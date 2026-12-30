@@ -263,7 +263,7 @@ func TestIssueOperationsReopenWispStagesOnlyConcreteDurableChanges(t *testing.T)
 		if err := store.db.QueryRowContext(ctx, "SELECT is_blocked FROM issues AS OF 'HEAD' WHERE id = ?", "ops-staging-reopen-depender").Scan(&blocked); err != nil || !blocked {
 			t.Fatalf("committed durable recompute = %t, %v", blocked, err)
 		}
-		// events is dolt_ignored since migration 0062 (bd-red8u): the unrelated
+		// events is dolt_ignored since migration 0062: the unrelated
 		// audit row has no HEAD state and cannot ride the issues commit, but it
 		// must survive it in the working set. assertEventsNotCommitted keeps the
 		// plane invariant pinned here, where the recompute does advance HEAD.

@@ -166,7 +166,7 @@ func TestUpdateIssueMaintainsLeaseOwnership(t *testing.T) {
 
 	// An assignee transfer through generic update clears the old owner's lease
 	// rather than stamping a fresh one: the new holder did not claim through the
-	// lease-aware verb, so their hold is durable until they opt in (bd-9hpgf).
+	// lease-aware verb, so their hold is durable until they opt in.
 	if err := store.UpdateIssue(ctx, "lease-update", map[string]interface{}{"assignee": "bob"}, "dispatcher"); err != nil {
 		t.Fatalf("transfer assignee: %v", err)
 	}
@@ -509,7 +509,7 @@ func TestRowLockForcesConflictOnDisjointCellWrites(t *testing.T) {
 }
 
 // TestHeartbeatReclaimContendOnLeaseRow pins the property that replaced the
-// old heartbeat-vs-reaper row_lock guard (bd-lrgn1): a heartbeat (UPDATE of
+// old heartbeat-vs-reaper row_lock guard: a heartbeat (UPDATE of
 // the lease row) and a reclaim (DELETE of the same lease row) contend on the
 // SAME leases row, so Dolt's commit-time merge forces the second committer to
 // conflict — no shared lock cell needed. The loser's withRetryTx replay then

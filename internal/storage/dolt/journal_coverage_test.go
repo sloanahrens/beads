@@ -873,7 +873,7 @@ func TestEventsJournal_CommentPayloads(t *testing.T) {
 
 // TestEventsJournal_ActorAttribution pins WHO each journal row records: the
 // same acting identity the audit-events table resolves for the mutation,
-// threaded to the journal seam as an explicit parameter (bd-mbrxm). An LWW
+// threaded to the journal seam as an explicit parameter. An LWW
 // semantic-conflict detector reconciling replicas attributes each mutation
 // from this column, so the update, close and system (defer-wake) cases are
 // each pinned against the real store.

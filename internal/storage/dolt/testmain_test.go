@@ -76,7 +76,7 @@ func testMainInner(m *testing.M) int {
 		defer os.Unsetenv(testCircuitBreakerDirEnv)
 	}
 
-	// AD-01 (be-c5p): the test/bench harness opens a process-local dolt
+	// AD-01: the test/bench harness opens a process-local dolt
 	// sql-server (testcontainer or external port). The new database-name
 	// firewall in dolt.New refuses test-named DBs unless this opt-in is set.
 	os.Setenv("BEADS_TEST_SERVER", "1")
@@ -107,7 +107,7 @@ func testMainInner(m *testing.M) int {
 		defer testutil.TerminateDoltContainer()
 		testServerPort = testutil.DoltContainerPortInt()
 
-		// Guard against the ambient-Dolt-port bug (be-33se): confirm
+		// Guard against the ambient-Dolt-port bug: confirm
 		// applyConfigDefaults actually resolves to this suite's own
 		// container rather than a stray ambient BEADS_DOLT_SERVER_PORT.
 		resolveCfg := &Config{ServerPort: 0}
@@ -154,7 +154,7 @@ func testMainInner(m *testing.M) int {
 // should fail TestMain loudly (true) or fall back to the historical silent
 // skip (false). It fails loudly unless the operator explicitly opted out —
 // a test suite that cannot run its subject must not report a false "ok"
-// (be-r18: a merge gate reading this package's exit code has no other way
+// (a merge gate reading this package's exit code has no other way
 // to tell "passed" from "never ran").
 func shouldFailOnDoltUnavailable(explicitlySkipped bool) bool {
 	return !explicitlySkipped

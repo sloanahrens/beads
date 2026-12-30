@@ -9,7 +9,7 @@ import (
 )
 
 // ansiEscapeSeq matches ANSI SGR color codes. `dolt log` emits these even
-// when stdout is not a terminal (be-aru), so output must be scrubbed before
+// when stdout is not a terminal, so output must be scrubbed before
 // the commit hash can be parsed reliably.
 var ansiEscapeSeq = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
@@ -38,7 +38,7 @@ func parseDoltLogHash(out []byte) (string, error) {
 // connection. It is the local-filesystem half of verifying that a CLI-routing
 // target directory really is the store a connected sql-server has open,
 // rather than an unrelated or stale directory that merely contains a `.dolt`
-// folder (be-aru).
+// folder.
 func localBranchHash(ctx context.Context, dir, branch string) (string, error) {
 	logCtx, cancel := withFSCKTimeout(ctx)
 	defer cancel()
@@ -72,7 +72,7 @@ func withFSCKTimeout(ctx context.Context) (context.Context, context.CancelFunc) 
 // related by ancestry. A mismatch means dir is a different (often stale,
 // leftover-from-before-server-mode) Dolt repository that happens to also
 // satisfy "has a .dolt folder" — pushing/pulling through it would silently
-// operate on the wrong history (be-aru: a July embedded copy overwrote a
+// operate on the wrong history (a July embedded copy overwrote a
 // remote's September history this way).
 func staleLocalCLIDirError(cliDir, database, branch, serverHash, localHash string) error {
 	if serverHash != "" && localHash != "" && serverHash == localHash {
@@ -110,7 +110,7 @@ func displayLogHash(hash string) string {
 //
 // The server-head and local-head reads are not atomic: a legitimate commit
 // can land on the server between them, making a genuinely-synced directory
-// look momentarily stale (om-editorial review of be-wisp-u88). On a mismatch
+// look momentarily stale (review of be-wisp-u88). On a mismatch
 // this re-reads the server head once and accepts if the local hash matches
 // either reading, rather than refusing (and telling the operator to move
 // data aside) on what may be nothing but a race.

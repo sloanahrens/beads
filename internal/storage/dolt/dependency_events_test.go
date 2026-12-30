@@ -82,7 +82,7 @@ func TestDependencyEventEmission(t *testing.T) {
 			t.Fatalf("AddDependency: %v", err)
 		}
 
-		// events is dolt_ignored since 0062 (bd-red8u): the audit row is durable
+		// events is dolt_ignored since 0062: the audit row is durable
 		// in the working set, never part of committed history.
 		var recorded int
 		if err := store.db.QueryRowContext(ctx,
@@ -375,7 +375,7 @@ func TestNoEventDependencyOpsDoNotSweepDirtyEvents(t *testing.T) {
 	}
 	assertUncommitted := func(t *testing.T, strayID string) {
 		t.Helper()
-		// events is dolt_ignored since 0062 (bd-red8u): absence of the whole
+		// events is dolt_ignored since 0062: absence of the whole
 		// table from HEAD subsumes the original per-row sweep check — no
 		// dependency op can commit an event row on any path anymore.
 		assertEventsNotCommitted(ctx, t, store.db)

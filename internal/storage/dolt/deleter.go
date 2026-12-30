@@ -76,7 +76,7 @@ func (s *deleter) Delete(ctx context.Context, req issueops.DeleteRequest) (issue
 		if result.Deleted == 0 {
 			return nil
 		}
-		// Batch/off auto-commit (bd-4wamg): defer the version commit to an
+		// Batch/off auto-commit: defer the version commit to an
 		// explicit commit point, matching doltAddAndCommitInTx.
 		if storeops.VersionCommitDeferred(ctx) {
 			return nil

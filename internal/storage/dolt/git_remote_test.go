@@ -1324,8 +1324,8 @@ func TestCreateIssueAfterPull(t *testing.T) {
 	}
 
 	// Simulate a second peer via CLI: clone, add an issue row, commit, and
-	// push back to the shared remote. events is dolt_ignored since 0062
-	// (bd-red8u): the table is not part of committed history, so a fresh
+	// push back to the shared remote. events is dolt_ignored since 0062: the
+	// table is not part of committed history, so a fresh
 	// clone arrives without it and audit rows never cross a remote — the
 	// peer's contribution is the issue row alone.
 	cloneDir := filepath.Join(setup.baseDir, "clone-ai")

@@ -508,7 +508,7 @@ func TestRunInTransactionRemoveLabelEmitsEvent(t *testing.T) {
 }
 
 // assertRecordedEventCount counts audit rows in the working-set events table.
-// events is dolt_ignored since migration 0062 (bd-red8u): rows are durable and
+// events is dolt_ignored since migration 0062: rows are durable and
 // visible to every client of the store but never part of committed history,
 // so there is no committed variant of this assertion anymore — see
 // assertEventsNotCommitted for the plane check.

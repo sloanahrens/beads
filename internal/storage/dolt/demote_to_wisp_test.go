@@ -7,7 +7,7 @@ import (
 )
 
 // TestDemoteToWisp_NoHistory verifies that UpdateIssue with no_history=true
-// migrates the issue from the issues table to the wisps table. (be-x4l)
+// migrates the issue from the issues table to the wisps table.
 func TestDemoteToWisp_NoHistory(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -69,7 +69,7 @@ func TestDemoteToWisp_NoHistory(t *testing.T) {
 }
 
 // TestDemoteToWisp_Ephemeral verifies that UpdateIssue with wisp=true
-// migrates the issue from the issues table to the wisps table. (be-x4l)
+// migrates the issue from the issues table to the wisps table.
 func TestDemoteToWisp_Ephemeral(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -112,7 +112,7 @@ func TestDemoteToWisp_Ephemeral(t *testing.T) {
 }
 
 // TestDemoteToWisp_FieldUpdatesApplied verifies that other field updates
-// (e.g., title, status) are applied alongside the no_history migration. (be-x4l)
+// (e.g., title, status) are applied alongside the no_history migration.
 func TestDemoteToWisp_FieldUpdatesApplied(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -201,7 +201,7 @@ func TestDemoteToWisp_MetadataAndClosedAtUpdatesApplied(t *testing.T) {
 }
 
 // TestDemoteToWisp_LabelsPreserved verifies that labels are migrated
-// from the permanent labels table to wisp_labels during demotion. (be-x4l)
+// from the permanent labels table to wisp_labels during demotion.
 func TestDemoteToWisp_LabelsPreserved(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -253,7 +253,7 @@ func TestDemoteToWisp_LabelsPreserved(t *testing.T) {
 
 // TestDemoteToWisp_AlreadyInWisps verifies that calling UpdateIssue with
 // no_history=true on a wisp (already in wisps table) does not error and
-// behaves as a normal wisp update. (be-x4l)
+// behaves as a normal wisp update.
 func TestDemoteToWisp_AlreadyInWisps(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()

@@ -379,7 +379,7 @@ func TestDoltStoreConfig(t *testing.T) {
 }
 
 // TestSetConfigNormalizesIssuePrefix verifies that SetConfig strips trailing
-// hyphens from issue_prefix to prevent double-hyphen bead IDs (bd-6uly).
+// hyphens from issue_prefix to prevent double-hyphen bead IDs.
 func TestSetConfigNormalizesIssuePrefix(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -402,7 +402,7 @@ func TestSetConfigNormalizesIssuePrefix(t *testing.T) {
 }
 
 // TestCreateIssueNoDoubleHyphen verifies that issue IDs don't get double
-// hyphens even if the DB somehow has a trailing-hyphen prefix (bd-6uly).
+// hyphens even if the DB somehow has a trailing-hyphen prefix.
 func TestCreateIssueNoDoubleHyphen(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -436,7 +436,7 @@ func TestCreateIssueNoDoubleHyphen(t *testing.T) {
 }
 
 // TestCreateWispNoDoubleHyphen verifies that wisp IDs don't get double
-// hyphens even if the DB has a trailing-hyphen prefix (bd-6uly).
+// hyphens even if the DB has a trailing-hyphen prefix.
 func TestCreateWispNoDoubleHyphen(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -502,7 +502,7 @@ func TestCreateWispNoDoublePrefix(t *testing.T) {
 
 // TestTransactionCreateIssueNoDoubleHyphen verifies that issue IDs created
 // within a transaction don't get double hyphens if the DB has a trailing-hyphen
-// prefix (bd-6uly). This tests the transaction.go code path.
+// prefix. This tests the transaction.go code path.
 func TestTransactionCreateIssueNoDoubleHyphen(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -719,7 +719,7 @@ func TestCloseIssueNotFound(t *testing.T) {
 }
 
 // TestClosePromotedWisp verifies that bd close works for wisps that were
-// promoted to the issues table via PromoteFromEphemeral (bd-ftc).
+// promoted to the issues table via PromoteFromEphemeral.
 // Promoted wisps have -wisp- in their ID but live in the issues table,
 // so routing must fall through from the wisps table.
 func TestClosePromotedWisp(t *testing.T) {

@@ -63,7 +63,7 @@ func (o *issueOperations) Update(ctx context.Context, request issueops.UpdateReq
 }
 
 // verifiedUpdate verifies a coordination-only claim or a qualifying guarded
-// update after a write (bd-zccb9), and preserves the write outcome otherwise.
+// update after a write, and preserves the write outcome otherwise.
 // A re-read of assignee and status cannot prove an ordinary patch or its event
 // landed, even when the claim state already matches. The facade reaches the
 // same writes as ClaimIssue and UpdateIssueWithOptions, so under a degraded

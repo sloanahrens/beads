@@ -12,7 +12,7 @@ import (
 
 // TestFindWispDependentsRecursive verifies that FindWispDependentsRecursive
 // correctly discovers all transitive wisp dependents. This is the core logic
-// for cascade-deleting blocked step children during wisp GC (bd-7hjy).
+// for cascade-deleting blocked step children during wisp GC.
 func TestFindWispDependentsRecursive(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()

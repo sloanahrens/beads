@@ -26,7 +26,7 @@ const preReshapeVersion = 40
 const crossUpgradeTimeout = 4 * time.Minute
 
 // TestCrossUpgradeBoundaryMerge pins the cross-upgrade merge semantics from
-// the #4259 incident audit (bd-6dnrw.16): two clones whose common ancestor
+// the #4259 incident audit: two clones whose common ancestor
 // predates the dependencies PK reshape, each migrated to HEAD independently.
 // dependencies_merge_test.go only forks from post-migration ancestors, so
 // this exact geometry — the one that corrupted production — was untested.
@@ -155,7 +155,7 @@ func (e *crossUpgradeEnv) upgradeBranch(t *testing.T, branch string) {
 	// stamps its own migration wall clock on blocked rows - branches
 	// upgraded across a second boundary then differ in bookkeeping only and
 	// the raw DOLT_MERGE below reports a conflict, drowning the 4266 claim
-	// this test pins (bd-578h9.19; production avoids the geometry via the
+	// this test pins (production avoids the geometry via the
 	// remote-migrate gate, and the runtime recompute now preserves
 	// updated_at). Pin it to a constant on both branches.
 	if _, err := e.conn.ExecContext(e.ctx,

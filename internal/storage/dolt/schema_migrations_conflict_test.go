@@ -122,7 +122,7 @@ func readCursorHash(t *testing.T, store *DoltStore, version int) string {
 }
 
 // TestTryAutoResolveMergeConflicts_SchemaMigrationsTheirHashWins verifies the
-// mixed-vintage cursor-row conflict (bd-6dnrw.29): ours recorded (version,
+// mixed-vintage cursor-row conflict: ours recorded (version,
 // NULL) with a pre-#4270 binary, theirs recorded (version, sha256). The
 // conflict resolves automatically and keeps the recorded hash.
 func TestTryAutoResolveMergeConflicts_SchemaMigrationsTheirHashWins(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"github.com/steveyegge/beads/internal/types"
 )
 
-// Claim-family verify-after-write (bd-zccb9, from wyvern incident wy-ejph3).
+// Claim-family verify-after-write (from wyvern incident wy-ejph3).
 //
 // Under a degraded sql-server the write's exit status is not truth in either
 // direction: a claim can report success while the server-side transaction dies
@@ -63,7 +63,7 @@ func claimedBy(actor string) claimPostcondition {
 // spelling of the actor it already holds as idempotent and authorizes it
 // without rewriting the stored spelling (ClaimIssueInTx's idempotent-reclaim
 // branch), so verify must recognize that same identity or it fails loudly on
-// a write the CAS legitimately authorized (be-vc51, ga-2vy9p2).
+// a write the CAS legitimately authorized.
 func claimedAs(assignee string, status types.Status) claimPostcondition {
 	return claimPostcondition{
 		op: "claim",
@@ -85,7 +85,7 @@ func unclaimed() claimPostcondition {
 }
 
 // guardedUpdatePostcondition derives the postcondition for a guarded update
-// (bd-wsqvw: UpdateIssueOptions.ExpectedAssignee/ExpectedStatus) that writes
+// (UpdateIssueOptions.ExpectedAssignee/ExpectedStatus) that writes
 // the coordination fields. ok is false — no verification — when the update
 // carries no guard, when it guards but writes neither assignee nor status, or
 // when ordinary fields ride alongside the coordination write. Verification
@@ -123,7 +123,7 @@ func guardedUpdatePostcondition(opts storage.UpdateIssueOptions, updates map[str
 			// Identity-equivalence, not byte equality — same reason as
 			// claimedAs above: a coordination write that sets assignee to a
 			// respelling of an identity must verify against that identity,
-			// not the exact spelling requested (be-vc51, ga-2vy9p2).
+			// not the exact spelling requested.
 			if setsAssignee && !storageissueops.ActorMatches(assignee, newAssignee) {
 				return false
 			}
@@ -149,7 +149,7 @@ func (s *DoltStore) readClaimState(ctx context.Context, id string) (string, type
 // plane — and issueops.ClaimIssueInTx routes the compare-and-set by plane
 // (IsActiveWispInTx then WispTableRouting), so the compare-and-set lands on
 // wisps. Verifying that against `issues` finds no row and reports a write that
-// demonstrably succeeded as unverifiable (bd-yby99.4).
+// demonstrably succeeded as unverifiable.
 //
 // A failed plane probe degrades to the issues plane, which is where a durable
 // claim — the overwhelmingly common case — belongs anyway.

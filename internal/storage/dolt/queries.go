@@ -296,7 +296,7 @@ func (s *DoltStore) GetMoleculeProgress(ctx context.Context, moleculeID string) 
 		MoleculeID: moleculeID,
 	}
 
-	// Route to correct table based on whether molecule is a wisp (bd-w2w)
+	// Route to correct table based on whether molecule is a wisp
 	issueTable := "issues"
 	depTable := "dependencies"
 	parentCol := "depends_on_issue_id"

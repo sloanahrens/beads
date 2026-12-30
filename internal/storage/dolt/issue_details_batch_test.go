@@ -107,7 +107,7 @@ func TestGetIssueDetailsBatchStatementCountIsFixed(t *testing.T) {
 		t.Fatalf("wisp dependency: %v", err)
 	}
 	// The wisp carries a comment too: its count and comment rows must come from
-	// wisp_comments, the plane the single-id reads use (be-bpkt).
+	// wisp_comments, the plane the single-id reads use.
 	if _, err := store.AddIssueComment(ctx, wisp.ID, "tester", "a comment for the wisp"); err != nil {
 		t.Fatalf("wisp comment: %v", err)
 	}

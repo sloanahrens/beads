@@ -152,7 +152,7 @@ func requireDatabaseDropped(t *testing.T, ctx context.Context, admin *sql.DB, db
 // newPurgeRegressionStore creates a throwaway store against the test's own
 // Dolt container, mirroring setupBenchStore's schema-init shape without
 // setupBenchStore's BEADS_BENCH_DOLT_PORT opt-in — that opt-in firewalls real
-// `go test -bench` runs from ambient production Dolt ports (be-cfm3z) and is
+// `go test -bench` runs from ambient production Dolt ports and is
 // never set in CI, so a regression test that must actually run under plain
 // `go test` cannot depend on it.
 func newPurgeRegressionStore(t *testing.T, ctx context.Context, port int, dbName string) *DoltStore {

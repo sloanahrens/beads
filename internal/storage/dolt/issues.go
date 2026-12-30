@@ -231,7 +231,7 @@ func (s *DoltStore) updateIssue(ctx context.Context, id string, updates map[stri
 
 	// If updating a regular issue to no-history or ephemeral, migrate it to the
 	// wisps table instead of updating in-place. Table routing only happens at
-	// create time by default, so we must perform the migration here. (be-x4l)
+	// create time by default, so we must perform the migration here.
 	_, settingNoHistory := updates["no_history"]
 	_, settingWisp := updates["wisp"]
 	if settingNoHistory || settingWisp {
@@ -343,7 +343,7 @@ func (s *DoltStore) updateIssueChecked(ctx context.Context, id string, updates m
 
 	// A guarded update that writes the coordination fields (a reassign or a
 	// claim-on-behalf, bd-wsqvw) is claim-family: resolve it by verify-by-re-read
-	// (bd-zccb9) instead of trusting the exit status. Safe to replay after a
+	// instead of trusting the exit status. Safe to replay after a
 	// verified rollback — the guards are re-checked inside the replayed
 	// transaction, so a racing writer makes the replay refuse rather than
 	// clobber. Unguarded or non-coordination updates keep their exit status.
@@ -378,7 +378,7 @@ func (s *DoltStore) claimIssue(ctx context.Context, id string, actor string) err
 	// (https://www.dolthub.com/blog/2023-10-23-hold-my-beer/) — so retry is the
 	// only safety net under concurrent claimants. The body stays a single tx
 	// (CAS + DOLT_COMMIT); withRetryTx owns BeginTx and the final Commit.
-	// The whole write is then resolved by verify-by-re-read (bd-zccb9): under a
+	// The whole write is then resolved by verify-by-re-read: under a
 	// degraded server the exit status is not truth in either direction.
 	return s.verifiedClaimWrite(ctx, id, claimedBy(actor), func() error {
 		return s.withRetryTx(ctx, func(tx *sql.Tx) error {
@@ -436,8 +436,8 @@ func (s *DoltStore) ClaimReadyIssue(ctx context.Context, filter types.WorkFilter
 	return claimed, nil
 }
 
-// verifiedReadyClaim resolves a ready-claim write by verify-by-re-read
-// (bd-zccb9): the claimed ID is only known once the write body has run, so
+// verifiedReadyClaim resolves a ready-claim write by verify-by-re-read: the
+// claimed ID is only known once the write body has run, so
 // this cannot ride verifiedClaimWrite's id parameter — but the resolution
 // protocol is the same. Split from ClaimReadyIssue so injection tests can
 // drive the write seam directly, the same way the verifiedClaimWrite tests do.
@@ -521,7 +521,7 @@ func (s *DoltStore) ReclaimExpiredLeases(ctx context.Context, olderThan time.Dur
 // writer that loses Dolt's optimistic commit-time merge (1213/1205) is retried
 // rather than surfaced as a hard failure.
 func (s *DoltStore) UnclaimIssue(ctx context.Context, id string, actor string, force bool) error {
-	// verify-by-re-read (bd-zccb9): a phantom unclaim leaves the caller
+	// verify-by-re-read: a phantom unclaim leaves the caller
 	// believing the issue is released while it still holds the claim.
 	//
 	// withCircuitWrite wraps the write and its verification so circuit success
@@ -549,7 +549,7 @@ func (s *DoltStore) UnclaimIssue(ctx context.Context, id string, actor string, f
 // UnclaimIssue so a concurrent writer that loses Dolt's optimistic commit-time
 // merge is retried rather than surfaced as a hard failure.
 func (s *DoltStore) UnclaimIssueIfAssignee(ctx context.Context, id string, actor string, expectedAssignee string) error {
-	// verify-by-re-read (bd-zccb9), same reasoning as UnclaimIssue: the write
+	// verify-by-re-read, same reasoning as UnclaimIssue: the write
 	// and its verification sit under withCircuitWrite so circuit success is
 	// recorded once at the boundary, only after verifiedClaimWrite confirms the
 	// release landed.

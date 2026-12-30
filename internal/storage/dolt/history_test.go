@@ -15,7 +15,7 @@ import (
 // =============================================================================
 
 // TestHistory_UsesDedicatedLongTimeoutConnection guards against regressing to
-// the shared pool's 10s ReadTimeout (ga-ahnxx): a dolt_history_issues scan on
+// the shared pool's 10s ReadTimeout: a dolt_history_issues scan on
 // an issue with many revisions can legitimately take longer than that,
 // surfacing as an intermittent MySQL i/o timeout / invalid connection error
 // even though bd show on the same id succeeds instantly (a fast point lookup
