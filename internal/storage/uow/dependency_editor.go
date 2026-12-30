@@ -79,7 +79,7 @@ func (e *dependencyEditor) AddDependencies(ctx context.Context, request publicop
 // It is SOURCE-ROUTED, like the add: an edge lives in the plane its source
 // lives in, so the removal reads that plane rather than pinning the durable
 // one — a pinned removal cannot see a wisp-sourced edge and would report an
-// edge that is plainly there as missing (bd-yby99.17).
+// edge that is plainly there as missing.
 //
 // The delete inside the transaction is the found/not-found verdict. Taking it
 // from the write itself rather than from a lookup before it is what keeps the

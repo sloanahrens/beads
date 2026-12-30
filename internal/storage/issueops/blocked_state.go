@@ -12,7 +12,7 @@ import (
 // recompute needs. *sql.Tx satisfies it (the classic embedded path) and so
 // does the domain/db Runner (the server/proxied path): is_blocked is derived
 // state shared by both stacks, so they must derive it with the same code
-// (bd-6dnrw.44 item 3).
+// (item 3).
 type DBTX interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -213,7 +213,7 @@ var (
 // the statement's own cheap predicates: not already blocked, not closed, not
 // pinned. Each is a comparison on a row found by the primary-key IN list, so a
 // batch of ids costs one index lookup per id and never touches the dependency
-// graph (be-gxe3).
+// graph.
 //
 // It exists because the mark statement's predicate order is the engine's to
 // choose: measured on a 500-id batch of closed wisps the five correlated EXISTS
@@ -274,7 +274,7 @@ func selectBlockedCandidatesInTx(ctx context.Context, tx DBTX, candidatesSQL str
 // issues.updated_at (and wisps.updated_at) carry ON UPDATE CURRENT_TIMESTAMP,
 // and is_blocked is DERIVED state - letting a recompute bump updated_at
 // plants per-clone wall clock in a synced table (merge conflicts between
-// clones that recomputed the same flip at different times, bd-578h9.19) and
+// clones that recomputed the same flip at different times) and
 // makes stale-guard/conflict-guard consumers treat the row as user-edited.
 // An explicit assignment suppresses the ON UPDATE clause.
 func markBlockedTemplateForIssues() string {
@@ -475,7 +475,7 @@ func unmarkBlockedTemplateForWisps() string {
 
 // blockedRecomputeBatchSize caps the ids per candidate select and mark/unmark
 // UPDATE: five correlated EXISTS per id let a 200-id batch overrun the 10 s read
-// deadline under load (be-4bwl).
+// deadline under load.
 const blockedRecomputeBatchSize = 50
 
 //nolint:gosec // G201: callers pass constant templates; only IN-clause placeholders are formatted in.

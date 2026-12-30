@@ -1,6 +1,6 @@
 package db
 
-// Seam A cross-mode parity tests (bd-6dnrw.45): the direct/embedded stack
+// Seam A cross-mode parity tests: the direct/embedded stack
 // (internal/storage/issueops, what DoltStore executes) and the domain/db
 // repository (what proxied-server mode executes) read the SAME database here,
 // so list/ready semantics are compared row-for-row instead of relying on
@@ -146,7 +146,7 @@ func (s *testSuite) TestParityListStatusFilter() {
 }
 
 // Case 2: wisp inclusion — 5 permanent + 3 wisps (2 ephemeral, 1 NoHistory).
-// Pins the ready_work_union forced-IncludeEphemeral fix (bd-6dnrw.44 item 2).
+// Pins the ready_work_union forced-IncludeEphemeral fix (item 2).
 func (s *testSuite) TestParityWispInclusion() {
 	base := s.parityBase()
 	for n := 1; n <= 5; n++ {
@@ -222,7 +222,7 @@ func (s *testSuite) TestParityListLimit() {
 // Case 4: ready with a blocked dependency graph — the case the proxied CLI
 // cannot express end-to-end (bd dep add has no proxied dispatch). The b<-a
 // edge is written through the DOMAIN dependency use case, pinning is_blocked
-// maintenance in DependencySQLRepository.Insert (bd-6dnrw.44 item 3); the
+// maintenance in DependencySQLRepository.Insert (item 3); the
 // f<-g edge goes through the direct stack as the ground truth control.
 func (s *testSuite) TestParityReadyBlockedGraph() {
 	base := s.parityBase()
@@ -252,7 +252,7 @@ func (s *testSuite) TestParityReadyBlockedGraph() {
 	s.ElementsMatch(want, dom, "ready blocked graph: blocked/pinned/deferred excluded regardless of which stack wrote the edge")
 }
 
-// Case 4b: descendant expansion on blocking-edge insert (bd-6dnrw.44 item 3
+// Case 4b: descendant expansion on blocking-edge insert (item 3
 // residual): a blocks edge added to a PARENT must also drop its parent-child
 // descendants out of ready, whichever stack writes the edge. Case 4 is flat,
 // so it cannot see this; the empirical probe on 27bbecbd1 showed the domain
@@ -405,7 +405,7 @@ func (s *testSuite) TestParityLabelFilters() {
 // Case 8: sort tie-breaking with equal priority and created_at — the likeliest
 // real divergence (SQL ORDER BY vs Go-side sorts). Insert out of lexical order
 // so an id ASC tiebreak is observable, and run the counts path too, which had
-// its own ordering bugs (bd-6dnrw.43).
+// its own ordering bugs.
 func (s *testSuite) TestParitySortTieBreak() {
 	s.parityBase()
 	created := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)

@@ -103,7 +103,7 @@ var mutationEntryPoints = []string{
 	"PromoteFromEphemeralInTx",
 	"AddDependencyInTx",
 	"RemoveDependencyInTx",
-	"PruneOrphanDependenciesInTx", // bd dep prune-orphans (be-cgr)
+	"PruneOrphanDependenciesInTx", // bd dep prune-orphans
 	"AddLabelInTx",
 	"RemoveLabelInTx",
 	"UpdateIssueIDInTx",

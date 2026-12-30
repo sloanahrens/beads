@@ -43,7 +43,7 @@ func RemoveRemote(ctx context.Context, db DBConn, name string) error {
 // git-remote-cache; the embedded store's connection teardown sweeps those
 // (cleanGitRemoteCacheGarbage). Do NOT run DOLT_GC here: dolt_gc invalidates
 // every other open session on the same engine, so a failed fetch would break
-// concurrent in-flight connections (bd-6dnrw.10).
+// concurrent in-flight connections.
 func Fetch(ctx context.Context, db DBConn, peer, user string) error {
 	err := withRemoteEnvGuards(func() error {
 		if user != "" {
@@ -99,7 +99,7 @@ func ForcePush(ctx context.Context, db DBConn, remote, branch, user string) erro
 // the remote tracking ref. This is equivalent to DOLT_PULL(remote, branch) but
 // avoids a nil-pointer panic in embedded Dolt when upstream branch tracking is
 // not configured in repo_state.json (GH#3144). The merge runs through
-// MergeAndSettleWithStrategy (bd-6dnrw.40), so safe conflict classes are
+// MergeAndSettleWithStrategy, so safe conflict classes are
 // auto-resolved and FK cascade violations repaired, matching server-mode pulls.
 //
 // db must be a single session (see MergeAndSettleWithStrategy). See Push for the

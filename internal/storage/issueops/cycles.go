@@ -125,8 +125,8 @@ func appendDependencyGraphInTx(ctx context.Context, tx DBTX, depTables []string,
 // lies on a cycle. An edge u -> v is on a cycle exactly when u is reachable
 // from v, so this is precise where cycle enumeration is not: a DFS-based
 // detector records one cycle per back edge and can report a pre-existing
-// cycle through the same nodes instead of the one the new edge created
-// (bd-578h9.9). The graph must already contain the new edges.
+// cycle through the same nodes instead of the one the new edge created.
+// The graph must already contain the new edges.
 func CycleThroughEdgesInGraph(graph map[string][]string, edges [][2]string) string {
 	for _, edge := range edges {
 		source, target := edge[0], edge[1]

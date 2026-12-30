@@ -65,7 +65,7 @@ func getIssueFromTableInTx(ctx context.Context, tx DBTX, issueTable, labelTable,
 	// 1146 to learn the database needs migration 0055.
 	// Pins: TestGetIssueInTxMissingLeasesTableIsAnError and
 	// TestUpdateIssueInTxMissingLeasesTableIsAnError here, and (through the
-	// store) TestGetIssue/missing_leases_table_is_an_error_not_absent (be-bz4).
+	// store) TestGetIssue/missing_leases_table_is_an_error_not_absent.
 	if err == sql.ErrNoRows || missingOptionalIssueTable(err, issueTable) {
 		return nil, storage.ErrNotFound
 	}

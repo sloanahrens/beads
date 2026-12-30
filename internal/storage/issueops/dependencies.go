@@ -169,7 +169,7 @@ type DepTargetPrecheck struct {
 // transaction. It handles:
 //   - Wisp routing (auto-detected or caller-provided)
 //   - Source/target existence validation
-//   - Hierarchy deadlock validation for blocking deps (GH#1495, bd-wg7ve)
+//   - Hierarchy deadlock validation for blocking deps (GH#1495)
 //   - Cycle detection via recursive CTE across both dependency tables
 //   - Idempotent same-type updates (metadata only)
 //   - Type conflict detection
@@ -193,7 +193,7 @@ func addDependencyInTx(ctx context.Context, tx *sql.Tx, dep *types.Dependency, a
 
 	// A plain cross-project edge is stored but never honored as a blocker, so
 	// refuse it before any store access — the decision needs only the two IDs.
-	// This is the same refusal the dep add command makes (be-7pgc). The JSONL
+	// This is the same refusal the dep add command makes. The JSONL
 	// import does not pass through here (it inserts its edges in create.go), so
 	// a re-import still preserves a historical bare cross-prefix edge; callers
 	// that rebuild edges through this function (graph apply, migrate-personal)
@@ -1111,9 +1111,9 @@ func getIssuesByIDsInTx(ctx context.Context, tx DBTX, ids []string, wispSet map[
 				columns, pair.table, join, inClause)
 			rows, err := tx.QueryContext(ctx, querySQL, args...)
 			if err != nil && leasesTableMissing(err) {
-				// Un-migrated database (pre-0055, be-cm3): retry with the
+				// Un-migrated database (pre-0055): retry with the
 				// lease overlay stripped instead of failing this batch
-				// (be-2ex, sibling of get_issue.go's same retry).
+				// (sibling of get_issue.go's same retry).
 				rows, err = tx.QueryContext(ctx, degradeLeaseSQL(querySQL, join), args...)
 			}
 			if err != nil {

@@ -17,7 +17,7 @@ import (
 //
 // Callers should run PruneRemoteRefs and then DoltGC afterward to reclaim disk
 // space — remote-tracking refs still anchor the pre-compact chain, and GC
-// alone reclaims nothing while they exist (bd-agctw).
+// alone reclaims nothing while they exist.
 //
 // conn must be a single database connection (not a pooled *sql.DB) since the
 // stored procedures rely on session-scoped state (current branch, working set).

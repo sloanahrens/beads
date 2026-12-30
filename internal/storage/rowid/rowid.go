@@ -2,7 +2,7 @@
 // auxiliary history tables (events, comments, issue_snapshots,
 // compaction_snapshots).
 //
-// Background (bd-6dnrw.2, the aux-table sibling of gastownhall/beads#4259):
+// Background (the aux-table sibling of gastownhall/beads#4259):
 // migration 0037 converted these tables' BIGINT AUTO_INCREMENT primary keys to
 // CHAR(36) by backfilling `uuid_id = UUID()` — a *different* random value on
 // every clone. Because beads syncs by merging independent Dolt clones, two

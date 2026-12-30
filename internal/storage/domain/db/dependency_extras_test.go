@@ -250,7 +250,7 @@ func (s *testSuite) depCTEAcrossWisp() {
 
 func (s *testSuite) depCTEUnrelatedCycleIgnored() {
 	// Pre-existing cycle x -> y -> x exists. A separate, acyclic new edge
-	// p -> q must not be flagged just because *some* cycle exists (bd-578h9.9).
+	// p -> q must not be flagged just because *some* cycle exists.
 	s.seedIssueRow("bd-cte-uc-x")
 	s.seedIssueRow("bd-cte-uc-y")
 	s.seedIssueRow("bd-cte-uc-p")

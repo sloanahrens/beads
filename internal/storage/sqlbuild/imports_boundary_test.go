@@ -12,8 +12,8 @@ import (
 
 const modulePrefix = "github.com/steveyegge/beads/"
 
-// TestImportBoundaries pins the layering around the shared SQL-builder seam
-// (bd-6dnrw.46): sqlbuild is the bottom shared layer under both stacks, and
+// TestImportBoundaries pins the layering around the shared SQL-builder seam:
+// sqlbuild is the bottom shared layer under both stacks, and
 // sqlbuild imports domain (DefaultInfraTypes), so domain must never import
 // sqlbuild or issueops — either edge closes an import cycle and breaks the
 // extract-don't-unify structure. Only production files are checked; external

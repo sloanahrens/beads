@@ -61,7 +61,7 @@ func TestMigrationsWithProcedureCallsTakeDrainPath(t *testing.T) {
 }
 
 // TestFrozenNonIdempotentMigrationsHaveRepairs guards the second half of the
-// shared-server brick fix (ahdr-ovz / hq-oi0db). The init retry loop re-runs a
+// shared-server brick fix. The init retry loop re-runs a
 // whole migration after a transient, so any migration that writes the
 // dolt_nonlocal_tables system table and commits it with CALL DOLT_COMMIT must
 // survive replay. Two shapes are non-idempotent:

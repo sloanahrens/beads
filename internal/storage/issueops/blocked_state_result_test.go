@@ -26,7 +26,7 @@ func newBlockedStateResultMock(t *testing.T) (sqlmock.Sqlmock, DBTX) {
 }
 
 // expectBlockedStatePass scripts one fixpoint pass: the candidate selects that
-// narrow ids to the rows that can change (be-gxe3), then the mark and unmark
+// narrow ids to the rows that can change, then the mark and unmark
 // statements those ids reach.
 func expectBlockedStatePass(mock sqlmock.Sqlmock, table, alias string, ids []string, mark, unmark driver.Result) {
 	candidates := func() *sqlmock.Rows {

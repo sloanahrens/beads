@@ -113,7 +113,7 @@ func TestAddDependencyRefusesCrossPrefix(t *testing.T) {
 }
 
 // TestStoredCrossPrefixEdgeStillReads is the read-side regression for the
-// cross-prefix refusal (be-39t0). A bare cross-prefix edge stored before the
+// cross-prefix refusal. A bare cross-prefix edge stored before the
 // refusal — gt-a -> om-b, which ClassifyDepTarget writes to
 // depends_on_external as a plain target — must still come back from the shared
 // dependency read, so the edges already on disk stay listable for the by-hand

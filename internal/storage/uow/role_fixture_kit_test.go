@@ -23,7 +23,7 @@ import (
 // sameness is the point of the type; changing a signature here is a change to
 // all three backends and to every role wiring at once.
 //
-// FROZEN SURFACE. This file is owned by the scaffolding slice (bd-kue5t) and
+// FROZEN SURFACE. This file is owned by the scaffolding slice and
 // no role slice edits it. A role that needs a hook this kit does not expose
 // routes the addition through a follow-up commit against that bead, so the
 // three kits never drift apart in a worktree.

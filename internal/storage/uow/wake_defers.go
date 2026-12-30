@@ -28,7 +28,7 @@ import (
 // transaction would roll back, silently discarding the wisp wakes — every
 // subsequent ready read would then redo and re-discard the same writes
 // forever. Those wakes persist via uw.Commit(ctx, "") — the ephemeral
-// plain-COMMIT form RunTxEphemeral keeps for dolt_ignored state (bd-lrgn1) —
+// plain-COMMIT form RunTxEphemeral keeps for dolt_ignored state —
 // issued inside the work func; a serialization failure from it surfaces as
 // the closure's error and retries against a fresh unit of work, exactly like
 // a commit issued by RunTxResult itself.

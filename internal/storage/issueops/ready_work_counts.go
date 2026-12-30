@@ -68,7 +68,7 @@ func GetReadyWorkWithCountsInTx(ctx context.Context, tx *sql.Tx, filter types.Wo
 		return finishReadyWorkWithCounts(out, filter)
 	}
 
-	// Prefer the canonical wisp record when an ID exists in both tables (be-iabdi).
+	// Prefer the canonical wisp record when an ID exists in both tables.
 	wispByID := make(map[string]struct{}, len(wisps))
 	for _, w := range wisps {
 		if w != nil && w.Issue != nil {
@@ -93,7 +93,7 @@ func GetReadyWorkWithCountsInTx(ctx context.Context, tx *sql.Tx, filter types.Wo
 // finishReadyWorkWithCounts is the terminal hook every
 // GetReadyWorkWithCountsInTx exit path routes through: it applies the
 // caller-facing Limit trim and then enforces the defensive MaxRows cap
-// (be-x42v) on the delivered count — mirroring GetReadyWorkInTx's
+// on the delivered count — mirroring GetReadyWorkInTx's
 // non-counts path, where mergeReadyWisps already trims the merged
 // issues+wisps set to Limit before EnforceMaxRowsCap runs on it.
 //

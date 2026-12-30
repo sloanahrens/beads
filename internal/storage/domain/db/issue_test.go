@@ -779,7 +779,7 @@ func (s *testSuite) setClaimPools(value string) func() {
 }
 
 // issueClaimPoolAlias asserts the proxied-server (uow) claim path honors
-// claim.pools (bd-bguz6): an issue pre-assigned to a configured pool alias is
+// claim.pools: an issue pre-assigned to a configured pool alias is
 // claimable by any actor, exactly like the primary issueops.ClaimIssueInTx
 // path.
 func (s *testSuite) issueClaimPoolAlias() {
@@ -846,7 +846,7 @@ func (s *testSuite) issueClaimPoolStatusConflict() {
 
 // issueClaimCustomActiveStatus asserts the proxied-server claim path claims
 // from custom active-category statuses like the primary path's
-// ClaimableSourceStatusesInTx (bd-pq7m2), not from a hardcoded
+// ClaimableSourceStatusesInTx, not from a hardcoded
 // status = 'open' — and that non-active customs keep their anti-steal
 // protection (GH-3570 parity).
 func (s *testSuite) issueClaimCustomActiveStatus() {

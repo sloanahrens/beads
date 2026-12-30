@@ -46,7 +46,7 @@ func expectHydrationQuery(mock sqlmock.Sqlmock, table, id string, err error) {
 // The failure is also classified, not raw: the caller gets
 // ErrLeasesTableMissing, the same sentinel the write paths raise for this
 // database, so no one has to pattern-match a MySQL 1146 to learn the database
-// needs migration 0055 (be-bz4). This hydration does not retry the query with
+// needs migration 0055. This hydration does not retry the query with
 // the overlay stripped — see getIssueFromTableInTx.
 func TestGetIssueInTxMissingLeasesTableIsAnError(t *testing.T) {
 	tests := []struct {

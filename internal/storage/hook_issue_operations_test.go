@@ -132,7 +132,7 @@ func TestHookFiringStoreCompleteIssueOperationsFireOncePerCall(t *testing.T) {
 // goroutine, and the CLI mutates the result object it handed in right after
 // completing (cmd/bd close/update/reopen nil out .Dependencies), so handing
 // the runner the caller's pointer is a data race with a nondeterministic
-// payload (bd-9wgv3).
+// payload.
 func TestHookFiringStoreCompleteIssueOperationsSnapshotIssue(t *testing.T) {
 	runner := &recordingHookRunner{}
 	store := &HookFiringStore{runner: runner}

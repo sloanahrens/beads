@@ -194,7 +194,7 @@ func TestGetStaleIssuesInTxUnrelatedErrorPropagates(t *testing.T) {
 // (getReadyWispsInTx's unbounded call into searchTableInTxT): the leases case
 // used to be classified alongside wisp_labels as "broken wisp plane" in
 // counts_missing_table_test.go, but now degrades instead of erroring, same as
-// the mega-query (be-2ex).
+// the mega-query.
 func TestGetReadyWorkInTxDegradesOnMissingLeases(t *testing.T) {
 	_, mock, tx := beginMockTx(t)
 

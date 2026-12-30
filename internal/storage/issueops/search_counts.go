@@ -75,7 +75,7 @@ func SearchIssuesWithCountsInTx(ctx context.Context, tx *sql.Tx, query string, f
 		return finishSearchIssuesWithCounts(out, filter)
 	}
 
-	// Prefer the canonical wisp record when an ID exists in both tables (be-iabdi).
+	// Prefer the canonical wisp record when an ID exists in both tables.
 	wispByID := make(map[string]struct{}, len(wisps))
 	for _, w := range wisps {
 		if w != nil && w.Issue != nil {
@@ -173,7 +173,7 @@ func runSearchQueryInTx(ctx context.Context, tx *sql.Tx, tables FilterTables, wh
 func scanCountsRowsInTx(ctx context.Context, tx *sql.Tx, mainTable, query string, args []interface{}, hyd sqlbuild.CountsHydration) ([]*types.IssueWithCounts, error) {
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil && leasesTableMissing(err) {
-		// Un-migrated database (pre-0055, be-cm3): sqlbuild.SearchCountsSQL
+		// Un-migrated database (pre-0055): sqlbuild.SearchCountsSQL
 		// always joins leases, so `bd list`/`bd ready`/`bd query` would
 		// otherwise hard-fail on a database that has no leases table at all.
 		// Retry with the lease overlay stripped to NULLs.
@@ -209,7 +209,7 @@ func scanCountsRowsInTx(ctx context.Context, tx *sql.Tx, mainTable, query string
 // finishSearchIssuesWithCounts is the single terminal hook every
 // SearchIssuesWithCountsInTx exit path routes through: it sorts the merged
 // result, applies the caller-facing Limit trim, and only then enforces the
-// defensive MaxRows cap (be-x42v) on the delivered count — mirroring
+// defensive MaxRows cap on the delivered count — mirroring
 // searchInTx's trimToSearchLimit-before-EnforceMaxRowsCap ordering and
 // finishReadyWorkWithCounts in ready_work_counts.go.
 //

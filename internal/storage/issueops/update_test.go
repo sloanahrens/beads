@@ -6,7 +6,7 @@ import (
 	"github.com/steveyegge/beads/internal/types"
 )
 
-// TestManageLeaseOnUpdate pins the clear-only contract (bd-9hpgf, GH#4716):
+// TestManageLeaseOnUpdate pins the clear-only contract (GH#4716):
 // generic updates never arm a lease — arming belongs to claim/heartbeat. The
 // helper reports that the lease row must be dropped (DeleteLeaseInTx) whenever
 // the update leaves the claimed state or changes who holds the claim, and

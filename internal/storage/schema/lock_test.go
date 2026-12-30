@@ -375,12 +375,12 @@ func expectOnePendingMigration(t *testing.T, mock sqlmock.Sqlmock) {
 	mock.ExpectQuery(regexp.QuoteMeta("CALL DOLT_COMMIT('-m', 'schema: seed dolt_ignore patterns')")).
 		WillReturnRows(sqlmock.NewRows([]string{"hash"}))
 	expectDoltStatusRows(mock)
-	// MigrateUp probes the aux-rekey crash sentinel (bd-578h9.16); this
+	// MigrateUp probes the aux-rekey crash sentinel; this
 	// mocked world has no local_metadata table, so no crashed pass.
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM INFORMATION_SCHEMA\.TABLES`).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	// MigrateUp captures the pre-pass main cursor for the aux re-key
-	// watershed (bd-578h9.4) before the main migrations run.
+	// watershed before the main migrations run.
 	expectCursorProbe(mock, "schema_migrations", true)
 	expectScalar(mock, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations", "version", latest-1)
 	mock.ExpectExec("(?s)^CREATE TABLE IF NOT EXISTS schema_migrations").

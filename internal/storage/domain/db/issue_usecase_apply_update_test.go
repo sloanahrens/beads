@@ -76,7 +76,7 @@ func (s *testSuite) iucClaimConflict() {
 }
 
 // iucClaimOpenAssignedCopy pins the proxied-path refusal copy for an OPEN
-// issue assigned to another real actor (bd-at6rc parity, found by review):
+// issue assigned to another real actor (parity, found by review):
 // it must steer toward the holder like issueops.ClaimIssueInTx, keep the
 // ErrAlreadyClaimed wrap (the proxied batch exit code keys on errors.Is),
 // and never name an eviction command.

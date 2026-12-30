@@ -34,7 +34,7 @@ func GetEpicsEligibleForClosureInTx(ctx context.Context, tx DBTX) ([]*types.Epic
 		return nil, nil
 	}
 
-	// Step 2: Get parent-child dependencies from both tables (bd-w2w)
+	// Step 2: Get parent-child dependencies from both tables
 	// Wisp children store their parent-child deps in wisp_dependencies,
 	// so we must check both tables to find all children of an epic.
 	epicChildMap := make(map[string][]string)
@@ -73,7 +73,7 @@ func GetEpicsEligibleForClosureInTx(ctx context.Context, tx DBTX) ([]*types.Epic
 	}
 	childStatusMap := make(map[string]string)
 	if len(allChildIDs) > 0 {
-		// Check both issues and wisps tables for child statuses (bd-w2w)
+		// Check both issues and wisps tables for child statuses
 		for _, table := range []string{"issues", "wisps"} {
 			for start := 0; start < len(allChildIDs); start += queryBatchSize {
 				end := start + queryBatchSize

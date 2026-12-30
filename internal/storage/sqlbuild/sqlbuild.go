@@ -149,7 +149,7 @@ const IssueBaseColumnsLite = `id, content_hash, title,
 	       work_type, source_system, metadata, row_lock, storage_class`
 
 // LeaseSelectColumns is the lease overlay for full issue hydration. Leases
-// live in the ephemeral leases table (bd-lrgn1), not on the issues row, so
+// live in the ephemeral leases table, not on the issues row, so
 // every query selecting these must also add LeaseJoin to its FROM clause —
 // a query that forgets the join fails loudly on the leases.* reference.
 const LeaseSelectColumns = `leases.lease_expires_at, leases.heartbeat_at, leases.granted_node`

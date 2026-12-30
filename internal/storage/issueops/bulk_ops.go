@@ -419,7 +419,7 @@ func FindWispDependentsRecursiveInTx(ctx context.Context, tx DBTX, ids []string)
 // referenced by hook_bead on a non-closed issue row. hook_bead marks what an
 // agent's identity bead (issue_type "rig") currently has hooked, independent
 // of the target's own status: a hooked wisp can look idle by updated_at
-// while still being actively worked (be-yqp), so age-based wisp GC must
+// while still being actively worked, so age-based wisp GC must
 // treat this set as protected regardless of --age.
 func FindActiveHookBeadsInTx(ctx context.Context, tx DBTX) (map[string]bool, error) {
 	rows, err := tx.QueryContext(ctx,

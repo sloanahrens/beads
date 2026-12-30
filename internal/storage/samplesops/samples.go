@@ -78,7 +78,7 @@ func Prepare(request samplesops.AddRequest) Prepared {
 // engine is not asked to refuse one. Dolt does not refuse the statement this
 // package used to carry (assign NULL to the key when a stored field differed):
 // it exits 0 and leaves the stored row with a NULL key, so no error would reach
-// the caller (be-8o10). Instead the insert writes idempotently and AddInTx then
+// the caller. Instead the insert writes idempotently and AddInTx then
 // reads the row back INSIDE THE SAME TRANSACTION. An identical row is the retry
 // and is returned as prepared; a row whose fields differ, or no row at all, is
 // a primary-key collision with a different write and is an error naming the id,

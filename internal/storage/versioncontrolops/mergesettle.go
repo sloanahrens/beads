@@ -27,16 +27,16 @@ const memoryConfigKeyPrefix = kvkeys.MemoryConfigKeyPrefix
 // store's pull path (which drives it on a pinned autocommit connection via
 // MergeAndSettleWithStrategy): auto-resolving the conflict classes that are safe without
 // operator input (GH#2466 metadata, #4259 audit-only dependency edges,
-// bd-6dnrw.29 schema_migrations vintage rows, GH#2474 convergent kv.memory.*
+// schema_migrations vintage rows, GH#2474 convergent kv.memory.*
 // config rows) and repairing FK cascade
-// violations (bd-6dnrw.4). All functions take a DBConn, which *sql.Tx,
+// violations. All functions take a DBConn, which *sql.Tx,
 // *sql.Conn, and *sql.DB all satisfy.
 
 // MergeAndSettleWithStrategy merges ref into the current branch and settles
 // the result: safe conflict classes are auto-resolved, FK cascade violations
 // are repaired, and anything needing the operator aborts the merge. It is the
 // autocommit-mode equivalent of server-mode pullWithAutoResolve and is used by
-// the embedded pull path (bd-6dnrw.40), where Dolt stored procedures cannot run
+// the embedded pull path, where Dolt stored procedures cannot run
 // inside an explicit SQL transaction.
 //
 // db must be a single session (a pinned *sql.Conn, or a *sql.DB used
@@ -55,7 +55,7 @@ const memoryConfigKeyPrefix = kvkeys.MemoryConfigKeyPrefix
 func MergeAndSettleWithStrategy(ctx context.Context, db DBConn, ref, strategy string) error {
 	// Capture pre-merge cleanliness before anything runs: abortMerge's
 	// hard-reset fallback is only safe when nothing uncommitted predates
-	// the merge (bd-578h9.2).
+	// the merge.
 	preMergeClean := workingSetClean(ctx, db)
 
 	if _, err := db.ExecContext(ctx, "SET @@dolt_allow_commit_conflicts = 1"); err != nil {
@@ -78,7 +78,7 @@ func MergeAndSettleWithStrategy(ctx context.Context, db DBConn, ref, strategy st
 // the transaction rolled back) and the working set restored, so the conflicts
 // are no longer queryable from dolt_conflicts — they were captured before the
 // abort precisely so callers with a conflict-reporting contract (PullFrom) can
-// still surface them (bd-578h9.15). Unwrap returns the merge statement's own
+// still surface them. Unwrap returns the merge statement's own
 // error, when there was one.
 type MergeConflictsError struct {
 	Conflicts []storage.Conflict
@@ -111,7 +111,7 @@ var ErrPullBehindFastForwardable = errors.New("pull merged nothing but the local
 
 // SettleMerge finishes a merge that ran on db with the session flags
 // MergeAndSettleWithStrategy sets: it auto-resolves the safe conflict classes,
-// repairs FK cascade violations (bd-6dnrw.4), and leaves the settled working
+// repairs FK cascade violations, and leaves the settled working
 // set in place — or aborts the merge when anything needs the operator. mergeErr
 // is the merge statement's own error; it is surfaced whenever nothing was
 // resolved or repaired. preMergeClean reports whether the working set was
@@ -201,7 +201,7 @@ func SettleMerge(ctx context.Context, db DBConn, mergeErr error, preMergeClean b
 
 	// Conclude the merge for resolved conflicts only now, after the FK repair:
 	// DOLT_COMMIT refuses a violated working set, so a merge carrying both
-	// classes could never settle when the resolver committed first (bd-578h9.14).
+	// classes could never settle when the resolver committed first.
 	switch {
 	case resolved:
 		if err := CommitResolvedConflicts(ctx, db); err != nil {
@@ -238,7 +238,7 @@ func SettleMerge(ctx context.Context, db DBConn, mergeErr error, preMergeClean b
 // proven safe without operator input, e.g. GH#2466 metadata), no allowlist
 // applies here: the operator named the strategy, so every conflicted table is
 // resolved with it. FK cascade violations a resolution can leave behind
-// (bd-6dnrw.4) are still repaired — or refused — exactly like SettleMerge, so
+// are still repaired — or refused — exactly like SettleMerge, so
 // a strategy-resolved merge can never silently commit a violated working set.
 //
 // db must be a single session (a pinned *sql.Conn, or a *sql.DB used
@@ -258,7 +258,7 @@ func MergeWithStrategy(ctx context.Context, db DBConn, ref, author, strategy str
 
 	// Capture pre-merge cleanliness before anything runs: abortMerge's
 	// hard-reset fallback is only safe when nothing uncommitted predates the
-	// merge (bd-578h9.2), same as MergeAndSettleWithStrategy.
+	// merge, same as MergeAndSettleWithStrategy.
 	preMergeClean := workingSetClean(ctx, db)
 
 	if _, err := db.ExecContext(ctx, "SET @@dolt_allow_commit_conflicts = 1"); err != nil {
@@ -340,7 +340,7 @@ func MergeWithStrategy(ctx context.Context, db DBConn, ref, author, strategy str
 // fall back to a hard reset — but only when the working set was clean before
 // the merge ran. The most common reason --abort fails is a merge that
 // REFUSED TO START on a dirty working set; hard-resetting there would
-// destroy uncommitted data the merge never touched (bd-578h9.2).
+// destroy uncommitted data the merge never touched.
 // Best-effort: the caller's error is what matters.
 func abortMerge(ctx context.Context, db DBConn, preMergeClean bool) {
 	if _, err := db.ExecContext(ctx, "CALL DOLT_MERGE('--abort')"); err != nil && preMergeClean {
@@ -377,8 +377,8 @@ func workingSetClean(ctx context.Context, db DBConn) bool {
 //
 //   - schema_migrations: pre-#4270 binaries record (version, NULL content_hash)
 //     while post-#4270 binaries record (version, sha256), so two clones applying
-//     the SAME migration with mixed binary vintages conflict on the cursor row
-//     (bd-6dnrw.29). When one side's hash is NULL/empty and the other has one
+//     the SAME migration with mixed binary vintages conflict on the cursor row.
+//     When one side's hash is NULL/empty and the other has one
 //     (or both are equal), the row is resolved keeping the hash — recorded
 //     provenance beats its absence, and the result converges across clones.
 //     Two DIFFERENT non-empty hashes are the #4259 schema fork itself and are
@@ -421,7 +421,7 @@ func workingSetClean(ctx context.Context, db DBConn) bool {
 //
 // The resolved tables are staged but NOT committed: the caller must run
 // CommitResolvedConflicts after the FK cascade repair, because DOLT_COMMIT
-// refuses a working set with outstanding constraint violations (bd-578h9.14).
+// refuses a working set with outstanding constraint violations.
 func TryAutoResolveMergeConflicts(ctx context.Context, db DBConn) (bool, error) {
 	rows, err := db.QueryContext(ctx, "SELECT `table`, num_conflicts FROM dolt_conflicts")
 	if err != nil {
@@ -570,8 +570,7 @@ func TryAutoResolveMergeConflicts(ctx context.Context, db DBConn) (bool, error) 
 // resolved=true MUST call this, and only AFTER TryRepairFKCascadeViolations
 // has run: DOLT_COMMIT refuses a working set with outstanding constraint
 // violations, so a merge carrying both an auto-resolvable conflict and an FK
-// cascade violation could never settle while the resolver committed first
-// (bd-578h9.14).
+// cascade violation could never settle while the resolver committed first.
 func CommitResolvedConflicts(ctx context.Context, db DBConn) error {
 	if _, err := db.ExecContext(ctx, "CALL DOLT_COMMIT('-m', 'auto-resolve merge conflicts: metadata, dependencies, schema_migrations, config, issues (field-level three-way merge), labels/comments/events (union)')"); err != nil {
 		return fmt.Errorf("failed to commit resolved conflicts: %w", err)
@@ -708,7 +707,7 @@ func resolvedConfigConflictKeys(ctx context.Context, db DBConn) ([]string, error
 // schemaMigrationsConflictsAreVintageOnly reports whether every conflicted
 // schema_migrations row is the same migration version present on BOTH sides
 // whose content hashes are compatible: equal, or NULL/empty on exactly one side
-// (a pre-#4270 binary recorded the version without a hash, bd-6dnrw.29). Two
+// (a pre-#4270 binary recorded the version without a hash). Two
 // different non-empty hashes mean the clones applied different content for the
 // same version — the #4259 schema fork — and are never auto-resolved. A row
 // deleted on one side is not a vintage artifact either.
@@ -801,7 +800,7 @@ func resolveConflictDepTarget(issueTarget, wispTarget, external sql.NullString) 
 // fkCascadeRepairDeletes maps each synced child table holding a FOREIGN KEY to
 // issues(id) (migrations 0041/0042 added ON DELETE/UPDATE CASCADE; ignored
 // migration 0002 covers child_counters) to the DELETE that applies the FK's
-// cascade semantics by hand after a merge (bd-6dnrw.4).
+// cascade semantics by hand after a merge.
 //
 // Dolt merges each table row-wise and never re-executes cascades, so "clone A
 // deletes issue X" merged with "clone B inserts a child row referencing X"
@@ -823,7 +822,7 @@ var fkCascadeRepairDeletes = map[string]string{
 }
 
 // TryRepairFKCascadeViolations repairs the post-merge foreign-key constraint
-// violations produced by the delete-vs-insert cascade hazard (bd-6dnrw.4): for
+// violations produced by the delete-vs-insert cascade hazard: for
 // every violating table it deletes the rows whose issue reference dangles,
 // clears that table's dolt_constraint_violations entries, and stages the
 // table. The caller's session must run with

@@ -8,7 +8,7 @@ import "strings"
 // handed: a dotted alias like "gastown.mayor" gets its dot replaced wherever
 // a dot is unsafe for that context — "__" in a session name, "_" in a Dolt
 // table/database name, "-" elsewhere — and bd only ever sees the resulting
-// string, never the substitution itself (ga-wzl83). None of ".", "_", "-"
+// string, never the substitution itself. None of ".", "_", "-"
 // carries meaning in an identity string: each is always a positional
 // separator between a rig and a role/agent name, never part of either name.
 // Collapsing a run of them to one canonical separator lets two spellings of
@@ -20,7 +20,7 @@ import "strings"
 // gascity's session-name encoding (session_name.go) substitutes "--" for a
 // rig-qualified agent's "/" — a DIFFERENT identity from one substituting "_"
 // or "__" for a dotted alias's "." — so it decodes to a literal "/" instead
-// of collapsing into the generic "_" separator (ga-2vy9p2). Any other run,
+// of collapsing into the generic "_" separator. Any other run,
 // including "__" and longer or mixed runs, still collapses to "_": those
 // keep meaning nothing but "here was some separator". A raw "/" already
 // passes through unchanged (it hits the default case below), which is what
@@ -42,11 +42,10 @@ import "strings"
 // unassigned issue would start matching everyone.
 //
 // This is a package-local duplicate of internal/validation/issue.go's
-// canonicalActor (ga-wzl83): issueops sits below validation in the layering
+// canonicalActor: issueops sits below validation in the layering
 // (storage depending on a higher-level validation package would invert it),
 // so the two copies stay independent rather than sharing an import. Keep
-// them in sync if the separator set or normalization rule ever changes
-// (ga-5ksp5).
+// them in sync if the separator set or normalization rule ever changes.
 func canonicalActor(s string) string {
 	if s == "" {
 		return ""
@@ -84,7 +83,7 @@ func actorMatches(a, b string) bool {
 }
 
 // ActorMatches is the exported form of actorMatches. Exported for the
-// proxied-server (uow) claim path in internal/storage/domain/db (ga-v2k49),
+// proxied-server (uow) claim path in internal/storage/domain/db,
 // which builds its own claim UPDATE rather than calling ClaimIssueInTx —
 // same reason lease.go's RowLockClause and FreshRowLock are exported, and
 // same package-local-duplicate-over-cross-layer-import tradeoff documented on

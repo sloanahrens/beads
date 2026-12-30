@@ -208,7 +208,7 @@ func (s *testSuite) depInsertFKViolation() {
 // this database is not expected to hold is not a missing local issue. An id whose
 // prefix names another repository is classified external, like an "external:"
 // reference, and lands in depends_on_external — the one target column with no
-// foreign key — so fk_dep_issue_target never sees it (bd-ocrn7).
+// foreign key — so fk_dep_issue_target never sees it.
 func (s *testSuite) depInsertForeignRepoTarget() {
 	s.seedIssueRow("bd-dep-foreign-src")
 	const target = "otherrig-9001"

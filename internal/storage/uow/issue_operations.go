@@ -235,7 +235,7 @@ func (o *issueOperations) Update(ctx context.Context, request publicops.UpdateRe
 				return publicops.UpdateResult{}, "", err
 			}
 		}
-		// ActorMatches (not a verbatim compare, ga-v2k49): a holder re-claiming
+		// ActorMatches (not a verbatim compare): a holder re-claiming
 		// under a respelled identity is a real CAS win one layer down (domain/db's
 		// Claim already canonicalizes), so this bookkeeping must recognize it as
 		// the same no-op rather than staging a phantom history entry.

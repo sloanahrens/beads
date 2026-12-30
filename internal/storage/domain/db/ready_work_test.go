@@ -384,7 +384,7 @@ func (s *testSuite) readySortByPriority() {
 // one bad id unable to answer any question about the others.
 //
 // The canonical copy is the WISPS one, and the read answers with it. That is
-// the verdict the per-table seam has always reached (issueops, be-iabdi) and
+// the verdict the per-table seam has always reached (issueops) and
 // the one `bd doctor --check=validate --fix` acts on: it deletes the stale
 // ISSUES copy, the same row this drops. scanIDSrcPage carries the full
 // argument.

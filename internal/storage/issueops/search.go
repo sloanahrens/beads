@@ -62,7 +62,7 @@ type searchProjection[T any] struct {
 	// merge branch (issues+wisps) needs this to re-sort the concatenation
 	// of two independently-ordered legs before trimming to filter.Limit —
 	// without it, the trim keeps whichever leg happens to come first in
-	// the concatenation regardless of sort rank (be-x42v.4 round-5
+	// the concatenation regardless of sort rank (round-5
 	// follow-up). A projection with no sortable payload beyond the id
 	// (idProjection scans bare IDs, no column data) can still order the one
 	// Go-side key — "id" IS its payload — and returns false for every other
@@ -234,7 +234,7 @@ func searchInTx[T any](ctx context.Context, tx DBTX, query string, filter types.
 		}
 		if len(wispResults) > 0 {
 			// Prefer the canonical wisp record when an ID exists in both tables.
-			// Cross-table dups are a transient data-integrity issue (be-iabdi);
+			// Cross-table dups are a transient data-integrity issue;
 			// hard-erroring breaks every lookup city-wide.
 			wispByID := make(map[string]struct{}, len(wispResults))
 			for _, w := range wispResults {
@@ -252,7 +252,7 @@ func searchInTx[T any](ctx context.Context, tx DBTX, query string, filter types.
 			// the merge's trimToSearchLimit call below, or trimming just
 			// keeps "however many durable rows fit" and can silently drop
 			// a higher-ranked wisp in favor of a lower-ranked durable row
-			// (be-x42v.4 round-5 follow-up). Mirrors
+			// (round-5 follow-up). Mirrors
 			// finishSearchIssuesWithCounts's sortSearchIssuesWithCounts,
 			// which already sorts before its own trim.
 			sortMergedResults(results, proj.less, filter.SortBy, filter.SortDesc)
@@ -321,7 +321,7 @@ func goSideSortAndTrim[T any](results []T, id func(T) string, sortDesc bool, bou
 // before the caller-facing MaxRows cap check runs. Every searchInTx exit
 // path routes results returned to the caller through this before
 // EnforceMaxRowsCap — see the comment above the final merge check for why
-// (be-x42v.4 round-4 follow-up, mirrors finishReadyWorkWithCounts).
+// (round-4 follow-up, mirrors finishReadyWorkWithCounts).
 func trimToSearchLimit[T any](results []T, limit int) []T {
 	if limit > 0 && len(results) > limit {
 		return results[:limit]
@@ -388,9 +388,9 @@ func searchTableInTxT[T any](ctx context.Context, tx DBTX, query string, filter 
 
 	rows, err := tx.QueryContext(ctx, querySQL, args...)
 	if err != nil && proj.joinLeases && leasesTableMissing(err) {
-		// Un-migrated database (pre-0055, be-cm3): retry with the lease
-		// overlay stripped instead of failing the whole search (be-2ex,
-		// sibling of get_issue.go/search_counts.go's same retry).
+		// Un-migrated database (pre-0055): retry with the lease
+		// overlay stripped instead of failing the whole search (sibling of
+		// get_issue.go/search_counts.go's same retry).
 		rows, err = tx.QueryContext(ctx, degradeLeaseSQL(querySQL, sqlbuild.LeaseJoin(tables.Main)), args...)
 	}
 	if err != nil {
@@ -463,9 +463,9 @@ func searchTablePatternBT[T any](ctx context.Context, tx DBTX, query string, fil
 
 	fetchRows, err := tx.QueryContext(ctx, fetchSQL, fetchArgs...)
 	if err != nil && proj.joinLeases && leasesTableMissing(err) {
-		// Un-migrated database (pre-0055, be-cm3): retry with the lease
+		// Un-migrated database (pre-0055): retry with the lease
 		// overlay stripped instead of failing the Pattern B hydration
-		// fetch (be-2ex).
+		// fetch.
 		fetchRows, err = tx.QueryContext(ctx, degradeLeaseSQL(fetchSQL, sqlbuild.LeaseJoin(tables.Main)), fetchArgs...)
 	}
 	if err != nil {
@@ -504,7 +504,7 @@ func searchTablePatternBT[T any](ctx context.Context, tx DBTX, query string, fil
 }
 
 // EffectiveSearchLimit returns the SQL LIMIT to apply given a caller-supplied
-// Limit and a defensive MaxRows cap. Semantics (architecture be-jp5s D1/R-03):
+// Limit and a defensive MaxRows cap. Semantics (architecture D1/R-03):
 //
 //   - limit=0, maxRows=0: returns 0 (no LIMIT clause; unlimited)
 //   - limit=N, maxRows=0: returns N (today's --limit behavior)

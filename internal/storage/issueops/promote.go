@@ -28,7 +28,7 @@ func PromoteFromEphemeralInTx(ctx context.Context, tx DBTX, id string, actor str
 	// wisp-plane state, and everything that infers the plane from flags —
 	// most damagingly import's table routing — silently re-planes it back
 	// into the (default-export-excluded) wisps table, dropping its relations
-	// on the way (bd-r9uce). Post-promotion the flag has no meaning.
+	// on the way. Post-promotion the flag has no meaning.
 	issue.Ephemeral = false
 	issue.NoHistory = false
 	// Promotion clears an explicit ephemeral class marker to select normalized

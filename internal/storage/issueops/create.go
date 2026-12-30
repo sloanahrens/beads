@@ -70,7 +70,7 @@ type CreateIssueResult struct {
 	ChangedTables map[string]bool
 	// StaleRejected reports that the RejectStaleUpserts guard kept the stored
 	// row: nothing was written, and the issue's aux data must not be
-	// persisted by later batch stages either (bd-578h9.8).
+	// persisted by later batch stages either.
 	StaleRejected         bool
 	persistedDependencies []persistedDependency
 	// persistedComments are the comments this create actually inserted, carried
@@ -145,7 +145,7 @@ func createIssueInTxWithResult(ctx context.Context, tx DBTX, bc *BatchContext, i
 	if staleRejected {
 		// The stored row is strictly newer than this snapshot: nothing was
 		// written, and the snapshot's labels/comments belong to the older
-		// version, so they must not merge in either (bd-578h9.8).
+		// version, so they must not merge in either.
 		result.StaleRejected = true
 		if bc.Opts.OnStaleRejected != nil {
 			bc.Opts.OnStaleRejected(issue.ID)
@@ -425,7 +425,7 @@ func CreateIssuesInTxWithContext(ctx context.Context, tx DBTX, bc *BatchContext,
 	// below before PersistDependenciesWithOptionsResult runs, and that pass
 	// resolves each target on its own plane, so the edge is writable — the
 	// old per-batch filter skip-reported it, and since a re-import upserts the
-	// rows unchanged the edge was never backfilled (wy-4276q8, wy-a648lq). A
+	// rows unchanged the edge was never backfilled. A
 	// caller that writes the two planes on different SQL sessions
 	// (doltTransaction.CreateIssues) validates up front and passes one plane
 	// per call, so a mixed batch reaching here always shares one tx.
@@ -773,17 +773,17 @@ func checkCrossTableIDCollision(ctx context.Context, tx DBTX, id, issueTable str
 // overwrite live rows — worst case is a no-op. Otherwise the INSERT … ON
 // DUPLICATE KEY UPDATE runs, so explicit `bd import` keeps UPSERT semantics;
 // with opts.RejectStaleUpserts the update half is conditional on the incoming
-// row being strictly newer than the stored one (bd-pkim8, bd-hj85c).
+// row being strictly newer than the stored one.
 // Staleness is decided by an explicit in-transaction read (stored updated_at
 // strictly newer ⇒ rejected) so callers can skip aux persistence and count
-// the row as skipped instead of created (bd-578h9.8). Equal-timestamp rows
+// the row as skipped instead of created. Equal-timestamp rows
 // are deliberately NOT rejected here, even though the ODKU's
 // VALUES(updated_at) > updated_at condition keeps every stored column for
 // them: updated_at has second granularity, so a tie may be two distinct
 // same-second updates — the local row must win the tie (an incoming row with
 // an empty notes field must not wipe local notes), but its aux data
 // (labels/comments/deps, which never bump updated_at) still merges
-// additively (bd-hj85c).
+// additively.
 //
 //nolint:gosec // G201: table is a hardcoded constant
 func InsertIssueIfNew(ctx context.Context, tx DBTX, issueTable string, issue *types.Issue, opts storage.BatchCreateOptions) (isNew bool, staleRejected bool, err error) {

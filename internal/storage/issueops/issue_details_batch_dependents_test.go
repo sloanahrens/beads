@@ -15,7 +15,7 @@ import (
 // the statement keeps that iterator's ORDER BY created_at ASC and gains no
 // tiebreaker of its own (the pinned SQL test in internal/storage/dolt would
 // have to be loosened for one), and the row's created_at still reaches the
-// assembly, which is where equal timestamps are ordered (be-2wkz).
+// assembly, which is where equal timestamps are ordered.
 func TestReadBatchDependentsKeepsThePerIssueOrderAndKey(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {

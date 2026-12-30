@@ -25,7 +25,7 @@ import (
 // What it models: the PRIMARY KEY (a repeated id without an ON DUPLICATE clause
 // is a duplicate-key error), the idempotent duplicate branch (`id = id` leaves
 // the stored row alone), and — for any other ON DUPLICATE clause — the outcome
-// owl observed for the old statement on Dolt (be-8o10): a differing duplicate
+// owl observed for the old statement on Dolt: a differing duplicate
 // exits 0 with the stored key cleared instead of being refused. Modelling that
 // last case is what lets a regression to the old statement turn the collision
 // test red; the real-engine check is the overseer's.
@@ -233,7 +233,7 @@ func TestAddInTxRefusesAPrimaryKeyCollisionWithADifferentRow(t *testing.T) {
 
 // TestAddInTxRefusesAnInsertThatLeavesNoRowForTheID covers the other way the
 // read-back can fail: the insert reports success yet no row holds the id (the
-// shape of the NULL-key write be-8o10 removes). Reading that as "no collision"
+// shape of the NULL-key write removes). Reading that as "no collision"
 // would report an observation as stored that is not.
 func TestAddInTxRefusesAnInsertThatLeavesNoRowForTheID(t *testing.T) {
 	ctx := context.Background()

@@ -22,8 +22,8 @@ type BatchCreateOptions struct {
 	// (OnStaleRejected fires, aux data skipped); an equal-timestamp row keeps
 	// every stored column but still merges its aux data — updated_at has
 	// second granularity, so a tie may be two distinct same-second updates
-	// and the local row wins it (bd-hj85c). This is the transactional half
-	// of the import stale guard (bd-pkim8): cmd/bd's filterStaleImportIssues
+	// and the local row wins it. This is the transactional half
+	// of the import stale guard: cmd/bd's filterStaleImportIssues
 	// reads local updated_at before the batch write, so a local update
 	// committing in between would otherwise be silently overwritten (the
 	// PR 4204 race). Set by `bd import` unless --allow-stale; create paths

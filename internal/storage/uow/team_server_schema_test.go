@@ -20,7 +20,7 @@ import (
 // table. The probe was added by be-bv7x so a not-yet-created cursor table
 // never poisons the pooled Dolt session with a failing statement; SHOW TABLES
 // replaced INFORMATION_SCHEMA.TABLES so the per-invocation probe never
-// materializes the full catalog (be-l84). SHOW TABLES answers with one row per
+// materializes the full catalog. SHOW TABLES answers with one row per
 // matching table, so existence is "a row came back", not a COUNT value.
 func expectCursorProbe(mock sqlmock.Sqlmock, table string, exists bool) {
 	rows := sqlmock.NewRows([]string{"Tables_in_db"})
