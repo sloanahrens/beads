@@ -244,11 +244,11 @@ func TestSchemaSkewError_UserMessage_ExactCopy(t *testing.T) {
 		"  Your bd binary is stale. Queries for dropped or renamed columns will fail\n" +
 		"  with cryptic SQL errors (e.g. \"column X could not be found in any table in scope\").\n" +
 		"\n" +
-		"  Rebuild from main:\n" +
-		"    CGO_ENABLED=0 go build -tags gms_pure_go ./cmd/bd\n" +
+		"  Rebuild from this fork:\n" +
+		"    make install\n" +
 		"\n" +
-		"  Or install the latest release:\n" +
-		"    CGO_ENABLED=0 go install -tags gms_pure_go github.com/steveyegge/beads/cmd/bd@latest\n" +
+		"  Do not install upstream bd: it numbers schema migrations differently\n" +
+		"  (engdocs/fork-upstream-sync.md).\n" +
 		"\n" +
 		"  To proceed despite the risk (some read commands may still work):\n" +
 		"    BD_IGNORE_SCHEMA_SKEW=1 bd <command>\n" +

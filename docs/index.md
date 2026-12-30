@@ -5,7 +5,7 @@ description: Dependency-aware, Dolt-backed issue tracker built for AI coding age
 
 **Beads** (`bd`) is a Dolt-powered issue tracker designed for AI-supervised coding workflows.
 
-This is Gas Town's fork of beads. Never install upstream `bd` over it by any channel: the two number their database schema migrations differently, so an upstream binary silently skips fork migrations and leaves the database in the wrong shape (`engdocs/fork-upstream-sync.md`). Build this fork from source with the Makefile targets — see [Installation](/getting-started/installation).
+This is Gas Town's fork of beads. Never install upstream `bd` over it by any channel. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Build this fork from source with the Makefile targets — see [Installation](/getting-started/installation).
 
 ## Why Beads?
 

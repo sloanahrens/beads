@@ -12,9 +12,7 @@
 ([github.com/gastownhall/beads](https://github.com/gastownhall/beads)), which
 Gas Town runs pinned to its own commit. **Do not install upstream `bd` over
 this fork by any channel** — no install script, Homebrew, npm, bun, mise or
-`go install`. This fork and upstream number their database schema migrations
-differently, so an upstream binary silently skips fork migrations and leaves
-the database in the wrong shape. Build this fork from source with the Makefile
+`go install`. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Build this fork from source with the Makefile
 targets (`make build`, `make install`), never `go install` or a bare `go build`
 (`build-docs.md`). Town agents use the installed `bd` and never point a locally
 built binary at the town database
@@ -116,10 +114,7 @@ make install    # build and install to ~/.local/bin (or INSTALL_DIR)
 ```
 
 **Never install upstream `bd` over this fork** — by install script, Homebrew,
-npm, bun, mise or `go install`. This fork and upstream number their database
-schema migrations differently, so an upstream binary silently treats fork
-migrations as already applied and leaves the database in the wrong shape
-([Fork and Upstream Sync](engdocs/fork-upstream-sync.md)). Town agents use the
+npm, bun, mise or `go install`. The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Town agents use the
 installed `bd`; never point a locally built binary at the town database
 (`.gastown/directives/_common.md`).
 
@@ -161,15 +156,18 @@ schema version mismatch: database is at v45, binary knows up to v42 (3 migration
   Your bd binary is stale. Queries for dropped or renamed columns will fail
   with cryptic SQL errors (e.g. "column X could not be found in any table in scope").
 
+  Rebuild from this fork:
+    make install
+
+  Do not install upstream bd: it numbers schema migrations differently
+  (engdocs/fork-upstream-sync.md).
+
   To proceed despite the risk (some read commands may still work):
     BD_IGNORE_SCHEMA_SKEW=1 bd <command>
     bd --ignore-schema-skew <command>
 ````
 
-Rebuild this fork with `make install`; ignore any upstream `go install` hint the
-error prints, since an upstream binary carries different migration numbers and
-must not replace this fork's binary
-([Fork and Upstream Sync](engdocs/fork-upstream-sync.md)).
+The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md).
 
 **When this fires:** only when the database schema is *ahead* of the binary
 (a newer binary migrated the database; this binary doesn't know those

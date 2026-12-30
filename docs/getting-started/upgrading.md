@@ -41,11 +41,7 @@ independently migrate. The full procedure is below.
 
 This is Gas Town's fork of beads. Never install upstream `bd` over this fork
 by any channel — no install script, Homebrew, npm, bun, mise or `go install`.
-This fork and upstream number their database schema migrations differently, so
-an upstream binary silently treats fork migrations as already applied and
-leaves the database in the wrong shape (`engdocs/fork-upstream-sync.md`). Town
-agents use the installed `bd` and never point a locally built binary at the
-town database.
+The fork and upstream give the same migration numbers to different SQL, so whichever binary applies a number first decides what it means, and the other side's file at that number is silently skipped (engdocs/fork-upstream-sync.md). Town agents use the installed `bd` and never point a locally built binary at the town database.
 
 Rebuild and reinstall this fork from source in a checkout at the commit you
 want (see [Installation](/getting-started/installation)):
