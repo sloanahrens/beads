@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -19,13 +20,14 @@ import (
 // delete and this test fails instead of passing on an empty result.
 type gcStubStore struct {
 	storage.DoltStorage
+	gcErr       error
 	gcCalls     int
 	searchCalls int
 	deleteCalls int
 	deleted     []string
 }
 
-func (s *gcStubStore) DoltGC(context.Context) error { s.gcCalls++; return nil }
+func (s *gcStubStore) DoltGC(context.Context) error { s.gcCalls++; return s.gcErr }
 
 func (s *gcStubStore) ActiveDatabaseSize(context.Context) (int64, error) { return 4096, nil }
 
@@ -191,5 +193,27 @@ func TestGCSkipDoltReportsSkipped(t *testing.T) {
 	}
 	if !strings.Contains(out, "Dolt GC: skipped") {
 		t.Errorf("--skip-dolt summary missing:\n%s", out)
+	}
+}
+
+// TestGCFailedDoltGCExitsNonZero pins the failed-phase exit and text contract:
+// text says GC failed, not GC complete, and both modes exit non-zero.
+func TestGCFailedDoltGCExitsNonZero(t *testing.T) {
+	for _, jsonMode := range []bool{false, true} {
+		withGCStore(t, &gcStubStore{gcErr: errors.New("dolt gc exploded")}, false, false, jsonMode)
+		var runErr error
+		out := captureGCOutput(t, func() { runErr = gcCmd.RunE(gcCmd, nil) })
+		if code, ok := exitCodeFromError(runErr); !ok || code == 0 {
+			t.Fatalf("json=%v: bd gc error = %v, want non-zero silent exit", jsonMode, runErr)
+		}
+		if jsonMode {
+			if !strings.Contains(out, `"detail": "failed"`) {
+				t.Errorf("json summary does not report the failed phase:\n%s", out)
+			}
+			continue
+		}
+		if strings.Contains(out, "GC complete") || !strings.Contains(out, "GC failed") {
+			t.Errorf("failed gc text summary wrong:\n%s", out)
+		}
 	}
 }
