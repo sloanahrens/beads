@@ -70,8 +70,36 @@ func configureDoltTestIdentity(t *testing.T, doltBin, home string) {
 	}
 }
 
+// doltTestEnv returns the environment for a dolt command run under home.
+// DOLT_DISABLE_EVENT_FLUSH=1 stops dolt from starting its detached
+// send-metrics child on exit: that child writes under HOME/.dolt after the
+// command returns, and its files can break t.TempDir cleanup.
 func doltTestEnv(home string) []string {
-	return append(os.Environ(), "HOME="+home, "DOLT_ROOT_PATH="+home)
+	return append(os.Environ(), "HOME="+home, "DOLT_ROOT_PATH="+home, "DOLT_DISABLE_EVENT_FLUSH=1")
+}
+
+// TestDoltTestEnvDisablesEventFlush checks that every dolt command's
+// environment keeps dolt's metrics child off the test's temp HOME.
+func TestDoltTestEnvDisablesEventFlush(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	env := doltTestEnv(home)
+	for _, want := range []string{
+		"DOLT_DISABLE_EVENT_FLUSH=1",
+		"HOME=" + home,
+		"DOLT_ROOT_PATH=" + home,
+	} {
+		found := false
+		for _, kv := range env {
+			if kv == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("doltTestEnv is missing entry %q", want)
+		}
+	}
 }
 
 // connectMySQL opens a MySQL connection to the dolt server.
