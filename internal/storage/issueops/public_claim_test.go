@@ -209,8 +209,8 @@ func TestExecuteClaimIdempotentReclaimStagesNothing(t *testing.T) {
 // (the follow-up steveyegge's #5438 review enumerated): the
 // idempotent re-claim above must also hold when the caller's actor and the
 // stored assignee are the same identity spelled under two different layers'
-// separator conventions (dot vs sanitized double-underscore — the
-// repro shape), not just byte-identical.
+// separator conventions (dot vs sanitized double-underscore), not just
+// byte-identical.
 func TestExecuteClaimIdempotentReclaimAcrossSpellingStagesNothing(t *testing.T) {
 	_, mock, tx := beginMockTx(t)
 

@@ -10,7 +10,7 @@ import (
 // blocking fix-class): ExecuteUpdate's --claim path decided whether to stage
 // a mutation by comparing claimed.OldIssue.Assignee to attempt.Actor
 // verbatim, so a holder re-claiming under a respelled identity (dotted vs
-// sanitized separator, repro shape) staged a phantom issues+events
+// sanitized separator) staged a phantom issues+events
 // mutation for a CAS that ClaimIssueInTx itself correctly treated as a no-op.
 // claimAdvancedTheRow is the extracted decision, tested directly the same
 // way ManageLeaseOnUpdate is above: no SQL involved, ClaimIssueInTx's own

@@ -11,8 +11,7 @@ import (
 // DBTX is the minimal statement-execution surface the blocked-state
 // recompute needs. *sql.Tx satisfies it (the classic embedded path) and so
 // does the domain/db Runner (the server/proxied path): is_blocked is derived
-// state shared by both stacks, so they must derive it with the same code
-// (item 3).
+// state shared by both stacks, so they must derive it with the same code.
 type DBTX interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)

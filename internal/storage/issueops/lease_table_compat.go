@@ -16,7 +16,7 @@ import (
 // migration 0055 (move claim leases to their own table) and has not had it
 // applied yet — every rig's DB is remote-backed on the shared Dolt server,
 // so in-place migration cannot be run from here (#4259); the coordinated
-// migration is the only remedy (split from).
+// migration is the only remedy.
 var ErrLeasesTableMissing = errors.New(
 	"leases table missing: migration 0055 (move claim leases to their own table) has not been applied to this database — run `bd migrate` (or wait for the coordinated migration); commands that need the lease overlay (show, update, claim, heartbeat, reclaim) are refused until it is applied")
 
@@ -36,7 +36,7 @@ func leasesTableMissing(err error) bool {
 // different missing table) unchanged. Every write that mutates the leases
 // table routes its error through this before wrapping it with call-site
 // context, so a caller never has to pattern-match a raw MySQL 1146 to learn
-// the database needs migrating (deliverable 2).
+// the database needs migrating.
 func wrapLeaseTableMissing(err error) error {
 	if err != nil && leasesTableMissing(err) {
 		return ErrLeasesTableMissing
@@ -60,8 +60,8 @@ func wrapLeaseTableMissing(err error) error {
 // Listing reads call this to retry once after a query fails with
 // leasesTableMissing: a database that predates migration 0055 has no leases
 // table at all, so every listing that would have joined it degrades to
-// reporting no live lease for every row instead of failing outright
-// (deliverable 1). The single-row hydration read refuses instead of
+// reporting no live lease for every row instead of failing outright.
+// The single-row hydration read refuses instead of
 // retrying — see getIssueFromTableInTx.
 func degradeLeaseSQL(query, joinFragment string) string {
 	query = strings.ReplaceAll(query, sqlbuild.LeaseSelectColumns, "NULL, NULL, NULL")

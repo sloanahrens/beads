@@ -47,7 +47,7 @@ var searchEntryPoints = []searchEntryPoint{
 // wisp plane does not own -- wisp_labels during hydration -- was answered as
 // "there are no wisps".
 //
-// leases is deliberately absent from this list (unlike before):
+// leases is deliberately absent from this list:
 // searchTableInTxT now retries with the lease overlay stripped instead of
 // erroring, so a missing leases table no longer reaches this tolerance check
 // at all. See TestSearchInTxEphemeralDegradesOnMissingLeases below.

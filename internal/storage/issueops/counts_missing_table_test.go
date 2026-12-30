@@ -191,7 +191,7 @@ var countsEntryPoints = []countsEntryPoint{
 		wantTolerated: "count=1",
 	},
 	{
-		// leases is deliberately absent here (unlike before): the
+		// leases is deliberately absent here: the
 		// wisps leg routes through searchTableInTxT, which now retries with
 		// the lease overlay stripped instead of erroring. See
 		// TestGetReadyWorkInTxDegradesOnMissingLeases below.

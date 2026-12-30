@@ -827,7 +827,7 @@ type issueScanner interface {
 }
 
 // scanIssue delegates to the classic scan so both stacks hydrate issues with
-// identical semantics (item 12, extract-don't-duplicate per .46).
+// identical semantics (extract, don't duplicate).
 // The shared scan reads created_at/updated_at as strings with format
 // fallbacks where a hand-rolled sql.NullTime scan hard-fails on any driver
 // that hands timestamps back as text.
