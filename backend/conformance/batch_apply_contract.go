@@ -937,8 +937,7 @@ func RunBatchApplyClosePolicyEvaluatesAtTheCloseItem(t *testing.T, ctx context.C
 // The parent is closed OUT OF BAND rather than by an item, so this is a claim
 // about the STORE's invariants rather than about ordering — the ordering case
 // above already covers the same shape built inside one request, and a body that
-// grew a global check would refuse this one while the ordering case still
-// looked like a reordering bug.
+// global check would refuse this one, which would look like a reordering bug.
 func RunBatchApplyAllowsAClosedParentToGainAnOpenChild(t *testing.T, ctx context.Context, fixture BatchApplyFixture) {
 	t.Helper()
 	parent := fixture.IssuePrefix + "-closedparent-parent"
@@ -1428,7 +1427,7 @@ func RunBatchApplyRefusesACrossPlaneEdgeBetweenRowsItCreated(t *testing.T, ctx c
 // role that refused either would make a plan naming work in a sibling rig
 // unappliable. The second target is a dangling id carrying no prefix, which is
 // still stored as external because its empty prefix differs from the source's;
-// a bare cross-prefix target would be refused (be-39t0).
+// a bare cross-prefix target would be refused.
 func RunBatchApplyAcceptsAnExternalEdgeTarget(t *testing.T, ctx context.Context, fixture BatchApplyFixture) {
 	t.Helper()
 	external := fixture.IssuePrefix + "-extedge-external"

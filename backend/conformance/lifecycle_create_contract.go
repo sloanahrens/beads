@@ -21,7 +21,7 @@ import (
 // three answered by the same accessor.
 //
 // It exists for the same reason the Update block does. Every create case in the
-// package used to take IssueOperationsStagingFixture, whose QueryScalar field is
+// package takes LifecycleCreateFixture, not the staging fixture, whose QueryScalar field is
 // a raw-SQL seam, so a backend that could not open a SQL connection — an
 // HTTP-client leg, a Postgres leg — had no create coverage at all: not the
 // occupied-id refusal, not the prefix guard, not the missing-target refusal, not
@@ -89,7 +89,7 @@ type LifecycleCreateFixture struct {
 	// A nil WispExists means "this backend has no separable ephemeral plane".
 	// The absence probes are then DROPPED with a t.Log naming what stopped
 	// being proven, and the case around them still runs: the occupied-id
-	// refusal itself is the shipped bug this contract exists to catch, and it
+	// refusal itself is the defect this contract exists to catch, and it
 	// is proven by the row read.
 	WispExists func(context.Context, string) (bool, error)
 }

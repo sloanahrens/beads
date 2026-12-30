@@ -27,7 +27,7 @@ import (
 // here is written to the answer, which is why none of them names a backend.
 //
 // WHAT THESE CASES DO NOT PROVE: the max(3*Limit, 100) over-fetch window both
-// front doors used to apply, which takes MORE THAN A HUNDRED candidate rows to
+// front doors, which takes MORE THAN A HUNDRED candidate rows to
 // observe. That is pinned by TestBuildQueryPlanLeavesAPredicateQueryUNBOUNDED
 // in internal/workapi and by one end-to-end run in internal/storage/dolt. What
 // the cases here pin is the PROMISE the window broke: a page is a prefix of the
@@ -539,10 +539,10 @@ func RunQuerierRefusesAMalformedRequest(t *testing.T, ctx context.Context, fixtu
 // (issueops/querier.go:65-83): the page is the tail of the same answer, in the
 // same order, on every implementation and for every shape of expression.
 //
-// It used to say "honored OR refused with a typed *ErrUnsupported", because one
-// seam rendered OFFSET and the other did not and so refused. That disjunction
-// described the split instead of pinning the promise; both bodies serve the
-// offset now, one in SQL and one by reaching past the skipped rows.
+// The promise is that the offset is honored. An "honored OR refused with a typed
+// *ErrUnsupported" check would accept a seam that refuses OFFSET, so it describes the
+// split instead of pinning the promise. Both bodies serve the offset, one in SQL and one
+// by reaching past the skipped rows.
 //
 // BOTH SHAPES OF EXPRESSION ARE DRIVEN, which is what this case adds over the
 // reader's: a predicate query's offset is applied in Go, after the predicate, a
@@ -551,12 +551,10 @@ func RunQuerierRefusesAMalformedRequest(t *testing.T, ctx context.Context, fixtu
 //
 // BOTH SHAPES OF PAGE BOUND ARE DRIVEN TOO. The bounded arm and the UNLIMITED
 // arm reach different code: an unlimited request with an offset has no LIMIT to
-// hang an OFFSET on, and the sentinel one seam used to render for it
-// ("LIMIT 18446744073709551615 OFFSET k") came back as a recovered
+// hang an OFFSET on, and the sentinel one seam renders for it
+// ("LIMIT 18446744073709551615 OFFSET k") must not come back as a recovered
 // "makeslice: cap out of range" out of the Dolt engine's topRowsIter instead of
-// rows. This case carried a bounded limit on every request to route around
-// that. The seam skips those rows itself now, and the unlimited arm is what
-// says so.
+// rows. The seam skips those rows itself, and the unlimited arm is what says so.
 func RunQuerierOffsetSkipsMatches(t *testing.T, ctx context.Context, fixture QuerierFixture) {
 	t.Helper()
 	scope := querierLabel(fixture, "offset")

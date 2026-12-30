@@ -10,8 +10,8 @@
 // of that surface it is the ONLY conformance coverage there is: the role tier
 // reaches a store through a handful of fixture seed hooks and nothing else.
 //
-// Counting the methods invoked on the store a Factory returns (measured
-// 2026-08-09): 51 of core Storage's 98, plus 32 across five capability
+// Counting the methods invoked on the store a Factory returns: 51 of core Storage's 98,
+// plus 32 across five capability
 // sub-interfaces — BulkIssueStore (10/10), DependencyQueryStore,
 // ConfigMetadataStore, AnnotationStore and AdvancedQueryStore (6/6) — and
 // EventQueryStore through the Transaction that RunInTransaction yields. Most of
@@ -29,13 +29,11 @@
 //
 // # Why Factory is storage.DoltStorage
 //
-// Because the storage backend registry (internal/storage/backends) once set that
-// door, not because this suite needs the surface. The registry has since been
-// deleted; the type is kept as it was. It is a wall only for a provider that is not a
-// store at all — the in-tree unit-of-work provider, which is why the Claimer
+// This suite does not need the full surface. The type is a wall only for a provider
+// that is not a store at all — the in-tree unit-of-work provider, which is why the Claimer
 // role is wired outside RunAll (see the note in RunAll's body).
 //
-// The name RunAll is historical and stays. The suite is not Dolt-specific, and
+// The name RunAll stays. The suite is not Dolt-specific, and
 // the name overstates only its coverage, not its portability.
 //
 // # The role tier
@@ -368,11 +366,10 @@ func testCreateAndGet(t *testing.T, f Factory) {
 // The raw CreateIssue verb is an UPSERT: a second write to an occupied ID
 // reconciles into the one row. The Operations role is CREATE-ONLY: the same
 // second write is refused with ErrAlreadyExists and the stored row must come
-// back byte-identical. This is a deliberate divergence, not drift — `bd create
-// --id <occupied>` used to reach the upsert through the proxied server and
-// silently overwrite a bead while the direct route refused, which is the
-// regression that contract case exists for. This case is the only observer of
-// the unguarded path, which is still what import and reconcile callers ride.
+// back byte-identical. This is a deliberate divergence, not drift. Through the proxied
+// server, `bd create --id <occupied>` must not reach the upsert and silently overwrite a
+// bead while the direct route refuses; the contract case guards that. This case is the
+// only observer of the unguarded path, which is still what import and reconcile callers ride.
 func testCreateDuplicate(t *testing.T, f Factory) {
 	s := f(t)
 	must(t, s.CreateIssue(ctx(), withDefaults(&types.Issue{ID: "d-1", Title: "First"}), "actor"))
@@ -430,11 +427,7 @@ func testGetByIDs(t *testing.T, f Factory) {
 	}
 }
 
-// The plain patch-and-read-back case that used to sit here is retired: the raw
-// map funnel and the Lifecycle role both land in issueops.UpdateIssueInTx, and
-// RunLifecycleUpdatePersistsThePatchAndHydratesTheResult patches seven members
-// and asserts the RESULT and the stored row where this one asserted two fields
-// through GetIssue. testUpdateNotFound below is NOT retired — see its comment.
+// The plain patch-and-read-back case is covered by the Lifecycle role's update contract.
 
 func testUpdatePreservesCreatedAt(t *testing.T, f Factory) {
 	s := f(t)
@@ -576,7 +569,7 @@ func testSearchLimit(t *testing.T, f Factory) {
 // holds answers an EMPTY result with a NIL error.
 //
 // The nil-error half is the load-bearing one. internal/utils/id_parser.go
-// branches on `err == nil && len(results) > 0` (GH#942), so a backend that
+// branches on `err == nil && len(results) > 0`, so a backend that
 // reports a miss as an error silently pushes every user-typed `bd show`,
 // `bd update` and `bd close` argument onto the slow substring path. The pinned
 // testGetByIDs covers the different GetIssuesByIDs method; no case sends
@@ -641,11 +634,11 @@ func testSearchIssueIDsProjection(t *testing.T, f Factory) {
 	}
 }
 
-// The bare scalar count and the bare group-by-status count are retired.
-// counter_contract.go rides the same store.CountIssues / CountIssuesByGroup
+// The bare scalar count and the bare group-by-status count are covered by
+// counter_contract.go, which rides the same store.CountIssues / CountIssuesByGroup
 // through internal/workapi/storecounter and asserts more of them:
 // RunCounterCountsClosedRows pins the unfiltered total over open, closed AND
-// in_progress (that third seed moved there from this case's fixture), and
+// in_progress (the third seed is set up there), and
 // RunCounterGroupsPartitionTheScalarSet compares the WHOLE bucket map — an
 // extra bucket fails — and ties the grouped total back to the scalar one.
 // The zero-predicate shape those contract cases cannot issue (they scope every
@@ -729,14 +722,14 @@ func testAddAndGetDeps(t *testing.T, f Factory) {
 	}
 }
 
-// The single-edge removal case is retired: the raw verb and the
+// The single-edge removal is covered elsewhere: the raw verb and the
 // DependencyEditor role share issueops.RemoveDependencyInTx, and
 // RunDependencyEditorRemovesOnlyTheNamedEdge seeds SEVERAL edges and asserts
-// that only the named one goes — where this case could not tell a targeted
-// delete from a delete-them-all. RemoveDependency keeps its seat in this suite
+// that only the named one goes, which a single-edge case cannot tell a targeted
+// delete from a delete-them-all. RemoveDependency is also exercised in this suite
 // through testGetAllDependencyRecords.
 //
-// testDepCounts below is NOT retired even though reader_contract.go asserts the
+// testDepCounts below is also needed even though reader_contract.go asserts the
 // same two numbers through the detail source: this suite is the ONLY caller of
 // CountDependencies anywhere in RunAll, and RunAll is what an out-of-tree
 // backend proves itself with (see this file's package doc). Deleting it would
@@ -894,7 +887,7 @@ func testCommentCount(t *testing.T, f Factory) {
 
 // --- Config ---
 
-// The set/get/list roundtrip is retired. The WorkspaceConfig role rides the same
+// The set/get/list roundtrip is covered by the WorkspaceConfig role, which rides the same
 // store.SetConfig / GetConfig / GetAllConfig (internal/workapi/storeworkspaceconfig)
 // and pins them harder: RunWorkspaceConfigStoresAValueVerbatim writes a value
 // carrying surrounding space and an inner comma, and

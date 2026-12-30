@@ -18,12 +18,9 @@ import (
 //
 // WHAT THIS CONTRACT PINS. Both subjects are documented promises on the filter
 // itself (types.go:1791-1806 for the position, types.go:1889-1897 for the cap)
-// that a backend hand-writing its own search query has to reproduce, and both
-// were pinned only by BACKEND-LOCAL tests before this file existed — the keyset
-// walk by a duplicated dolt/embeddeddolt pair, the cap by a second duplicated
-// dolt/embeddeddolt pair. A duplicated pair is the signal that the assertion
-// belongs to the shared suite: the second copy exists because the contract had
-// nowhere else to live.
+// that a backend hand-writing its own search query has to reproduce. Both belong in
+// the shared suite, not in backend-local tests: a duplicated dolt/embeddeddolt pair
+// is the signal that an assertion belongs here.
 //
 // The reader role owns adjacent but genuinely weaker cases, which is why these
 // are not duplicates of it. RunReaderListKeysetPositionResumesTheCreatedDescIDAscOrder
@@ -32,9 +29,8 @@ import (
 // RunReaderListMaxRowsIsHonored drives the cap through the ROLE's request
 // vocabulary, where Limit defaulting and the probe row sit between the caller
 // and the filter; this block drives types.IssueFilter.MaxRows directly and
-// walks the boundary. It used to be the only strict one — the role case
-// accepted a refusal in place of the cap until both implementations threaded
-// it.
+// walks the boundary. This block is the only strict one: the role case would pass on a
+// refusal in place of the cap, so the cap is pinned here directly.
 
 // RunSearchPaging runs the keyset-paging and row-cap block against a factory
 // store.

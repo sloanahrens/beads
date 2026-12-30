@@ -43,11 +43,10 @@ import (
 //     separate the two, and this fixture follows them.
 //
 // SCOPE: every UpdateRequest and IssuePatch member a backend can express
-// without a private extension. That used to stop at the plain content members —
+// without a private extension. The plain content members —
 // title, description, design, acceptance criteria, notes, append_notes,
 // priority, issue type, the label set, the four nullable members, the actor and
-// the id — and the hard half of the verb stayed behind the staging fixture,
-// where no partial backend could reach it at all. It no longer does: Metadata,
+// the id. The hard half of the verb is in scope too: Metadata,
 // Status and close policy, Assignee and the transfer fence, Claim, ParentID,
 // Persistence, the Expected* preconditions and Provenance all have their owning
 // case HERE now, moved out of issue_operations_contract.go rather than copied.
@@ -906,22 +905,21 @@ func RunLifecycleUpdateConditionalGuardsGateOrdinaryEdits(t *testing.T, ctx cont
 }
 
 // RunLifecycleUpdateConditionalGuardAcceptsRespelledAssignee pins the
-// ga-5ksp5 fix beside RunLifecycleUpdateConditionalGuardsGateOrdinaryEdits
+// respelling fix beside RunLifecycleUpdateConditionalGuardsGateOrdinaryEdits
 // above rather than inside it: that test's later "order-dependent composition"
 // arm depends on the row's assignee still being exactly "holder" all the way
 // to the end, so reassigning it mid-test to exercise a second spelling would
 // invalidate its own assumption.
 //
 // The two Gas Town identity spellings a caller can send for the same actor
-// (dot vs underscore separator, ga-wzl83) must not desync from the row's
+// (dot vs underscore separator) must not desync from the row's
 // stored spelling: an ExpectedAssignee guard is satisfied by either spelling
 // of the CURRENT holder, and still refused by a spelling of a genuinely
 // different identity. Separate from RunLifecycleUpdateAssigneeTransferFence
 // in this file, which pins the same respelling rule for the CLAIM/TRANSFER
 // fence (AuthorizeAssigneeTransferWithPools) — this pins it for the plain
 // compare-and-set guard (CheckExpectedFieldsInTx / ApplyUpdate's own check),
-// the third, previously-split verbatim-comparison surface the ga-3ipxu gate
-// review on #5439 found.
+// the third verbatim-comparison surface, where the respelling rule must hold too.
 func RunLifecycleUpdateConditionalGuardAcceptsRespelledAssignee(t *testing.T, ctx context.Context, fixture LifecycleUpdateFixture) {
 	t.Helper()
 
