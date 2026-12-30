@@ -32,6 +32,10 @@ const (
 	postLandJobKey       = "check"
 	postLandRunner       = "ci-aux"
 	postLandGateCommand  = "make gate"
+	// The gate step is skipped only for a commit the landing gate passed, as
+	// the step gated reads it from that commit's statuses.
+	postLandGatedIf     = "steps.gated.outputs.passed != 'true'"
+	postLandGatedScript = `state="$(curl -fsS -m 30 -H "Authorization:Bearer $GITHUB_TOKEN" "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status?limit=50&page=1" | jq -r '[.statuses[] | select(.context == "ci / gate (push)") | .status] | first // ""')" || state=""; if [ "$state" = success ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; echo "not run again, the landing gate passed $GITHUB_SHA"; fi`
 
 	// The integration tier is its own workflow with its own status, so a red
 	// run does not turn the gate's status, the rig's verdict on main, red, and
@@ -142,6 +146,24 @@ func TestPostLandWorkflowDefinition(t *testing.T) {
 		}
 		if count != 1 {
 			t.Errorf("job %q runs %q %d times, want exactly once (ran %v)", postLandJobKey, postLandGateCommand, count, runs)
+		}
+	})
+
+	t.Run("skips the gate only for a commit the gate passed", func(t *testing.T) {
+		var script, cond string
+		for _, step := range postLandSteps(job) {
+			if postLandScalar(postLandField(step, "id")) == "gated" {
+				script = postLandScalar(postLandField(step, "run"))
+			}
+			if postLandScalar(postLandField(step, "run")) == postLandGateCommand {
+				cond = postLandScalar(postLandField(step, "if"))
+			}
+		}
+		if script != postLandGatedScript {
+			t.Errorf("step gated differs from the reviewed script:\n%s", script)
+		}
+		if cond != postLandGatedIf {
+			t.Errorf("gate step if = %s, want %s", cond, postLandGatedIf)
 		}
 	})
 
