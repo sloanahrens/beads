@@ -52,7 +52,8 @@ type testResult struct {
 type pkgSummary struct {
 	outcome  string // package-level pass, fail or skip; empty if the package never finished
 	finished []testResult
-	active   map[string]bool // tests with no result yet; value is true while paused
+	failed   map[string]struct{} // top-level tests with a fail event
+	active   map[string]bool     // tests with no result yet; value is true while paused
 	started  map[string]struct{}
 }
 
@@ -134,7 +135,7 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	}
 	s := pkgs[ev.Package]
 	if s == nil {
-		s = &pkgSummary{active: map[string]bool{}, started: map[string]struct{}{}}
+		s = &pkgSummary{active: map[string]bool{}, started: map[string]struct{}{}, failed: map[string]struct{}{}}
 		pkgs[ev.Package] = s
 	}
 	if ev.Test != "" {
@@ -160,7 +161,22 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	delete(s.active, ev.Test)
 	if !strings.Contains(ev.Test, "/") {
 		s.finished = append(s.finished, testResult{ev.Test, ev.Elapsed})
+		if ev.Action == "fail" {
+			s.failed[ev.Test] = struct{}{}
+		}
 	}
+}
+
+// packageDir is the repository-relative directory of pkg: the module's root
+// package is ".", and any other package has the module path and slash removed.
+func packageDir(pkg, module string) string {
+	if pkg == module {
+		return "."
+	}
+	if rel, ok := strings.CutPrefix(pkg, module+"/"); ok {
+		return rel
+	}
+	return pkg
 }
 
 func report(pkgs map[string]*pkgSummary, cfg config) string {
@@ -204,6 +220,11 @@ func report(pkgs map[string]*pkgSummary, cfg config) string {
 		sort.SliceStable(slowest, func(i, j int) bool { return slowest[i].seconds > slowest[j].seconds })
 		for _, t := range slowest[:min(len(slowest), slowestCount)] {
 			fmt.Fprintf(&b, "  %8.3fs %s\n", t.seconds, t.name)
+		}
+		for _, test := range slices.Sorted(maps.Keys(s.failed)) {
+			if testName.MatchString(test) {
+				fmt.Fprintf(&b, "landed-test: FAIL %s %s\n", packageDir(name, cfg.module), test)
+			}
 		}
 	}
 	return b.String()
