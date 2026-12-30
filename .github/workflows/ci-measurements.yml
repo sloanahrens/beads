@@ -32,7 +32,6 @@ on:
           - cross-version-smoke
           - nix
           - mcp-package
-          - npm-package
       smoke_version:
         description: "Optional previous release for cross-version-smoke"
         required: false
@@ -741,39 +740,6 @@ jobs:
         with:
           name: ci-measure-mcp-package
           path: integrations/beads-mcp/dist/
-          retention-days: 7
-          if-no-files-found: ignore
-
-  npm-package:
-    name: Measure npm package checks
-    if: ${{ inputs.suite == 'npm-package' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: 'go.mod'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version: '24'
-
-      - name: Measure commands
-        run: |
-          set -euo pipefail
-          source scripts/ci/lib/timing.sh
-          ci_time "npm package gate" -- make ci-package-npm
-
-      - name: Upload measurement artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: ci-measure-npm-package
-          path: artifacts/
           retention-days: 7
           if-no-files-found: ignore
 

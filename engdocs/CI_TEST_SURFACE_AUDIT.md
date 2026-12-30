@@ -55,7 +55,7 @@ matches nothing today.
 | `migration-test.yml` | PRs (docs-only paths ignored), tags, manual: the migration harness |
 | `nightly.yml`, `ci-measurements.yml` | Daily `go test -race -tags=integration,gms_pure_go ./...` with `BEADS_TEST_SKIP=dolt` and a 30% coverage floor; one measured suite per manual dispatch |
 | `nix-build.yml` | `nix build .#default` on PRs and pushes touching Nix or Go module files |
-| `release.yml`, `test-pypi.yml` | Package gates, GoReleaser and native macOS builds, attestations, PyPI and npm publishing; TestPyPI by hand |
+| `release.yml`, `test-pypi.yml` | Package gates, GoReleaser and native macOS builds, attestations, PyPI publishing; TestPyPI by hand |
 | `docs-mintlify.yml`, `docs-autofix.yml`, `deploy-pages-redirect.yml` | Docs site checks; the autofix patches stale generated CLI docs on PRs; the legacy Pages redirect |
 | `update-flake-lock.yml`, `update-vendor-hash.yml` | Weekly `flake.lock` PR; vendor-hash fix on Dependabot Go bumps |
 
@@ -64,6 +64,6 @@ matches nothing today.
 - Windows has no Go test run, only the smoke build.
 - Docker-backed Dolt integration suites run in the PR risk tier but are skipped
   by the nightly sweep (`BEADS_TEST_SKIP=dolt`).
-- The MCP and npm packages run their own tests in the package gates only when
-  package, release, workflow or wrapper paths change.
+- The MCP package runs its own tests in the package gate only when package,
+  release, workflow or wrapper paths change.
 - No benchmark artifact is captured anywhere.

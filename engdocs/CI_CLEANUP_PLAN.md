@@ -35,7 +35,7 @@ design is in [`CI_REQUIRED_CHECK_TOPOLOGY.md`](CI_REQUIRED_CHECK_TOPOLOGY.md).
 | PR risk | `pr-risk.yml`, `regression.yml` | when applicable | Proxied and server Dolt suites, Nix; a detector job reports not-applicable as success. Regression runs on the `run-regression` label. |
 | Main | `main.yml` | branch health | The PR checks again, Linux no-short integration (6 package shards and 8 `cmd/bd` shards), proxied suites, macOS short tests, Windows smoke (build, `version`, `help`) |
 | Scheduled | `nightly.yml`, `ci-measurements.yml` | no, failures need triage | Full suite; one measured suite per manual dispatch |
-| Release | `release.yml` | before publish | MCP and npm package gates, then GoReleaser and publishing |
+| Release | `release.yml` | before publish | MCP package gate, then GoReleaser and publishing |
 
 Each of `pr.yml` and `pr-risk.yml` ends in an aggregate `CI Gate / Required`
 job (`.github/scripts/ci-gate.sh`) so branch protection names one check per
@@ -44,7 +44,7 @@ workflow. A merge-queue run counts as a PR run: Linux only.
 ## Wrapper conventions
 
 Scripts under `scripts/ci/` are the source of truth; Make targets (`ci-pr-core`,
-`ci-pr-policy`, `ci-pr-lint`, `ci-package-mcp`, `ci-package-npm`,
+`ci-pr-policy`, `ci-pr-lint`, `ci-package-mcp`,
 `ci-complexity*`) only alias them. A wrapper finds the repository root from its
 own path, sources `.buildflags` (so `gms_pure_go` stays the default shipped
 path) unless it tests a special mode such as no-CGO, never needs a clean
@@ -76,12 +76,10 @@ allowlist of test names (`make check-testing-short`, part of policy).
 ## Package and release gates
 
 `scripts/ci/package-mcp.sh` (uv sync, ruff, mypy, pytest, `uv build` in
-`integrations/beads-mcp`) and `scripts/ci/package-npm.sh` (build the native
-binary into `npm-package/bin/bd`, `npm install` with `CI=1`, `npm run
-test:all`, `npm pack --dry-run`) run only when `detect-package-gates.sh` says
-package, release, workflow or wrapper paths changed. Release jobs reuse both;
-GoReleaser and publishing wait for them, and PyPI publishes the `dist/*` the MCP
-gate built.
+`integrations/beads-mcp`) runs only when `detect-package-gates.sh` says
+package, release, workflow or wrapper paths changed. The release job reuses
+it; GoReleaser waits for it, and PyPI publishes the `dist/*` the MCP gate
+built.
 
 ## Main-branch rules
 
