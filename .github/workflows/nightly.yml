@@ -25,7 +25,6 @@ on:
           - cross-version-smoke
           - nix
           - mcp-package
-          - npm-package
       smoke_version:
         description: "Optional previous release for cross-version-smoke"
         required: false
