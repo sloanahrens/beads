@@ -20,7 +20,7 @@ func TestFixGitignore_FilePermissions(t *testing.T) {
 		setupFunc     func(t *testing.T, tmpDir string) // setup before fix
 		expectedPerms os.FileMode
 		expectError   bool
-		hadOldContent bool // pre-existing local content must survive (bd-kaaz3)
+		hadOldContent bool // pre-existing local content must survive
 	}{
 		{
 			name: "creates new file with 0600 permissions",
@@ -133,7 +133,7 @@ func TestFixGitignore_FilePermissions(t *testing.T) {
 
 			// Verify content: a fresh file gets the full template; a
 			// pre-existing file keeps its local content and gains the
-			// required patterns append-only (bd-kaaz3 — never clobber).
+			// required patterns append-only (never clobber).
 			content, err := os.ReadFile(gitignorePath)
 			if err != nil {
 				t.Fatalf("Failed to read .gitignore: %v", err)
@@ -559,7 +559,7 @@ custom-pattern.txt
 				}
 			}
 
-			// The fix is append-only (bd-kaaz3): the pre-existing content —
+			// The fix is append-only: the pre-existing content —
 			// including user comments and local patterns — must survive as a
 			// prefix of the fixed file, never be replaced by the template.
 			if !strings.HasPrefix(contentStr, tt.initialContent) {
@@ -626,7 +626,7 @@ beads.right.meta.json
 
 	contentStr := string(content)
 
-	// Custom patterns MUST be preserved (bd-kaaz3)
+	// Custom patterns MUST be preserved
 	if !strings.Contains(contentStr, "custom-file.txt") {
 		t.Error("Custom pattern 'custom-file.txt' must be preserved")
 	}
@@ -695,7 +695,7 @@ func TestFixGitignore_Symlink(t *testing.T) {
 	}
 
 	// Verify content is correct (reading through symlink): the original
-	// content preserved with the required patterns appended (bd-kaaz3)
+	// content preserved with the required patterns appended
 	content, err := os.ReadFile(gitignorePath)
 	if err != nil {
 		t.Fatalf("Failed to read .gitignore: %v", err)
@@ -810,7 +810,7 @@ beads.right.meta.json
 
 			// Unicode content is ordinary local content: it must survive
 			// the append-only fix, with the required patterns added after
-			// it (bd-kaaz3).
+			// it.
 			content, err := os.ReadFile(gitignorePath)
 			if err != nil {
 				t.Fatalf("Failed to read .gitignore: %v", err)
@@ -916,7 +916,7 @@ func TestFixGitignore_VeryLongLines(t *testing.T) {
 				}
 
 				// Long lines are ordinary local content: preserved, with
-				// the required patterns appended (bd-kaaz3).
+				// the required patterns appended.
 				content, err := os.ReadFile(gitignorePath)
 				if err != nil {
 					t.Fatalf("Failed to read .gitignore: %v", err)
@@ -1175,7 +1175,7 @@ func TestFixGitignore_SubdirectoryGitignore(t *testing.T) {
 	}
 
 	// Verify .beads/.gitignore was updated append-only: old content kept,
-	// required patterns added (bd-kaaz3)
+	// required patterns added
 	beadsContent, err := os.ReadFile(beadsGitignorePath)
 	if err != nil {
 		t.Fatalf("Failed to read .beads/.gitignore: %v", err)

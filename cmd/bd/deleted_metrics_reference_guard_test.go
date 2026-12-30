@@ -12,7 +12,7 @@ import (
 // deadMetricsWording lists phrases that only made sense while the
 // usage-metrics subsystem existed (deleted in be-xu2.21). Comments and config
 // key lists under cmd/bd kept describing it afterwards, sending readers after
-// a subsystem that is not there (be-0l02).
+// a subsystem that is not there.
 var deadMetricsWording = []string{
 	"usage-metrics",
 	"cli_command",
@@ -111,7 +111,7 @@ func TestDeadMetricsMentionsSpotsWrappedComments(t *testing.T) {
 // TestMachineModeDocNamesNoMetricsEffect fails when machine.go's description of
 // machine mode still lists metrics among the effects it suppresses: machine
 // mode toggles nothing metrics-related now, so the doc sends debuggers after a
-// switch that does not exist (be-0l02).
+// switch that does not exist.
 func TestMachineModeDocNamesNoMetricsEffect(t *testing.T) {
 	t.Parallel()
 

@@ -217,7 +217,7 @@ func ChildParentDependencies(path string, verbose bool) error {
 }
 
 // CrossTableDuplicates removes issues-table rows whose IDs also exist in the
-// wisps table. The wisps copy is canonical (be-iabdi); stale issues rows are
+// wisps table. The wisps copy is canonical; stale issues rows are
 // deleted along with their child rows (labels, events, dependencies, comments).
 func CrossTableDuplicates(path string, verbose bool) error {
 	beadsDir, err := resolvedWorkspaceBeadsDir(path)

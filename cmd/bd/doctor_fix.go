@@ -204,7 +204,7 @@ func applyFixesInteractive(path string, issues []doctorCheck) {
 // order. Extracted from applyFixList so the ordering invariants are unit
 // testable without a live database — notably that "Blocked State" (the full
 // is_blocked recompute) runs after every graph-mutating fix, so it recomputes
-// from the corrected graph rather than a pre-repair one (bd-6dnrw.37).
+// from the corrected graph rather than a pre-repair one.
 func orderDoctorFixes(fixes []doctorCheck) {
 	// Apply fixes in a dependency-aware order.
 	// Rough dependency chain:
@@ -233,7 +233,7 @@ func orderDoctorFixes(fixes []doctorCheck) {
 	// Dependencies, Cross-Table Duplicates). Those are all unlisted and share the
 	// default priority below, and their relative order would otherwise be decided
 	// by check-append order alone. Pin Blocked State to an explicit terminal
-	// priority so it is provably last regardless of append order (bd-6dnrw.37).
+	// priority so it is provably last regardless of append order.
 	const defaultPriority = 1000
 	priority["Blocked State"] = defaultPriority + 1
 	slices.SortStableFunc(fixes, func(a, b doctorCheck) int {

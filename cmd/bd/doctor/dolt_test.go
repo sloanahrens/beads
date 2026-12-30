@@ -25,7 +25,6 @@ func isolateDoltServerEnv(t *testing.T) {
 
 // TestRunDoltHealthChecks_NonDoltBackend was removed: SQLite backend no longer
 // exists. GetBackend() always returns "dolt" after the dolt-native cleanup.
-// (bd-yqpwy)
 
 func TestRunDoltHealthChecks_DoltBackendNoServer(t *testing.T) {
 	// TestMain points both port variables at the shared test container, and

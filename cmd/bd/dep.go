@@ -182,7 +182,7 @@ Examples:
 			// is mutated below, so resolve it write-intent (#4141); the blocker
 			// target is only resolved by ID and stays read-only, so a routed read
 			// never opens a foreign project writable or runs open-time migrations
-			// against its history (bd-6dnrw.32, GH#3231).
+			// against its history (GH#3231).
 			fromID, fromStore, fromCleanup, err := resolveIDForMutation(ctx, store, blocksID)
 			if err != nil {
 				return handleClassifiedRespectJSON(err)
@@ -364,7 +364,7 @@ Examples:
 		// Write-intent: the source issue's store is mutated by AddDependency
 		// below, so the routed source must open writable (#4141). The depends-on
 		// target is only resolved by ID and stays read-only, so resolving it can
-		// never open a foreign project writable (bd-6dnrw.32, GH#3231).
+		// never open a foreign project writable (GH#3231).
 		fromID, fromStore, fromCleanup, err := resolveIDForMutation(ctx, store, args[0])
 		if err != nil {
 			return handleClassifiedRespectJSON(err)
@@ -678,7 +678,7 @@ func validateBulkDepEdges(ctx context.Context, edges []bulkDepEdge) ([]bulkDepEd
 		current := edge
 		// Write-intent: addBulkDependencies writes through current.Store (the
 		// source issue's store), so a routed source must open writable (#4141);
-		// the depends-on target below stays read-only (bd-6dnrw.32, GH#3231).
+		// the depends-on target below stays read-only (GH#3231).
 		fromID, fromStore, fromCleanup, err := resolveIDForMutation(ctx, store, edge.IssueID)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("line %d: resolving issue ID %s: %v", edge.Line, edge.IssueID, err))
@@ -865,7 +865,7 @@ func droppedDepEdges(edges []*types.Dependency, shown []string) []*types.Depende
 // warnDroppedDepEdges prints a stderr-only notice for every stored "down"
 // dependency edge of anchorID that shown (the Relations role's answer) left
 // out because its target has no row in this database — i.e. a cross-repo or
-// `external:` target (bd-mtla: `bd link` across databases reports success
+// `external:` target (`bd link` across databases reports success
 // and writes the row, but the single-id `bd dep list <id>` a caller runs
 // right after has no way to tell that from no dependency existing at all).
 //
@@ -1028,7 +1028,7 @@ Examples:
 		// so the documented single-id shape and any script parsing it are
 		// untouched) naming any edge Relations left out, so a `bd link`
 		// across databases doesn't look indistinguishable from no link at
-		// all (bd-mtla). "up" has the same gap but no inbound EdgeReader
+		// all. "up" has the same gap but no inbound EdgeReader
 		// role exists to detect it from here — tracked separately.
 		if direction == "down" && len(resolved) == 1 {
 			if reader, err := resolved[0].store.EdgeReader(); err == nil {
@@ -1093,7 +1093,7 @@ var depRemoveCmd = &cobra.Command{
 		// Resolve partial IDs with routing support. The source issue's store is
 		// mutated by RemoveDependency below, so resolve it write-intent (#4141);
 		// the depends-on target is only resolved by ID and stays read-only
-		// (bd-6dnrw.32, GH#3231).
+		// (GH#3231).
 		var fromID, toID string
 		fromID, fromStore, fromCleanup, err := resolveIDForMutation(ctx, store, args[0])
 		if err != nil {
@@ -1514,7 +1514,7 @@ func init() {
 	depTreeCmd.Flags().String("direction", "", "Tree direction: 'down' (dependencies), 'up' (dependents), or 'both'")
 	depTreeCmd.Flags().String("status", "", "Filter to only show issues with this status (open, in_progress, blocked, deferred, closed)")
 	depTreeCmd.Flags().String("format", "", "Output format: 'mermaid' for Mermaid.js flowchart")
-	// Defensive row cap (be-x42v): applied to the node count after the walk, by
+	// Defensive row cap: applied to the node count after the walk, by
 	// the role, on BOTH routes — hence the routed variant of the flag.
 	addMaxRowsFlag(depTreeCmd)
 	// Note: --type flag intentionally omitted from depTreeCmd — TreeNode lacks

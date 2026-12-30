@@ -30,7 +30,7 @@ import (
 // These use in-process testing (calling rootCmd.Execute directly) for speed
 // A few tests still use exec.Command for end-to-end validation
 //
-// Performance improvement (bd-ky74):
+// Performance improvement:
 //   - Before: exec.Command() tests took 2-4 seconds each (~40s total)
 //   - After: in-process tests take <1 second each, ~10x faster
 //   - End-to-end test (TestCLI_EndToEnd) still validates binary with exec.Command
@@ -1818,7 +1818,7 @@ func runBDInProcessAllowError(t *testing.T, dir string, args ...string) (string,
 	return outBuf.String(), errBuf.String(), cmdErr
 }
 
-// TestCLI_CreateDryRun tests the --dry-run flag for bd create command (bd-nib2)
+// TestCLI_CreateDryRun tests the --dry-run flag for bd create command
 func TestCLI_CreateDryRun(t *testing.T) {
 	if testDoltServerPort == 0 {
 		t.Skip("skipping: Dolt test container not available")
@@ -2124,7 +2124,7 @@ func TestCLI_CommentsAddShortID(t *testing.T) {
 }
 
 // TestCLI_CreateRejectsFlagLikeTitles verifies that positional arguments starting
-// with - or -- are rejected as likely misinterpreted flags (bd-2c0).
+// with - or -- are rejected as likely misinterpreted flags.
 func TestCLI_CreateRejectsFlagLikeTitles(t *testing.T) {
 	if testDoltServerPort == 0 {
 		t.Skip("skipping: Dolt test container not available")

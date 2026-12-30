@@ -368,7 +368,7 @@ var configGetCmd = &cobra.Command{
 // The prefix lives in two places: config.yaml "issue-prefix" (which wins, see
 // overlayYAMLPrefix) and the database's "issue_prefix". Looking the dash form
 // up in the database, as every other key is, always answered "(not set)",
-// even inside the rig that set it (be-h0k). The underscore form still reads
+// even inside the rig that set it. The underscore form still reads
 // the raw database value.
 func runConfigGetIssuePrefix() error {
 	const key = "issue-prefix"

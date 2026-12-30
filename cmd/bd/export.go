@@ -179,7 +179,7 @@ func runExportFromSource(ctx context.Context, src exportSource) error {
 		return HandleErrorRespectJSON("failed to load relational data: %v", err)
 	}
 
-	// Explicit plane markers (bd-r9uce): a no_history=true row is either an
+	// Explicit plane markers: a no_history=true row is either an
 	// unpromoted no-history wisp (wisps table) or a promoted one (durable
 	// issues-table row still carrying the stray flag) — only table membership
 	// can tell them apart, and import routes by the "wisp_plane" marker
@@ -311,7 +311,7 @@ func runExportFromSource(ctx context.Context, src exportSource) error {
 type exportIssueRecord struct {
 	RecordType string `json:"_type"`
 	*types.IssueWithCounts
-	// WispPlane is the explicit wisps-plane marker (bd-r9uce): true when the
+	// WispPlane is the explicit wisps-plane marker: true when the
 	// row lives in the WISPS table AND its flags alone cannot prove it (the
 	// no_history shape; ephemeral rows are self-describing and stay
 	// unstamped). Import routes by this marker — never by no_history — so a

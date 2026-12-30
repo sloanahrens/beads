@@ -232,7 +232,7 @@ func EnsureGitignoreForBeadsDir(beadsDir string) error {
 // the file is missing, append-only for missing required patterns otherwise.
 // It must never rewrite an existing file wholesale — local rules (e.g.
 // keep-exports-off-master negations) live in this file too, and the old
-// full-template rewrite destroyed them (bd-kaaz3).
+// full-template rewrite destroyed them.
 // If a redirect exists, it writes to the redirect target's .gitignore instead.
 // repoPath is the project root directory.
 func FixGitignore(repoPath string) error {

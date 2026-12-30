@@ -121,7 +121,7 @@ func TestCheckFreshClone_ServerModeUnreachable(t *testing.T) {
 
 	// GH#35 + bd-tzo9: When metadata.json declares dolt_mode=server but the
 	// server is unreachable, CheckFreshClone must:
-	//   1. Resolve credentials by the resolved runtime port (bd-tzo9), not
+	//   1. Resolve credentials by the resolved runtime port, not
 	//      the deprecated metadata port default — exercised by going through
 	//      the GetDoltServerPasswordForPort(port) call before the failed ping.
 	//   2. Surface a server-mode-aware warning instead of the misleading

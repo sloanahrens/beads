@@ -77,7 +77,7 @@ func TestImportJSONLIntoStore(t *testing.T) {
 
 	// Create Dolt store. CreateIfMissing: the per-test database does not
 	// exist yet and the dolt.New create-guard refuses to create it
-	// implicitly (bd-nxt5e).
+	// implicitly.
 	store, err := dolt.NewFromConfigWithOptions(ctx, beadsDir, &dolt.Config{CreateIfMissing: true})
 	if err != nil {
 		t.Fatalf("dolt.NewFromConfigWithOptions against running test container: %v", err)
@@ -182,7 +182,7 @@ func TestDatabaseVersionWithBdVersion_ImportsJSONL(t *testing.T) {
 	// No connect probe here: the database must not exist yet (creating it is
 	// the behavior under test), and the port guard above already covers the
 	// no-server case. A probe via dolt.NewFromConfig would always fail on
-	// the missing database and silently skip the test (bd-nxt5e).
+	// the missing database and silently skip the test.
 
 	// Write JSONL with issues
 	issues := []types.Issue{

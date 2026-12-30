@@ -105,8 +105,8 @@ type cookResult struct {
 	Formula   string   `json:"formula"`
 	Created   int      `json:"created"`
 	Variables []string `json:"variables"`
-	// BondPoints is never set: formulas no longer declare bond points
-	// (be-2gw.8). The field stays so the cook output shape is unchanged.
+	// BondPoints is never set: formulas no longer declare bond points.
+	// The field stays so the cook output shape is unchanged.
 	BondPoints []string `json:"bond_points,omitempty"`
 }
 
@@ -651,7 +651,7 @@ func collectSteps(steps []*formula.Step, parentID string,
 			Type:        types.DepParentChild,
 		})
 
-		// Create gate issue if step has a Gate (bd-7zka.2)
+		// Create gate issue if step has a Gate
 		if step.Gate != nil {
 			gateIssue := createGateIssue(step, parentID)
 			*issues = append(*issues, gateIssue)
@@ -802,7 +802,7 @@ func cookPipeline(parser *formula.Parser, f *formula.Formula, conditionVars map[
 	}
 	extras := cookedExtras{overlay: overlay, warnings: formula.ApplyOverlay(resolved, overlay)}
 
-	// Handle standalone expansion formulas (bd-qzb).
+	// Handle standalone expansion formulas.
 	// Expansion formulas store content in Template, not Steps. Materialize
 	// the template into Steps using a synthetic "main" target so the normal
 	// cooking pipeline can process them.

@@ -10,7 +10,7 @@ import (
 )
 
 // CheckDependencyKeysWithStore reports dependency rows left behind by the
-// #4259 rekey backfill (bd-6dnrw.17): rows whose surrogate id is not the
+// #4259 rekey backfill: rows whose surrogate id is not the
 // deterministic depid.New(issue_id, target) — per-clone-random keys that
 // break bd dolt pull — and rows with no target at all, which the backfill
 // deliberately skips and which otherwise stay randomly keyed forever.

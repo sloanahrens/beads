@@ -1103,7 +1103,7 @@ func tryIncrementalExportWithThreshold(ctx context.Context, fullPath, fromCommit
 		// Owner-exclusion safety net, mirroring exportToFile's: without
 		// this, a config-excluded owner's issue that changes would leak
 		// into the git-committed JSONL via the incremental path even
-		// though the full-export path always excludes it (be-shbed).
+		// though the full-export path always excludes it.
 		ownerExcludes := buildOwnerExcludeSet(ctx, storeExportSource{}, nil)
 		filtered := make([]*types.Issue, 0, len(issues))
 		for _, iss := range issues {

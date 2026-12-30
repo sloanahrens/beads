@@ -103,7 +103,7 @@ func collectConfigEntries() []configEntry {
 // polluting the default-value table for opt-in operator knobs.
 func collectStandaloneEnvEntries() []configEntry {
 	var entries []configEntry
-	// BEADS_MAX_ROWS (be-x42v): defensive row cap for SearchIssues.
+	// BEADS_MAX_ROWS: defensive row cap for SearchIssues.
 	if raw, ok := os.LookupEnv("BEADS_MAX_ROWS"); ok && raw != "" {
 		entries = append(entries, configEntry{
 			Key:    "BEADS_MAX_ROWS",

@@ -293,7 +293,7 @@ func checkDoltVersion(cfg *configfile.Config, beadsDir string) (DoctorCheck, *sq
 	// takes precedence (checked inside GetDoltServerPasswordForPort), with a
 	// fallback to ~/.config/beads/credentials keyed by [host:port]. Using the
 	// resolved runtime port is required because the port file may differ from
-	// the metadata port (bd-h5k7).
+	// the metadata port.
 	password := cfg.GetDoltServerPasswordForPort(port)
 
 	// Build DSN without database (just to test server connectivity)

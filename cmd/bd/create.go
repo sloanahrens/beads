@@ -945,7 +945,7 @@ func openDryRunTargetStore(ctx context.Context, repoPath string) (storage.DoltSt
 	if !beads.HasBeadsProjectFiles(beadsDir) {
 		// Same predicate as ensureBeadsDirForPath: a dry-run must not call an
 		// initialized workspace uninitialized, and must not initialize one it
-		// calls uninitialized (be-n2s).
+		// calls uninitialized.
 		return nil, fmt.Errorf("target repo %s is not initialized; refusing to initialize it during dry-run", targetPath)
 	}
 
@@ -1142,7 +1142,7 @@ func ensureBeadsDirForPath(ctx context.Context, targetPath string, sourceStore s
 	// workspace — checking for metadata.json at the literal path alone
 	// misses this and would otherwise auto-vivify a phantom sibling
 	// database right next to the redirect, bricking the redirected rig's
-	// writes with a PROJECT IDENTITY MISMATCH on the next open (be-dxx).
+	// writes with a PROJECT IDENTITY MISMATCH on the next open.
 	resolvedBeadsDir := beads.FollowRedirect(beadsDir)
 
 	// Check if beads directory already exists with a Dolt database. This asks
@@ -1151,7 +1151,7 @@ func ensureBeadsDirForPath(ctx context.Context, targetPath string, sourceStore s
 	// initialized without a metadata.json (a config.yaml-only directory, or a
 	// bare embeddeddolt/ database directory), and the guard's answer is the
 	// one that lights the create path below: fabricating a database and a
-	// metadata.json into a directory the caller never targeted (be-n2s).
+	// metadata.json into a directory the caller never targeted.
 	if beads.HasBeadsProjectFiles(resolvedBeadsDir) {
 		return resolvedBeadsDir, nil
 	}

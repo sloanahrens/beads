@@ -292,7 +292,7 @@ func deleteBatch(_ *cobra.Command, issueIDs []string, force bool, dryRun bool, c
 }
 
 // deleteBatchGuarded is deleteBatch with `bd delete`'s --if-status/--if-assignee
-// guards applied to every named id (be-pgd). A mismatch on any of them refuses
+// guards applied to every named id. A mismatch on any of them refuses
 // the whole request, the role's all-or-nothing rule.
 func deleteBatchGuarded(issueIDs []string, force bool, dryRun bool, cascade bool, jsonOutput bool, guards writeGuards) error {
 	if store == nil {

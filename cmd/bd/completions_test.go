@@ -57,7 +57,7 @@ func (s *completionStore) SearchIssues(_ context.Context, _ string, filter types
 }
 
 // An open store is enough: a caller with no database path and no .beads in its
-// working directory still gets the store's completions (be-l4uu).
+// working directory still gets the store's completions.
 func TestIssueIDCompletionUsesTheOpenStoreWithoutADatabasePath(t *testing.T) {
 	originalStore, originalDBPath := store, dbPath
 	t.Cleanup(func() { store, dbPath = originalStore, originalDBPath })

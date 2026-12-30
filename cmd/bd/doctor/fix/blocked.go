@@ -10,7 +10,7 @@ import (
 	"github.com/steveyegge/beads/internal/storage/versioncontrolops"
 )
 
-// RecomputeBlocked repairs stale is_blocked flags (bd-6dnrw.37) by running a
+// RecomputeBlocked repairs stale is_blocked flags by running a
 // full is_blocked recompute over every issue and wisp, then committing the
 // issues table so the corrected flags sync. is_blocked is derived state that a
 // skipped post-pull recompute can leave stale; a re-pull that merges nothing
@@ -57,7 +57,7 @@ func repairBlockedState(ctx context.Context, db *sql.DB) (int64, error) {
 	}
 	// Refuse to derive and commit is_blocked from a dirty graph: like the store
 	// paths, the recompute reads the working set and stages only `issues`, so a
-	// dirty issues/dependencies tree would taint the repair commit (bd-6dnrw.37).
+	// dirty issues/dependencies tree would taint the repair commit.
 	// In a `bd doctor --fix` run the dependency-graph fixes commit ahead of this
 	// one, so the tree is normally clean here; when it is not, surface it as an
 	// actionable error rather than committing tainted state.

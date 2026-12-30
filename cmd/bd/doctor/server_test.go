@@ -167,7 +167,7 @@ func TestCheckDatabaseExists_InvalidIdentifier(t *testing.T) {
 }
 
 // TestCheckDoltVersion_Unreachable exercises the credential-resolution and
-// DSN-building path in checkDoltVersion with an unreachable server (bd-h5k7).
+// DSN-building path in checkDoltVersion with an unreachable server.
 // The ping is expected to fail; the important thing is that we take the
 // GetDoltServerPasswordForPort(port) branch without panicking and return a
 // clean StatusError DoctorCheck.
@@ -199,7 +199,7 @@ func TestCheckDoltVersion_Unreachable(t *testing.T) {
 }
 
 // TestRunDoltServerDiagnostics_Unreachable exercises the credential-resolution
-// branch in runDoltServerDiagnostics (bd-h5k7). metadata.json is loaded so
+// branch in runDoltServerDiagnostics. metadata.json is loaded so
 // that user / tls / password are pulled from configfile.Load before the DSN
 // is built and the ping fails against the unreachable port.
 func TestRunDoltServerDiagnostics_Unreachable(t *testing.T) {

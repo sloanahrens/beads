@@ -21,11 +21,11 @@ func TestIsRecognizedConfigKey(t *testing.T) {
 
 	unrecognized := []string{
 		"totally.bogus", "exprot.auto", "xport.path", "nodb",
-		// The tracker integrations are gone (be-xu2.1), so their namespaces
+		// The tracker integrations are gone, so their namespaces
 		// are no longer recognized.
 		"jira.url", "ado.org", "github.token", "linear.api-key",
 		"gitlab.url", "notion.token",
-		// The usage-metrics feature is gone (be-xu2.21), so its namespace is
+		// The usage-metrics feature is gone, so its namespace is
 		// no longer recognized.
 		"metrics.disabled", "metrics.endpoint",
 	}

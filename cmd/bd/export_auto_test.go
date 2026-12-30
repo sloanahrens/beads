@@ -1466,7 +1466,7 @@ func (h *testHarness) mustCommit(t *testing.T, ctx context.Context, msg string) 
 // TestMaybeAutoExport_EmbeddedModeFallsBackToFullExportCleanly documents and
 // locks in embedded mode's contract: EmbeddedDoltStore implements neither
 // StateHasher nor DiffStore, so it can never take the incremental path —
-// but per the fix (be-shbed / PR #5806 review item 3) it must still fall
+// but per the fix (PR #5806 review item 3) it must still fall
 // back to a full export cleanly, rather than silently producing nothing.
 // This is deliberately a fake-store unit test, not a real embedded-mode
 // integration test: exercising a genuine EmbeddedDoltStore end-to-end is

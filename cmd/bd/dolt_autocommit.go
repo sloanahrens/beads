@@ -67,7 +67,7 @@ func writesCommitNow() (bool, error) {
 // inside the storage layer, so batch mode cannot blank a commit message the way
 // transactHonoringAutoCommit does — it has to say so on the context instead.
 // This is mode-driven, not embedded-only: in SQL-server mode the storage
-// layer's per-write commit sites honor the same deferral (bd-4wamg).
+// layer's per-write commit sites honor the same deferral.
 func issueOpsContext(ctx context.Context) (context.Context, error) {
 	commitNow, err := writesCommitNow()
 	if err != nil {

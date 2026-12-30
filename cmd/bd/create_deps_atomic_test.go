@@ -18,7 +18,7 @@ package main
 // test Dolt server, the same one every other cmd/bd test uses (see
 // serverInitArgs and sharedServerEnvExtras). There is no embedded engine to
 // fall back on: a bd that opens a store without a server to talk to starts one
-// of its own, detached, and nothing here would ever stop it (be-gnt).
+// of its own, detached, and nothing here would ever stop it.
 
 import (
 	"os"
@@ -37,7 +37,7 @@ import (
 // Stripping those variables also removes the auto-start opt-out, so the child
 // gets sharedServerEnvExtras back: these tests init against the shared test
 // server (serverInitArgs), and a bd that starts a server of its own here would
-// outlive the workspace t.TempDir is about to delete (be-gnt).
+// outlive the workspace t.TempDir is about to delete.
 func createDepsTestEnv(t *testing.T, dir string) []string {
 	t.Helper()
 	beadsDir := filepath.Join(dir, ".beads")

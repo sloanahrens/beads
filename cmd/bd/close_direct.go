@@ -88,7 +88,7 @@ func closeDirectPreflight(results []*RoutedResult, resolvedIDs, reasons []string
 func closeDirectCheckOne(id string, issue *types.Issue, force bool) string {
 	// Close validation guards a state change; a row already at literal
 	// StatusClosed has none to guard, so skip it and let the re-close reach the
-	// engine as the idempotent no-op it has always been (ga-ktn9pe.4.8).
+	// engine as the idempotent no-op it has always been.
 	// Without this, a forced close of a boolean-pinned bead leaves pinned=true
 	// (the close write never touches the column — deliberately, it is the
 	// deletion-protection flag bd gc/purge/cleanup honor) and the plain retry

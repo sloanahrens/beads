@@ -52,7 +52,7 @@ func TestCheckMigrationContentSkew_NoRemote(t *testing.T) {
 }
 
 // The check must compare against the CONFIGURED sync remote, not whichever
-// remote sorts first in dolt_remotes (bd-6dnrw.27).
+// remote sorts first in dolt_remotes.
 func TestCheckMigrationContentSkew_UsesConfiguredRemote(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {

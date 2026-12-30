@@ -109,7 +109,7 @@ func runDoltServerDiagnostics(metrics *DoltPerfMetrics, host string, port int, d
 	// Resolve credentials from config and environment, matching openDoltDB behavior.
 	// GetDoltServerPasswordForPort checks BEADS_DOLT_PASSWORD env first, then
 	// falls back to ~/.config/beads/credentials keyed by [host:port] — required
-	// for externally-hosted Dolt servers (bd-h5k7).
+	// for externally-hosted Dolt servers.
 	user := configfile.DefaultDoltServerUser
 	var password string
 	var tls bool

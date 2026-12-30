@@ -7,7 +7,7 @@ import (
 )
 
 // TestRunCheckHealth_UnreachableServer exercises the DSN-building branch in
-// runCheckHealth (bd-h5k7). With metadata.json pointing at an unreachable
+// runCheckHealth. With metadata.json pointing at an unreachable
 // port, the code should resolve Password via GetDoltServerPasswordForPort
 // without panicking, fail the ping silently, and return.
 func TestRunCheckHealth_UnreachableServer(t *testing.T) {

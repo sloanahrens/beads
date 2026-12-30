@@ -86,7 +86,7 @@ func TestIsBackupAutoEnabled(t *testing.T) {
 			// tree by an earlier no-DB command in the same test binary) lets
 			// Initialize() load a real ambient config.yaml with an explicit
 			// backup.enabled value, which wins over the computed default
-			// these cases assert on (be-yjp4z).
+			// these cases assert on.
 			t.Chdir(t.TempDir())
 			t.Setenv("BEADS_DIR", "")
 			t.Setenv("BEADS_TEST_IGNORE_REPO_CONFIG", "1")
