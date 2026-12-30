@@ -113,8 +113,6 @@ Use the beads MCP server for native function calls instead of shell commands:
 - See `integrations/beads-mcp/README.md`
 
 ### Scripts
-- `./scripts/bump-version.sh <version> --commit` - Update all version files atomically
-- `./scripts/release.sh <version>` - Complete release workflow
 - `./scripts/update-homebrew.sh <version>` - Update Homebrew formula
 
 ### Key Documentation
