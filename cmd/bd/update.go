@@ -539,8 +539,8 @@ pointless).`,
 			// (--metadata, --set-metadata, --unset-metadata) and --append-notes
 			// still resolve against the row re-read inside the mutation
 			// transaction: merging against the `issue` snapshot (read in an
-			// earlier transaction) silently erased concurrent writers' keys —
-			// both processes exited 0, one process's committed write vanished.
+			// earlier transaction) would silently erase concurrent writers'
+			// keys, with both processes exiting 0 and one write vanishing.
 			patch := basePatch
 			// An acceptance write has two spellings to keep in step: the
 			// acceptance_criteria column, and the description's own
@@ -574,7 +574,7 @@ pointless).`,
 			// One --force, two overrides. The assignee half only applies to an
 			// assignee edit — asserting it without one is an invalid request,
 			// which is why it is conditioned here rather than passed straight
-			// through: `--force -s closed` is now a legitimate way to ask for
+			// through: `--force -s closed` is a legitimate way to ask for
 			// the close-policy half alone.
 			updateResult, updateErr := runCommandUpdateMutation(opsCtx, ops, commandUpdateMutation{
 				actor:              actor,
@@ -654,8 +654,7 @@ pointless).`,
 
 		// Updates are per-ID, not atomic across IDs: successful updates above
 		// stay applied (and committed), but any per-ID failure must surface as
-		// a nonzero exit so callers can detect a partial batch (GH audit:
-		// multi-ID update used to exit 0 after mid-batch failures).
+		// a nonzero exit so callers can detect a partial batch.
 		if len(failures) > 0 {
 			return reportUpdateFailures(failures, len(updatedIssues), len(args))
 		}
@@ -777,8 +776,7 @@ func buildUpdatePatch(updates map[string]interface{}) (issueops.IssuePatch, erro
 	}
 	// --ephemeral/--persistent/--no-history/--history select one complete
 	// persistence state. The flag parsing already rejects the contradictory
-	// pairs; the remaining combinations resolve most-specific-first, which
-	// reproduces the column pairs the old two-boolean write produced.
+	// pairs; the remaining combinations resolve most-specific-first.
 	switch {
 	case wisp != nil && *wisp:
 		patch.Persistence = setField(issueops.PersistenceModeEphemeral)
@@ -949,8 +947,8 @@ func applyMetadataEdits(existing json.RawMessage, setFlags, unsetFlags []string)
 }
 
 // toJSONValue stores a CLI metadata value as a JSON string.
-// Previous behavior inferred types (numbers, booleans) from content,
-// which silently broke map[string]string round-trips (GH#4146).
+// Values stay strings: inferring types (numbers, booleans) from content
+// would silently break map[string]string round-trips.
 func toJSONValue(s string) json.RawMessage {
 	return storage.MetadataEditValue(s)
 }

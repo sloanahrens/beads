@@ -256,8 +256,6 @@ func storeStateHash(ctx context.Context) (string, error) {
 // shouldExport reports whether the throttle window has elapsed, or whether
 // this is the first auto-export attempt. It returns false only when a recent
 // export exists and the configured interval has not elapsed.
-//
-// Extracted from Jeremy Longshore's GH#4061 throttle-decision refactor.
 func shouldExport(state *exportAutoState, interval time.Duration) bool {
 	if state.Timestamp.IsZero() {
 		return true
@@ -338,7 +336,7 @@ func missingJSONLIssueIDsInStore(ctx context.Context, path, fromCommit string) (
 	// delete` since the last export's diff anchor, not data loss. Without an
 	// anchor (cold start / no successful export yet) there is nothing to
 	// diff against, so every candidate falls through to the conservative
-	// "missing" verdict below, same as before this check existed.
+	// "missing" verdict below.
 	//
 	// The anchor must still be on the CURRENT HEAD's history for that proof
 	// to mean anything. dolt_diff(anchor, WORKING) reports a row as "removed"
@@ -374,7 +372,7 @@ func missingJSONLIssueIDsInStore(ctx context.Context, path, fromCommit string) (
 			}
 			// A diff error (e.g. anchor unreachable after history rewrite)
 			// leaves candidates untouched — we can't prove the deletion, so
-			// fall back to refusing, exactly as before this check existed.
+			// fall back to refusing.
 		}
 	}
 
@@ -690,9 +688,9 @@ func exportToFile(ctx context.Context, path string, includeMemories bool) (issue
 // store, ignoring auto-export scope (infra/template/ephemeral rows are
 // included). guardAutoExportOverwrite uses this to implement the
 // store-presence rule: an out-of-scope row already in the JSONL is only
-// safe to drop when its id is no longer in the store (a TTL-compacted wisp,
-// GH#4988); if the store still has it, dropping it repeats #4069's data
-// loss. Deliberately unfiltered + MaxRows: 0, for the same reason as
+// safe to drop when its id is no longer in the store (a TTL-compacted wisp);
+// if the store still has it, dropping it loses data. Deliberately
+// unfiltered + MaxRows: 0, for the same reason as
 // missingJSONLIssueIDsInStore's store-side query: this guard's failure mode
 // is a permanent wedge, so the query must stay maximally permissive.
 func storeKnownIssueIDs(ctx context.Context) (map[string]struct{}, error) {
@@ -780,8 +778,7 @@ func classifyExistingAutoExportRecord(line []byte, infraTypes map[string]bool, i
 		}
 		if infraTypes[string(record.IssueType)] || record.IsTemplate || record.Ephemeral {
 			// Store-presence rule: only block when the row still exists in
-			// Dolt (#4069's exact scenario). A row that's gone from the
-			// store (TTL-compacted wisp — GH#4988) is safe to drop; the
+			// Dolt. A row that's gone from the store (TTL-compacted wisp) is safe to drop; the
 			// rewrite doesn't lose anything the store didn't already lose.
 			if _, present := storeIDs[record.ID]; present {
 				stats.FilteredRecords++
@@ -860,8 +857,7 @@ func gitAddFile(path string) error {
 	// a full path argument would double-root (cd .beads && git add
 	// .beads/issues.jsonl → pathspec looks under .beads/.beads/) if a caller
 	// ever passed a relative path here. Both current callers pass absolute
-	// paths, so this guards against a regression rather than fixing a live
-	// failure. See GH#4351.
+	// paths.
 	// Keep cmd.Dir = parent so GH#3311 hook worktree staging still resolves
 	// the index path under the repo root (not bare "issues.jsonl" at root).
 	cmd := exec.CommandContext(ctx, "git", "add", "--", filepath.Base(path))
@@ -1134,11 +1130,11 @@ func tryIncrementalExportWithThreshold(ctx context.Context, fullPath, fromCommit
 			return 0, 0, nil, false, err
 		}
 		// NOTE: upserted IDs absent from GetIssuesByIDs's result are
-		// intentionally NOT dropped. We used to flag them as "removed",
-		// which is destructive: any hiccup in the fetch path (partial
-		// failure, concurrent close, transient routing weirdness) would
-		// wipe otherwise-valid records. Real deletions land in
-		// changed.Removed from the issues-table diff; rely on that.
+		// intentionally NOT dropped: treating them as "removed" is
+		// destructive because any hiccup in the fetch path (partial failure,
+		// concurrent close, transient routing weirdness) would wipe
+		// otherwise-valid records. Real deletions land in changed.Removed
+		// from the issues-table diff; rely on that.
 	}
 
 	removed := make(map[string]bool, len(changed.Removed)+len(droppedByFilter))
@@ -1181,7 +1177,7 @@ func unionStrings(a, b []string) []string {
 
 // rewriteExportFile applies a set of upserts and removals to an existing
 // JSONL export and writes the result atomically. upsertOrder preserves
-// append order for brand-new issue IDs; previously-present IDs keep their
+// append order for brand-new issue IDs; already-present IDs keep their
 // original file position even when their bodies are replaced.
 func rewriteExportFile(path string, upserts map[string][]byte, removed map[string]bool, upsertOrder []string) (issueCount, memoryCount int, err error) {
 	lines, err := loadExistingIssueLines(path)

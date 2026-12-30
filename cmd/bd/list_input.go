@@ -259,11 +259,11 @@ func gatherListInput(cmd *cobra.Command) (listInput, error) {
 	// while the long format prints one omitted field and says so. A template
 	// can print any of the six and cannot be annotated.
 	//
-	// The two modes that used to be refused here are accepted now: the
-	// projection reaches their queries. --watch re-queries through
-	// loadWatchedIssues and --parent --pretty walks the tree, and both read
-	// types.IssueFilter.Lite through the uncounted search paths, which honor it
-	// on both backends (issueops.SearchIssuesInTx and domain/db's searchTable).
+	// --watch and --parent --pretty accept the projection: it reaches their
+	// queries. --watch re-queries through loadWatchedIssues and --parent
+	// --pretty walks the tree, and both read types.IssueFilter.Lite through the
+	// uncounted search paths, which honor it on both backends
+	// (issueops.SearchIssuesInTx and domain/db's searchTable).
 	if in.Brief && in.formatStr != "" {
 		return in, HandleError("--format cannot be combined with --brief; a template can print a field --brief omits, with nothing to mark it")
 	}

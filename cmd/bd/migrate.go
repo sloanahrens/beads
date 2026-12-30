@@ -745,17 +745,15 @@ func handleToSeparateBranch(branch string, dryRun bool) error {
 	return nil
 }
 
-// listMigrations returns registered Dolt schema migrations. The compat runner
-// was retired once all historical migrations had SQL equivalents; this is
-// kept as a stable hook for `bd migrate --inspect` output.
+// listMigrations returns registered Dolt schema migrations. All migrations
+// have SQL equivalents; this stays an empty stable hook for --inspect output.
 func listMigrations() []string {
 	return nil
 }
 
-// migrateSyncCmd is the "bd migrate sync <branch>" subcommand that
-// configures the separate-branch workflow for multi-clone setups.
-// Previously this was documented but never wired as an actual subcommand,
-// so bd doctor's recommendation to run "bd migrate sync beads-sync" would fail.
+// migrateSyncCmd is the "bd migrate sync <branch>" subcommand that configures
+// the separate-branch workflow for multi-clone setups, so bd doctor's
+// recommendation to run "bd migrate sync beads-sync" works.
 var migrateSyncCmd = &cobra.Command{
 	Use:   "sync <branch>",
 	Short: "Set up sync.branch workflow for multi-clone setups",

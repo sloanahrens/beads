@@ -452,10 +452,9 @@ func scanDoltStatus(rows *sql.Rows) ([]doltStatusRow, error) {
 // and renders the rest as human-readable "table: status (staged)" strings.
 //
 // Every uncommitted-changes check in doctor must funnel through this function.
-// Two of them previously kept private skip-lists that drifted apart — "Dolt
-// Locks" excluded only wisp tables while "Dolt Status" excluded the full
-// ignored set — so the same clean store was clean by one check and dirty by
-// the other, permanently. One filter, one source of truth.
+// Private skip-lists drift apart — "Dolt Locks" excluding only wisp tables
+// while "Dolt Status" excludes the full ignored set — so one check reads clean
+// and the other dirty. One filter, one source of truth.
 //
 // The filter is a static name list rather than a read of the store's own
 // dolt_ignore rows, which is worth explaining because the reverse looks

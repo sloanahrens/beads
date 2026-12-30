@@ -109,8 +109,8 @@ func printCycleDetectionError(err error) {
 // closed by repeating the first member.
 //
 // The path is spelled from the role's MEMBER IDS, which are complete whether or
-// not each member has a row behind it: a cycle whose middle node has no record
-// used to print as a shorter path, or not at all.
+// not each member has a row behind it: spelling it from stored rows would drop
+// a middle node with no record, printing a shorter path or none at all.
 func printCycleWarnings(cycles []issueops.Cycle) {
 	if len(cycles) == 0 {
 		return

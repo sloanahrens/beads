@@ -55,7 +55,7 @@ func resolveLabelTarget(ctx context.Context, id string) (string, error) {
 //
 // ONE CALL PER ISSUE, AND ONE PATCH PER CALL. Every label of the request goes
 // into a single LabelPatch, so an N-issue, M-label edit is N calls rather than
-// the N*M raw writes both routes used to make. The role is what makes that
+// the N*M raw writes a per-label edit would make. The role is what makes that
 // safe to say: LabelPatch applies Replace, then Add, then Remove, de-duplicates
 // within an edit, drops an empty entry rather than storing it, and refuses an
 // over-length label with ErrFieldTooLong before anything is written.
@@ -63,21 +63,20 @@ func resolveLabelTarget(ctx context.Context, id string) (string, error) {
 // The wisp plane needs no branch here. UpdateRequest.IssuePlaneOnly stays
 // false, so the role resolves the plane INSIDE its own transaction and an
 // ephemeral row's labels land in the ephemeral table — which is the four-way
-// switch the proxied route used to hand-roll, and the one place a front door
-// could put a wisp's label in the durable table by getting a boolean backwards.
+// switch a front door could get wrong by flipping one boolean.
 //
 // WHAT THE LOOP COSTS, stated in full because it is the one place this
-// migration is not free. Both routes used to put the whole edit in ONE
-// transaction — the direct one through transactHonoringAutoCommit, the proxied
-// one through uow.RunTx — and a per-issue role call cannot. So for N issues:
+// per-issue shape is not free. A single transaction — direct through
+// transactHonoringAutoCommit, proxied through uow.RunTx — puts the whole
+// edit in ONE transaction, which a per-issue role call cannot. So for N issues:
 //
-//   - N history entries where there was one, each naming its own issue;
+//   - N history entries where one transaction made one, each naming its own issue;
 //   - under `--dolt-auto-commit on`, which is the DEFAULT, N Dolt version
-//     commits where the old transaction made one. Batch mode still makes zero,
+//     commits where one transaction made one. Batch mode still makes zero,
 //     via issueOpsContext above, so the multiplication is only on the mode
 //     that was already committing per command;
-//   - a failure on the third id leaves the first two written, where the old
-//     shape rolled the good ones back with the bad one.
+//   - a failure on the third id leaves the first two written, where one
+//     transaction would roll the good ones back with the bad one.
 //
 // PARTIAL APPLICATION IS ACCEPTABLE HERE, and that is an argument rather than
 // a shrug. issueops.ApplyLabelPatch computes the TARGET SET and returns
@@ -103,10 +102,8 @@ func applyLabelEdit(ctx context.Context, issueIDs []string, labels []string, ope
 	}
 	// The role creates its Dolt version commit inside the storage layer, so
 	// `--dolt-auto-commit batch` cannot be honored by blanking a commit message
-	// the way transactHonoringAutoCommit did on the old direct route: it has to
-	// be said on the CONTEXT. This is the one thing a command loses by moving
-	// off the raw transaction, and issueOpsContext is where every other
-	// role-routed write says it.
+	// the way transactHonoringAutoCommit does on a raw transaction: it has to
+	// be said on the CONTEXT; issueOpsContext is where every role-routed write says it.
 	ctx, err = issueOpsContext(ctx)
 	if err != nil {
 		return HandleErrorRespectJSON("%v", err)
@@ -425,24 +422,20 @@ func init() {
 }
 
 // runLabelAdd, runLabelRemove and runLabelList are ONE body each, for both
-// routes. The route fork is gone from these three commands: what used to be an
-// `if usesProxiedServer() { return run…ProxiedServer(...) }` in the middle of a
-// RunE — with a second, separately-maintained implementation on the other side
-// of it — is now a fork inside resolveLabelTarget and inside the accessor, and
-// both arms end at the same role.
+// routes. Instead of a route fork in the middle of a RunE (an
+// `if usesProxiedServer() { return run…ProxiedServer(...) }` with a second,
+// separately-maintained implementation), the fork lives inside
+// resolveLabelTarget and the accessor, and both arms end at the same role.
 func runLabelAdd(ctx context.Context, args []string) error {
 	issueIDs, labels := parseLabelArgs(args)
 	if len(labels) == 0 {
 		return HandleErrorRespectJSON("label cannot be empty")
 	}
-	// The reserved-prefix refusal is checked BEFORE anything is resolved, and
-	// that ORDER CHANGED: the direct route used to resolve every id first and
-	// refuse the label afterwards. A caller that both typo'd an id and reached
-	// for a reserved label is now told about the label — the one of the two
-	// this command will never accept, at any id — rather than being sent to fix
-	// an id that was never going to be labeled. The proxied route already
-	// checked in this order, so this is the two routes agreeing on the earlier
-	// of the two answers rather than a new rule.
+	// The reserved-prefix refusal is checked BEFORE anything is resolved: a
+	// caller that both typo'd an id and reached for a reserved label is told
+	// about the label — the one of the two this command will never accept, at
+	// any id — rather than sent to fix an id that was never going to be labeled;
+	// both routes agree on the earlier of the two answers.
 	for _, label := range labels {
 		if strings.HasPrefix(label, "provides:") {
 			return HandleErrorRespectJSON("'provides:' labels are reserved for cross-project capabilities and cannot be added with bd label.")

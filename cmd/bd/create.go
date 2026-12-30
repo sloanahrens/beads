@@ -61,8 +61,8 @@ var createCmd = &cobra.Command{
 
 		if file != "" {
 			// gatherCreateInput repeats the --file argument checks and applies
-			// the plan-wide flags this route used to accept and ignore
-			// (--ephemeral, --no-history, --mol-type, --validate). It is the
+			// the plan-wide flags this route accepts (--ephemeral, --no-history,
+			// --mol-type, --validate). It is the
 			// same input the proxied route reads, which is what lets both build
 			// one issueops.CreateBatchRequest.
 			in, err := gatherCreateInput(cmd, args)
@@ -919,11 +919,11 @@ func init() {
 // resolves --parent against. It is read-only on BOTH paths and must stay that
 // way: newDoltStoreFromConfig runs schema initialization on whatever it opens
 // and can rename a legacy hyphenated database and rewrite the target's
-// metadata.json on the way (GH#3231), so using it here would have a dry-run
+// metadata.json on the way, so using it here would have a dry-run
 // mutate a repository the user only named as a lookup target — the same
 // migrate-at-open trap this preview policy exists to close, one repo over.
 // newPreviewStoreFromConfig is the non-mutating factory for a foreign
-// project (bd-6dnrw.32), relaxed for previews exactly as the root pre-run
+// project, relaxed for previews exactly as the root pre-run
 // relaxes the command's own store.
 func openDryRunTargetStore(ctx context.Context, repoPath string) (storage.DoltStorage, error) {
 	if remotecache.IsRemoteURL(repoPath) {
@@ -960,8 +960,7 @@ func openDryRunTargetStore(ctx context.Context, repoPath string) (storage.DoltSt
 // bare/relative filesystem path (not absolute, not "~/"-prefixed). Such a
 // value silently resolves against the current working directory (see
 // routing.ExpandPath) rather than failing, so a misresolved value (e.g. a
-// typo) previously wrote a bead into a brand-new, disconnected database
-// instead of erroring (bd-8d3f).
+// typo) would write a bead into a brand-new, disconnected database instead.
 func isAmbiguousRepoTarget(repoFlagChanged bool, repoOverride string) bool {
 	return repoFlagChanged && !filepath.IsAbs(repoOverride) && !strings.HasPrefix(repoOverride, "~/")
 }

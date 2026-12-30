@@ -71,9 +71,8 @@ func Initialize() error {
 	//   <home>/.config/bd/config.yaml > native os.UserConfigDir()/bd/config.yaml
 	//   > legacy <home>/.beads/config.yaml
 	//
-	// Previously, only ONE config file was loaded (the highest-priority match),
-	// which meant user-level config was silently ignored when project-level
-	// config existed — e.g., the idle-monitor daemon with BEADS_DIR set (GH#2375).
+	// Loading only the highest-priority match would silently ignore user-level
+	// config when project-level config exists (e.g. the idle-monitor daemon with BEADS_DIR).
 	var configPaths []string     // ordered lowest priority first
 	var primaryConfigPath string // project-level config (for config.local.yaml and SaveConfigValue)
 
@@ -102,13 +101,11 @@ func Initialize() error {
 	// 1. Project: the config.yaml of the workspace this command runs against,
 	// selected by workspace.Resolve: BEADS_DIR when set, else discovery from
 	// cwd that follows .beads/redirect. Database discovery and the workspace
-	// gate use the same resolver, so config can no longer come from a
-	// different directory than the database. The former ancestor walk ignored
-	// redirects: in a git worktree whose .beads only redirects to its rig it
-	// reached an unrelated ancestor's config.yaml (be-h0k, deep review
-	// B3-07). BEADS_DIR selecting a workspace also means the caller repo's
-	// config is never merged underneath it (that leaked readonly/json/actor
-	// into explicit-target commands).
+	// gate use the same resolver, so config never comes from a different directory
+	// than the database. An ancestor walk that ignored redirects would reach, in a
+	// git worktree whose .beads only redirects to its rig, an unrelated ancestor's
+	// config.yaml. BEADS_DIR selecting a workspace also keeps the caller repo's
+	// config out (which would leak readonly/json/actor into explicit-target commands).
 	//
 	// A beads checkout usually has its own `.beads/config.yaml` (untracked developer
 	// state) that sets non-default values. In `go test` — especially for `cmd/bd` —
@@ -124,10 +121,10 @@ func Initialize() error {
 	// beads-under-test process (be-yjp4z).
 	//
 	// The ignore set applies to every source that can name those paths, including
-	// BEADS_DIR. BEADS_DIR used to bypass the flag, and because in-process CLI
-	// dispatch sets BEADS_DIR at the checkout's own .beads via a raw os.Setenv with no
-	// restore, that bypass re-imported the repo config into every later Initialize in
-	// the same test binary (ga-e6h6i). A test that genuinely wants the repo config
+	// BEADS_DIR. In-process CLI dispatch sets BEADS_DIR at the checkout's own
+	// .beads via a raw os.Setenv with no restore, so a bypass would re-import
+	// the repo config into every later Initialize in the same test binary. A
+	// test that genuinely wants the repo config
 	// unsets the flag. The fence covers the read and merge path only:
 	// SaveConfigValue falls back to the caller-supplied beadsDir when
 	// ConfigFileUsed is empty, so where a write lands is still the caller's
@@ -386,8 +383,8 @@ func Initialize() error {
 // configPathAsSpelled returns ws.ConfigPath in the spelling the caller used
 // (BEADS_DIR's value, or cwd's ancestors) when no redirect was followed. The
 // resolver's paths are canonical (symlinks resolved, e.g. /private/var on
-// macOS); ConfigFileUsed and paths derived from it (external_projects) have
-// always kept the caller's spelling. A redirect target has no caller
+// macOS); ConfigFileUsed and paths derived from it (external_projects) keep
+// the caller's spelling. A redirect target has no caller
 // spelling, so its canonical path is used.
 func configPathAsSpelled(ws workspace.Workspace, cwd string) string {
 	if ws.Redirected {

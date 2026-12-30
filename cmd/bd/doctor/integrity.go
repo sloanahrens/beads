@@ -201,14 +201,14 @@ func checkDependencyCyclesWithStore(store *dolt.DoltStore) DoctorCheck {
 }
 
 // loadDependencyEdges reads the blocking edges of both dependency tables as
-// one adjacency map, one bounded page per query. Cycle detection used to run
-// as a single WITH RECURSIVE path enumeration, which is exponential in dense
-// graphs and exceeded per-query read timeouts on shared dolt sql-servers.
+// one adjacency map, one bounded page per query: a single WITH RECURSIVE
+// path enumeration is exponential in dense graphs and exceeds per-query
+// read timeouts on shared dolt sql-servers.
 //
 // Only blocking edge types are traversed, matching issueops.DetectCyclesInTx
 // and the cycle prevention on 'bd dep add': non-blocking types (tracks,
-// related, discovered-from, ...) legitimately form loops and previously made
-// this check disagree with the 'bd dep cycles' command its fix hint points at.
+// related, discovered-from, ...) legitimately form loops; traversing them would
+// make this check disagree with the 'bd dep cycles' command its fix hint points at.
 //
 // All pages of both tables run inside one transaction so the whole graph is
 // read from a single snapshot; on a shared server, per-statement implicit
@@ -316,7 +316,7 @@ func loadDependencyEdgePage(ctx context.Context, tx *sql.Tx, table string, pageS
 // loadDependencyEdgeScan streams table in one query, the same single linear
 // pass issueops.AppendBlockingGraphInTx makes. It is the fallback for schema
 // shapes where id keyset pagination would be unsound; the exponential work
-// this check must avoid was the recursive path enumeration, not the plain
+// this check must avoid is the recursive path enumeration, not the plain
 // edge scan 'bd dep cycles' itself relies on.
 func loadDependencyEdgeScan(ctx context.Context, tx *sql.Tx, table string, maxEdges int, edgeCount *int, edges map[string][]string) *DoctorCheck {
 	//nolint:gosec // G202: table is hardcoded in dependencyCycleTables

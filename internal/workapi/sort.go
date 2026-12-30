@@ -73,7 +73,7 @@ func ReadyFilterFromIssueFilter(filter types.IssueFilter) types.WorkFilter {
 	// selector on the list filter is the ready-work selector too. The open
 	// default is only the fallback when BuildListFilter did not write one
 	// (plain `--ready`, or `--ready --status all`). Hard-coding StatusOpen
-	// here used to drop `--status` even after the builder honored it (GH#5832).
+	// here would drop `--status` even after the builder honored it.
 	if filter.Status != nil {
 		wf.Status = *filter.Status
 	} else if len(filter.Statuses) > 0 {
@@ -129,10 +129,10 @@ func ReadyFilterFromIssueFilter(filter types.IssueFilter) types.WorkFilter {
 // N==M case, keeps the probe row inside the (temporarily N+1) cap so
 // EnforceMaxRowsCap never fires on it while still fetching N+1 rows for the
 // truncation check. This can't false-negative a real violation: the query's
-// own LIMIT is capped at N+1 either way, so "more than N+1 matches exist" was
-// already undetectable at Limit==MaxRows before this bump ever existed (the
-// same "no overage detection above the equal cap" contract EffectiveSearchLimit
-// documents for the unbumped case).
+// own LIMIT is capped at N+1 either way, so "more than N+1 matches exist" is
+// already undetectable at Limit==MaxRows (the same "no overage detection above
+// the equal cap" contract EffectiveSearchLimit documents for the unbumped
+// case).
 //
 // This does not change the Limit>MaxRows (tighter-cap) or Limit<MaxRows cases:
 // EffectiveSearchLimit's branch selection there is unaffected by a one-row bump
