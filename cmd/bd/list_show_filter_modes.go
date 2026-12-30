@@ -171,8 +171,7 @@ func displayWatchedIssueList(ctx context.Context, store watchListDependencyStore
 // refresh failure, which just logs and keeps the last good snapshot on
 // screen) it must propagate to the caller. In particular this lets
 // runListCore route a MaxRows cap violation through handleMaxRowsError for
-// exit-code-2 semantics instead of watchIssues swallowing it and exiting 0
-// (follow-up, review MUST-FIX 5).
+// exit-code-2 semantics instead of watchIssues swallowing it and exiting 0.
 func watchIssues(ctx context.Context, store storage.DoltStorage, filter types.IssueFilter, ready bool, parentID string, sortBy string, reverse bool, effectiveLimit int, statusSelector string) error {
 	// Initial display
 	issues, err := loadWatchedIssues(ctx, store, filter, ready, parentID, sortBy, reverse)

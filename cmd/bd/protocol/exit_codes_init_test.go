@@ -189,7 +189,7 @@ func TestProtocol_ExitCode12_DestroyTokenMissing(t *testing.T) {
 // from "destroy-token missing" (12). The interactive decline and the
 // non-interactive missing-token refusal are one refusal class; this drives the
 // non-interactive one, so it pins 11 through a piped-stdin subprocess and needs
-// no PTY harness (covers the interactive prompt).
+// no PTY harness.
 func TestProtocol_ExitCode11_LocalExistsRefused(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

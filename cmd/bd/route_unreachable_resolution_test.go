@@ -1,4 +1,4 @@
-// Unit-tier cover for be-sut (deep review B1-04..06, residual b).
+// Unit-tier cover for be-sut (deep review B1-04..06).
 //
 // A matched prefix route whose target database cannot be asked is route
 // unreachable — an UNKNOWN — and must never be folded into the definite "no

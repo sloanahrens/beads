@@ -1401,7 +1401,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		// workspace's own metadata.json.
 		bootstrapProjectID := ""
 
-		// Create or preserve metadata.json for database metadata (fix)
+		// Create or preserve metadata.json for database metadata
 		if useLocalBeads {
 			// First, check if metadata.json already exists
 			existingCfg, err := configfile.Load(beadsDir)
@@ -1728,7 +1728,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 			}
 		}
 
-		// Auto-configure contributor routing for fork repos (Child 1).
+		// Auto-configure contributor routing for fork repos.
 		// Non-interactive, idempotent; only fires when upstream remote detected
 		// and routing.contributor is not already set.
 		if !contributor && isGitRepo() {
