@@ -39,5 +39,10 @@ jobs:
           fetch-depth: 0
       - name: Fetch tags
         run: git fetch --force --tags
+      # A landed commit is the very commit the landing gate ran on, so the gate is not
+      # run twice on it. A read that fails, or a commit with no passing gate, runs it.
+      - id: gated
+        run: state="$(curl -fsS -m 30 -H "Authorization:Bearer $GITHUB_TOKEN" "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status?limit=50&page=1" | jq -r '[.statuses[] | select(.context == "ci / gate (push)") | .status] | first // ""')" || state=""; if [ "$state" = success ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; echo "not run again, the landing gate passed $GITHUB_SHA"; fi
       - name: Gate
         run: make gate
+        if: steps.gated.outputs.passed != 'true'
