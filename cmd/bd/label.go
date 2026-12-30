@@ -66,9 +66,9 @@ func resolveLabelTarget(ctx context.Context, id string) (string, error) {
 // switch a front door could get wrong by flipping one boolean.
 //
 // WHAT THE LOOP COSTS, stated in full because it is the one place this
-// per-issue shape is not free. A single transaction — direct through
-// transactHonoringAutoCommit, proxied through uow.RunTx — puts the whole
-// edit in ONE transaction, which a per-issue role call cannot. So for N issues:
+// per-issue shape is not free. A single transaction (direct through
+// transactHonoringAutoCommit, proxied through uow.RunTx) would hold the whole
+// edit; a per-issue role call cannot. So for N issues:
 //
 //   - N history entries where one transaction made one, each naming its own issue;
 //   - under `--dolt-auto-commit on`, which is the DEFAULT, N Dolt version

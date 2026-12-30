@@ -685,7 +685,7 @@ type Reader interface {
 	// one stale id in a list must not hide every other answer.
 	//
 	// IT EXISTS FOR ONE REASON: `bd show --json` over hundreds of ids
-	// runs Get's query set per id — about 10 statements each — and under load
+	// would run Get's query set per id — about 10 statements each — and under load
 	// that is tens of milliseconds an id. What this contract PROMISES is the
 	// answer, and the answer must not depend on how the list was read. What
 	// the store-backed implementation also owes the command is the COST, and
