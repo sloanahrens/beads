@@ -110,7 +110,7 @@ func displayLogHash(hash string) string {
 //
 // The server-head and local-head reads are not atomic: a legitimate commit
 // can land on the server between them, making a genuinely-synced directory
-// look momentarily stale (review of be-wisp-u88). On a mismatch
+// look momentarily stale. On a mismatch
 // this re-reads the server head once and accepts if the local hash matches
 // either reading, rather than refusing (and telling the operator to move
 // data aside) on what may be nothing but a race.

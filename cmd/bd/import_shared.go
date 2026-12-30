@@ -276,8 +276,8 @@ func assembleImportResult(issues []*types.Issue, staleSkippedIDs []string, chang
 // edges whose target is first written in the same chunk: until wy-a648lq the
 // engine's per-batch cross-bucket filter skip-reported any regular<->wisp edge
 // whose endpoints were both rows of one mixed batch, whatever the transaction
-// layout (it now writes such an edge under SkipDependencyValidationErrors, and
-// retires this deferral). Deferring such an edge opens
+// layout (it now writes such an edge under SkipDependencyValidationErrors).
+// Deferring such an edge opens
 // a ready window like a cycle member's deferred edge — and a common one, since
 // Kahn's order tends to place a blocker directly before its dependent, i.e. in
 // the same chunk; dropping it — the import's former policy — lost it for good,
@@ -533,7 +533,7 @@ func wireDeferredImportDeps(ctx context.Context, store storage.DoltStorage, defe
 	// a regular<->wisp edge whose target row was in the same mixed batch, and
 	// a deferred cross-bucket edge's target may itself carry deferred edges —
 	// a mixed batch could re-trigger exactly the skip this pass existed to
-	// avoid. (The engine now writes such an edge; retires the split.)
+	// avoid. (The engine now writes such an edge.)
 	// That filter short-circuited on a single-plane batch, so with every batch
 	// on one plane nothing can be filtered, and every target is a committed
 	// phase-1 row.

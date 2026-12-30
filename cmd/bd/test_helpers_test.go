@@ -243,7 +243,7 @@ func newTestStoreSharedBranch(t *testing.T, dbPath string, prefix string) *dolt.
 // stay on the 10s default (defaultPoolReadTimeout in internal/storage/dolt);
 // this is for the rare test whose own write volume — not server health —
 // needs more slack, e.g. a bulk seed of thousands of rows over the single
-// held connection that MaxOpenConns=1 forces on this path (round 2).
+// held connection that MaxOpenConns=1 forces on this path.
 func newTestStoreSharedBranchWithReadTimeout(t *testing.T, dbPath string, prefix string, readTimeout time.Duration) *dolt.DoltStore {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), testStoreOpenTimeout)

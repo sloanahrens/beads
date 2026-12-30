@@ -19,7 +19,7 @@ import (
 // TestWithFetchOneExtra_LimitEqualsCap_BumpsBothForTruncationProbe verifies
 // the exact bump mechanism workapi.WithFetchOneExtra uses to reconcile the
 // >N-matches truncation probe (GH#3212) with a MaxRows cap equal to the
-// user's --limit (round-3 follow-up).
+// user's --limit.
 //
 // The end-to-end LimitEqualsCap_TruncatesNotErrors subprocess test could only
 // assert the *absence* of the false cap error and the trimmed row count — it

@@ -1,7 +1,6 @@
 //go:build cgo && integration
 
-// Command-level regression tests for be-sut (deep review B1-04..06, be-qm8.2
-// residual b).
+// Command-level regression tests for be-sut (deep review B1-04..06).
 //
 // A cross-rig bead id whose prefix matches a route in routes.jsonl, but whose
 // target database cannot be asked, is UNKNOWN — not a definite negative. bd

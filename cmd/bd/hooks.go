@@ -808,7 +808,7 @@ func guardHookWritePath(hookPath string, allowTracked bool) error {
 		return nil
 	}
 	// A tracked file is refused only when bd does NOT own it: writing into a
-	// foreign tracked file dirties every clone that shares it (the incident).
+	// foreign tracked file dirties every clone that shares it.
 	// A bd-owned hook the user chose to commit (e.g. a team-shared
 	// .beads/hooks/) is bd's to maintain — same policy as shared installs.
 	if isGitTrackedFile(hookPath) && !isBdOwnedHookFile(hookPath) {
