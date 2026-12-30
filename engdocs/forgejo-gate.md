@@ -1,8 +1,7 @@
 # The Forgejo Landing Gate
 
 This fork lands changes on a local **Forgejo** server, not on GitHub. GitHub
-Actions is disabled on the GitHub fork, so the workflows under `.github/` do not
-run here; Forgejo runs the gate instead.
+Actions is disabled on the GitHub fork; Forgejo runs the gate instead.
 
 ## How a change lands
 

@@ -144,10 +144,10 @@ fi
 # test helpers that otherwise each `go build` the full bd binary inside the
 # test run — on a busy machine those link steps alone can blow the package
 # deadline, and one helper used to silently fall back to a stale repo-root
-# ./bd. CI already exports BEADS_TEST_BD_BINARY from a prebuilt artifact
-# (.github/workflows/main.yml); this gives the local runner the same fast
-# path. A caller-supplied BEADS_TEST_BD_BINARY always wins; skipped when the
-# requested packages cannot include cmd/bd.
+# ./bd. This prebuilds one and exports BEADS_TEST_BD_BINARY so the local
+# runner and CI share the same fast path. A caller-supplied
+# BEADS_TEST_BD_BINARY always wins; skipped when the requested packages
+# cannot include cmd/bd.
 if [[ -z "${BEADS_TEST_BD_BINARY:-}" ]]; then
     case " ${PACKAGES[*]} " in
         # Any recursive pattern (./..., ./cmd/...) can expand to cmd/bd.

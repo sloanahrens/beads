@@ -361,7 +361,7 @@ endif
 #
 # EXCEPTION — native Windows keeps the rm-first + cp shape: under Git for
 # Windows' bash the staged tmp+rename leaves no bd.exe at the destination even
-# though cp && mv exit 0 (caught by pr.yml's spaced-USERPROFILE install proof;
+# though cp && mv exit 0 (caught by the spaced-USERPROFILE install proof;
 # root cause untraced). Restore Windows atomicity only with that proof green.
 install install-force: build
 	@mkdir -p "$(INSTALL_DIR)"

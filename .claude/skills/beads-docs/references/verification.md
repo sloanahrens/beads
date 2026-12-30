@@ -27,8 +27,7 @@ go test ./test/docsync
 # 4. Live preview while editing.
 make docs-dev              # or: ./mint.sh dev   -> http://localhost:3000
 
-# 5. Broken links the way CI checks them (baseline-aware on PRs via
-#    .github/workflows/docs-mintlify.yml):
+# 5. Broken links the way CI checks them:
 ./mint.sh broken-links
 ```
 

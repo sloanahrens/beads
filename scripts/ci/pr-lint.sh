@@ -13,9 +13,8 @@ source "$REPO_ROOT/scripts/ci/lib/timing.sh"
 
 cd "$REPO_ROOT"
 
-# The PR lane sets this to the branch it merges into so only the issues the PR
-# introduces are reported; main's push lane leaves it unset and sweeps the
-# whole tree. See the lint comment in .github/workflows/pr.yml.
+# When set to the branch a PR merges into, only the issues the PR introduces
+# are reported; when unset the wrapper sweeps the whole tree.
 lint_scope=()
 if [[ -n "${BD_LINT_NEW_FROM_MERGE_BASE:-}" ]]; then
     lint_scope=(--new-from-merge-base="$BD_LINT_NEW_FROM_MERGE_BASE")

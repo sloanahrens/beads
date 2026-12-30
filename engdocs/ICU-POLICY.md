@@ -31,19 +31,18 @@ only if a feature ever needs SQL `REGEXP`; revisit this policy then.
 ## Where the tag must be set
 
 Every path that builds or tests code: `Makefile` (`BUILD_TAGS := gms_pure_go`),
-`.goreleaser.yml`, and the workflows (`pr.yml`, `pr-risk.yml`, `main.yml`,
-`release.yml`, `nightly.yml`, `cross-version-smoke.yml`, `regression.yml`).
+`.goreleaser.yml`.
 
 For a shell script the canonical way is to source `.buildflags`: it defaults
 `CGO_ENABLED=1` (a caller's explicit `CGO_ENABLED=0` wins) and puts
 `-tags=gms_pure_go` in `GOFLAGS`, so later bare `go` calls comply. Makefile
-targets pass `-tags "$(BUILD_TAGS)"`; workflow YAML passes `-tags gms_pure_go`.
+targets pass `-tags "$(BUILD_TAGS)"`.
 
 ## Enforcement
 
-- **Source time:** `scripts/check-build-tags.sh` (the `Check build-tag policy`
-  job, and `make ci-pr-policy`) fails when a tracked script, workflow, git hook
-  or the Makefile has a `go build|test|run|generate|install` that carries no
+- **Source time:** `scripts/check-build-tags.sh` (and `make ci-pr-policy`)
+  fails when a tracked script, git hook or the Makefile has a
+  `go build|test|run|generate|install` that carries no
   `gms_pure_go` tag, is not in a file that sources `.buildflags`, does not use a
   variable holding the tag, and is not a third-party `go install X@version`.
   A file that tests the ICU path opts out with `# build-tags: allow-bare` in

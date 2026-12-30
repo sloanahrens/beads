@@ -2,8 +2,8 @@
 
 `TESTING.md` is the single authority for test commands, test selection, and
 test design in this repository. Use the commands here for local work. For the
-exact command behind a current CI check, inspect its workflow and corresponding
-`Makefile` target; the CI audit and cleanup plan are dated maintainer context.
+exact command behind a current CI check, inspect the corresponding `Makefile`
+target; the CI audit and cleanup plan are dated maintainer context.
 
 ## Choose the Smallest Useful Test
 
@@ -105,9 +105,9 @@ make test-cross-version
 make test-migration
 ```
 
-For a failing GitHub Actions check, follow the current workflow and its
-`Makefile` target when exact reproduction matters. The local runner and CI
-intentionally have different contracts in some cases.
+For a failing CI check, follow the corresponding `Makefile` target when exact
+reproduction matters. The local runner and CI intentionally have different
+contracts in some cases.
 
 ### Test Environment and Readiness
 
@@ -256,4 +256,4 @@ Before opening a PR:
 For the CI tier policy and the inventory of what runs where, consult
 [CI_TEST_SURFACE_AUDIT.md](CI_TEST_SURFACE_AUDIT.md) and
 [CI_CLEANUP_PLAN.md](CI_CLEANUP_PLAN.md). For current commands, use the
-workflow files and `Makefile`; those documents are not a second testing guide.
+`Makefile`; those documents are not a second testing guide.
