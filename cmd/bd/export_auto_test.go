@@ -1352,8 +1352,8 @@ func setupIncrementalExportTest(t *testing.T) (*testHarness, context.Context) {
 // (MaxOpenConns=1 on the shared-branch test path), so any single read
 // stalling past 10s under host contention trips the pool timeout mid-batch
 // ("invalid connection" / "i/o timeout") — independently reproduced 2 of 3
-// runs at 269.44s/316.35s/67.80s wall-clock (release-gates/be-uoat-dolt-diff-
-// export-gate.md), evidence of real contention, not a hung process. 5m
+// runs at 269.44s/316.35s/67.80s wall-clock, evidence of real contention, not
+// a hung process. 5m
 // reuses the same tier already established in this codebase for this exact
 // class of host-contention stall (execWithLongTimeout's push/pull deadline,
 // and testStoreOpenTimeout's 300s in test_helpers_test.go) rather than a
