@@ -6,7 +6,7 @@
 // port is configured (env var, config.yaml, metadata.json), Start() asks the OS
 // for a free port via net.Listen(":0"), passes it to dolt sql-server, and writes
 // the actual port to dolt-server.port. This eliminates the birthday-problem
-// collisions that plagued the old hash-derived port scheme (GH#2098, GH#2372).
+// collisions of a hash-derived port scheme.
 //
 // Users with explicit port config via BEADS_DOLT_SERVER_PORT env var or
 // config.yaml always use that port instead, with conflict detection via
@@ -1373,12 +1373,10 @@ var ErrMultipleDoltCfgDirs = errors.New("multiple .doltcfg directories detected"
 // resolveCfgDir replicates Dolt's own flag-mode .doltcfg discovery
 // (setupDoltConfig in cmd/dolt/commands/sqlserver/sqlserver.go, pinned
 // module) for our generated --config YAML. setupDoltConfig returns
-// immediately when --config is passed, so a deployment that previously ran
-// this launcher in CLI-flag mode — where dolt auto-discovers a parent
-// ../.doltcfg holding privileges.db/branch_control.db — would otherwise
-// silently fall back to a fresh $data_dir/.doltcfg under --config mode:
-// existing users and branch controls abandoned, new passwordless root
-// (gastownhall/beads#4986).
+// immediately when --config is passed, so without this a parent ../.doltcfg
+// holding privileges.db/branch_control.db — which dolt's CLI-flag mode
+// auto-discovers — would be abandoned and the launcher would fall back to a
+// fresh $data_dir/.doltcfg: existing users and branch controls lost.
 //
 // doltDir is the server's data directory (== process cwd, since neither
 // --data-dir nor --doltcfg-dir are ever passed). Mirrors Dolt exactly:

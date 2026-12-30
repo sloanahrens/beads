@@ -5,12 +5,11 @@
 // preflight checks that must run before any beads state is written — without
 // dragging in the rest of the storage stack.
 //
-// The package intentionally separates three concerns that used to be
-// entangled at call sites: *where* the dolt binary comes from (Resolve),
-// *whether it actually works* (Probe / ProbeWithPolicy), and *what version it
-// claims to be* (ParseVersion). Splitting them lets each be tested and
-// reasoned about independently, and lets callers report precisely which step
-// failed instead of a single opaque "dolt not usable" error.
+// The package intentionally separates three concerns: *where* the dolt binary
+// comes from (Resolve), *whether it actually works* (Probe / ProbeWithPolicy),
+// and *what version it claims to be* (ParseVersion). Splitting them lets each
+// be tested and reasoned about independently, and lets callers report precisely
+// which step failed instead of a single opaque "dolt not usable" error.
 package doltversion
 
 import (
@@ -33,9 +32,7 @@ type Version struct {
 	Raw        string
 }
 
-// ParseVersion extracts and generalizes the version-parsing logic that
-// previously lived only in internal/doltserver/gc_config.go
-// (doltVersionAtLeast): it reads the first line of `dolt version` output
+// ParseVersion reads the first line of `dolt version` output
 // (subsequent lines, such as "database storage format: ..." printed when run
 // inside a Dolt repo, are ignored), takes the last whitespace-separated
 // field of that line as the version token, and parses it as a dotted

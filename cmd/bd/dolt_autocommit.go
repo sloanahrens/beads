@@ -25,8 +25,7 @@ func transact(ctx context.Context, s storage.DoltStorage, commitMsg string, fn f
 // transactHonoringAutoCommit wraps transactional CLI writes whose Dolt commit is
 // part of command auto-commit policy. In batch/off modes the SQL transaction
 // still commits, but no Dolt version commit is created — the blank message
-// makes StageAndCommit a no-op, in embedded and SQL-server mode alike
-// (bd-4wamg: batch used to be silently inert in server mode).
+// makes StageAndCommit a no-op, in embedded and SQL-server mode alike.
 func transactHonoringAutoCommit(ctx context.Context, s storage.DoltStorage, commitMsg string, fn func(tx storage.Transaction) error) error {
 	msg := commitMsg
 	committedExplicitly := strings.TrimSpace(msg) != ""

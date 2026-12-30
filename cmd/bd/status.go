@@ -177,8 +177,7 @@ func renderStatus(stats *types.Statistics, recentActivity *RecentActivitySummary
 }
 
 // getGitActivity returns recent activity statistics.
-// Previously calculated from git log of issues.jsonl; now returns nil
-// as activity tracking has moved to Dolt-native queries.
+// Activity tracking lives in Dolt-native queries, so this returns nil.
 func getGitActivity(_ int) *RecentActivitySummary {
 	return nil
 }

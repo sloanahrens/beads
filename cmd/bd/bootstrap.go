@@ -318,12 +318,10 @@ func detectBootstrapAction(beadsDir string, cfg *configfile.Config) BootstrapPla
 	isSharedServer := bootstrapSharedServerMode(beadsDir)
 	isServer := cfg.IsDoltServerMode() || isSharedServer
 
-	// Prefer an existing local database over re-clone (GH#5037). Previously
-	// sync.remote returned Action=sync unconditionally, so a second
-	// `bd bootstrap` on an already-cloned workspace ran DOLT_CLONE into the
-	// existing dir and failed with Error 1007 (database exists) — contradicting
-	// help text ("If database already exists: validates and reports status")
-	// and the multi-clone upgrade guide. If the local beadsDir does not exist
+	// Prefer an existing local database over re-clone. A second `bd bootstrap`
+	// on an already-cloned workspace must not run DOLT_CLONE into the existing
+	// dir: it fails with Error 1007 (database exists), contradicting the help text
+	// and multi-clone upgrade guide. If the local beadsDir does not exist
 	// yet, still prefer sync recovery first for Action=="none" so a default
 	// shared-server "beads" DB from another project cannot mask a real clone.
 	if dbAction, ok := existingBootstrapDBPlan(beadsDir, cfg, isServer, isSharedServer); ok {
@@ -721,8 +719,7 @@ func executeSyncAction(ctx context.Context, plan BootstrapPlan, cfg *configfile.
 	// producing "no beads configuration found" and "Error 1105: no database
 	// selected" on bd status / bd dolt push in fresh clones. Every other
 	// bootstrap action (init, restore, jsonl-import) writes these files via
-	// newDoltStore + createConfigYaml; the sync path historically did not.
-	// (GH#3201)
+	// newDoltStore + createConfigYaml; the sync path must too.
 	if err := finalizeSyncedBootstrap(plan.BeadsDir, plan.SyncRemote, cfg, dbName); err != nil {
 		return err
 	}
@@ -736,10 +733,9 @@ func executeSyncAction(ctx context.Context, plan BootstrapPlan, cfg *configfile.
 		// #4259: the cloned remote is behind this binary, so the remote-migrate
 		// gate held migration for an explicit operator decision. Surface that
 		// now with bootstrap-specific guidance and a non-zero exit. Returning
-		// silent success here (as this path once did) sent operators in a
-		// loop: the first real command failed with the gate message, whose
-		// generic "adopt" remedy is `bd bootstrap` — which re-clones the same
-		// behind database and silently "succeeds" again (bd-6dnrw.31).
+		// silent success here would send operators in a loop: the first real command
+		// fails with the gate message, whose generic "adopt" remedy is `bd bootstrap`
+		// — which re-clones the same behind database and silently "succeeds" again.
 		var gateErr *schema.RemoteMigrateGateError
 		if errors.As(err, &gateErr) {
 			if !jsonOutput {
@@ -866,8 +862,8 @@ func cloneFromRemoteWithMode(ctx context.Context, beadsDir, remoteURL, dbName st
 
 	switch mode {
 	case remoteCloneEmbedded:
-		// Embedded Dolt was removed; a workspace that resolves to it has no
-		// engine to clone into.
+		// A workspace that resolves to embedded mode has no engine to clone
+		// into (embedded Dolt is not supported).
 		return fmt.Errorf("%s", embeddedRemovedErrMsg)
 
 	case remoteCloneExternalServer:

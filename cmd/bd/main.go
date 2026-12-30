@@ -1210,9 +1210,9 @@ var rootCmd = &cobra.Command{
 		// early and set BEADS_DOLT_SERVER_DATABASE so all store opens use it.
 		//
 		// The name belongs to the workspace the redirect leads to. With
-		// BEADS_DIR set, GetRedirectInfo still reports the cwd repo's redirect
-		// (bd-wayc3); applying it unconditionally opened the cwd repo's
-		// database for a command aimed at BEADS_DIR's workspace (be-qm8.2.2).
+		// BEADS_DIR set, GetRedirectInfo still reports the cwd repo's redirect;
+		// applying it unconditionally would open the cwd repo's database for a
+		// command aimed at BEADS_DIR's workspace.
 		//
 		// selectedBeadsDir is kept for the binding block below: FindBeadsDir
 		// walks the tree (and asks git) on every call, and nothing between the
@@ -1560,8 +1560,7 @@ var rootCmd = &cobra.Command{
 			warnSharedServerEmbeddedMismatch(cfg)
 			doltCfg.ServerMode = cfg.IsDoltServerMode()
 			// Shared server mode (dolt.shared-server in config.yaml) is a
-			// form of server mode. Override metadata.json if it still says
-			// embedded — handles installs created before GH#2946 fix.
+			// form of server mode. Stale embedded metadata.json must not hide it.
 			if !doltCfg.ServerMode && doltserver.IsSharedServerMode() {
 				doltCfg.ServerMode = true
 			}
@@ -1633,8 +1632,7 @@ var rootCmd = &cobra.Command{
 			databaseOverride = dbNameFromDBFlag
 		}
 		if databaseOverride != "" {
-			// A per-invocation database override was a proxied-server feature;
-			// server mode selects its database from metadata.json. bd init
+			// Server mode selects its database from metadata.json; bd init
 			// reads --database itself and never reaches this pre-run.
 			return HandleErrorRespectJSON("--database (or a --db value naming a database) is only supported by bd init")
 		}
@@ -1644,10 +1642,9 @@ var rootCmd = &cobra.Command{
 		// - Embedded mode: each command writes to the working set and commits
 		//   it in PersistentPostRun.
 		// - Server mode: the storage layer creates one Dolt commit inside each
-		//   write transaction (the post-run flush stays embedded-only). The
-		//   default here used to be OFF, but the mode was inert in server mode
-		//   — every value behaved like ON — so ON is the compatible default
-		//   now that batch/off actually defer version commits (bd-4wamg).
+		//   write transaction (the post-run flush stays embedded-only). ON is
+		//   the compatible default: batch/off defer version commits in both
+		//   modes, and ON names what server mode already does per write.
 		if strings.TrimSpace(doltAutoCommit) == "" {
 			doltAutoCommit = string(doltAutoCommitOn)
 		}

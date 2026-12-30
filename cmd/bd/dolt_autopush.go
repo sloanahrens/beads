@@ -74,12 +74,10 @@ const autoPushTimeout = 30 * time.Second
 // Returns true only when explicitly opted in via dolt.auto-push=true in
 // .beads/config.yaml (or BD_DOLT_AUTO_PUSH=true env var).
 //
-// Previously the default was to auto-enable when an "origin" remote exists.
-// That is unsafe at any concurrency above one writer: git+ssh remotes have no
-// chunk-level upload atomicity, so concurrent dolt pushes race on the remote
-// manifest and can leave it referencing chunks that were never uploaded. Any
-// subsequent fetch/clone/push propagates the dangling reference. Set
-// dolt.auto-push=true to restore the old behavior on single-writer setups.
+// Auto-enabling when an "origin" remote exists would be unsafe at any
+// concurrency above one writer: git+ssh remotes have no chunk-level upload
+// atomicity, so concurrent pushes race on the remote manifest, leaving
+// never-uploaded chunks that later fetches propagate. Opt in to auto-push.
 func isDoltAutoPushEnabled(_ context.Context) bool {
 	return config.GetBool("dolt.auto-push")
 }

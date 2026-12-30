@@ -13,7 +13,7 @@ import (
 )
 
 // CommandContext holds all runtime state for command execution.
-// This consolidates the previously scattered global variables for:
+// This consolidates the scattered global variables for:
 // - Better testability (can inject mock contexts)
 // - Clearer state ownership (all state in one place)
 // - Reduced global count (20+ globals → 1 context)

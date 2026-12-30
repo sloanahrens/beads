@@ -93,8 +93,7 @@ func DoltDirPath(beadsDir string) string {
 }
 
 // ResolveProxiedServerRootPath resolves the physical root directory of a
-// proxied-server workspace. This logic used to live unexported in
-// cmd/bd/proxied_server.go; it is exported here so the workspace-gate
+// proxied-server workspace. It is exported here so the workspace-gate
 // resolver and the CLI proxy plumbing share ONE implementation and cannot
 // drift (a divergent copy would gate a different directory than the proxy
 // actually serves). Precedence:

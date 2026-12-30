@@ -52,10 +52,9 @@ type Transaction = beads.Transaction
 // DependencyAddOptions controls transaction-scoped dependency insertion for
 // Transaction.AddDependencyWithOptions. Exported so embedders' bulk graph
 // writers can set SkipCycleCheck per edge and run one whole-graph
-// Transaction.CycleThroughEdges pass before commit (bd-6dnrw.8) instead of
+// Transaction.CycleThroughEdges pass before commit instead of
 // paying the recursive per-edge cycle query — which cannot finish inside a
-// per-command budget on molecule-sized graphs (observed: a 67-node/100-edge
-// batch blowing a 120s deadline mid-transaction, gascity 2026-07-17).
+// per-command budget on molecule-sized graphs.
 //
 // Callers that set SkipCycleCheck MUST run Transaction.CycleThroughEdges before
 // commit and fail on new blocks/conditional-blocks/parent-child cycles
@@ -226,10 +225,9 @@ type IssueClaimer interface {
 // which promotes these methods so the assertion reaches them THROUGH the
 // decorator. (This is unlike the cmd/bd optional interfaces — StoreLocator,
 // BackupStore, Flattener, … — which are NOT part of DoltStorage, do not promote,
-// and so genuinely need storage.UnwrapStore.) A former storage.UnwrapStore
-// fallback here was provably dead: whenever s satisfies storage.DoltStorage it
-// already satisfies the narrow surface (drift guard), so the direct assertion
-// always wins; and the only decorator, HookFiringStore, forwards by promotion.
+// and so genuinely need storage.UnwrapStore.) No storage.UnwrapStore fallback is
+// needed: DoltStorage satisfies the narrow surface (drift guard), and
+// HookFiringStore forwards it by promotion.
 func AsIssueClaimer(s Storage) (IssueClaimer, bool) {
 	c, ok := s.(IssueClaimer)
 	return c, ok

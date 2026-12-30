@@ -34,8 +34,7 @@ Examples:
 			return HandleErrorWithHint("database not initialized", diagHint())
 		}
 
-		// Per-id failures make the command exit non-zero; it used to return 0
-		// even when every id failed (B1-02).
+		// Per-id failures make the command exit non-zero.
 		var failures []idOutcome
 		fail := func(id string, kind errorKind, msg string) {
 			fmt.Fprintln(os.Stderr, msg)

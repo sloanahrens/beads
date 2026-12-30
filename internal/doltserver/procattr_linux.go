@@ -30,15 +30,13 @@ import (
 // subprocesses that explicit lifecycle commands spawn on purpose — `bd dolt
 // start`, `bd init --server`, the config-apply restart — where the whole
 // point is for the detached server to outlive that subprocess. Gating on
-// BEADS_TEST_MODE there previously SIGTERMed those servers the moment the
-// short-lived subprocess exited, breaking any later `bd` invocation in the
-// same test run (see gastownhall/beads#4592 review thread, 2026-07-07).
+// BEADS_TEST_MODE would SIGTERM those servers the moment the short-lived
+// subprocess exits, breaking any later `bd` invocation in the same test run.
 //
 // This is deliberately gated to test mode only: production behavior
-// (BEADS_TEST_PDEATHSIG unset) is byte-identical to procAttrDetached before
-// this change (Setpgid: true, no Pdeathsig) — the whole point of the
-// detached process group is to survive the parent, and Pdeathsig would
-// defeat that for real shared servers.
+// (BEADS_TEST_PDEATHSIG unset) keeps Setpgid: true with no Pdeathsig — the
+// whole point of the detached process group is to survive the parent, and
+// Pdeathsig would defeat that for real shared servers.
 //
 // Caveat: Pdeathsig delivers when the specific *thread* that issued the
 // clone(2)/fork+exec (i.e., the OS thread running cmd.Start()) exits, not

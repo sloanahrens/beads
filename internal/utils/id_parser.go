@@ -54,10 +54,8 @@ func ResolvePartialID(ctx context.Context, store PartialIDResolverStore, input s
 		return "", fmt.Errorf("cannot resolve issue ID %q: storage is nil", input)
 	}
 
-	// Fast path: Use SearchIssues with exact ID filter (GH#942).
-	// This uses the same query path as "bd list --id", ensuring consistency.
-	// Previously we used GetIssue which could fail in cases where SearchIssues
-	// with filter.IDs succeeded, likely due to subtle query differences.
+	// Fast path: Use SearchIssues with exact ID filter. This uses the same
+	// query path as "bd list --id", ensuring consistency.
 	exactFilter := types.IssueFilter{IDs: []string{input}}
 	if issues, err := store.SearchIssues(ctx, "", exactFilter); err == nil && len(issues) > 0 {
 		return issues[0].ID, nil

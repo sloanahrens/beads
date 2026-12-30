@@ -479,14 +479,11 @@ func repairPrefixes(ctx context.Context, st storage.DoltStorage, actorName strin
 
 // rewriteIssueID maps oldID from oldPrefix to newPrefix. oldPrefix must be
 // the prefix actually detected on the issue rows (see detectPrefixes), not
-// the possibly-stale issue_prefix config cell — see PR #5135 review (maphew,
-// 2026-07-29): using the config cell here made the "already on target
-// prefix" check ambiguous with genuine prefix-shortening renames (e.g.
-// "beads-vscode-" -> "beads-" would leave "beads-vscode-1" unchanged,
-// because it also starts with "beads-"). The GH#4827 half-migrated-config
-// case is now handled by the caller comparing the detected prefix to
-// newPrefix directly and skipping ID rewrites entirely (config-only
-// repair), so this function no longer needs — or has — a newPrefix guard.
+// the possibly-stale issue_prefix config cell: using it here makes the
+// "already on target prefix" check ambiguous with genuine prefix-shortening
+// renames (e.g. "beads-vscode-" -> "beads-" would leave "beads-vscode-1"
+// unchanged, because it also starts with "beads-"). The caller compares the
+// detected and new prefixes directly and skips ID rewrites for config-only repair.
 func rewriteIssueID(oldPrefix, newPrefix, oldID string) string {
 	oldP := strings.TrimRight(oldPrefix, "-")
 	newP := strings.TrimRight(newPrefix, "-")

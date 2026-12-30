@@ -7,15 +7,13 @@ import (
 )
 
 // RecommendedMin is the dolt version this package recommends for managed
-// proxied-server mode, based on the cross-version compatibility matrix run
-// 2026-07-25: it showed that cross-reading storage written by the beads
+// proxied-server mode, based on the cross-version compatibility matrix:
+// it shows that cross-reading storage written by the beads
 // Dolt Go module (as opposed to writing it, which older dolt CLIs can also
 // do) requires an external dolt >= 2.0.0 — dolt 1.85 can *serve* proxied
 // mode but cannot *read* storage the module wrote, and dolt 1.52.1 fails at
 // both serving and reading. This is deliberately a recommendation, not a
-// hard floor (see CheckRecommended): an earlier design that hard-failed
-// startup below a version floor was rejected in adversarial review as
-// "policy without evidence" — the matrix only establishes an empirical
+// hard floor (see CheckRecommended): the matrix only establishes an empirical
 // compatibility boundary for the read path, not a product decision to
 // refuse older binaries outright, and rollout should be allowed to proceed
 // on a warning while that policy question is settled.
@@ -44,9 +42,8 @@ const (
 // failure under a stricter local policy, without doing string matching to
 // recognize it.
 //
-// Warning deliberately does NOT implement the error interface (an earlier
-// version of this type had an Error() string method). A *Warning that
-// happens to be nil satisfies a non-nil `error` interface value when
+// Warning deliberately does NOT implement the error interface: a *Warning
+// that happens to be nil satisfies a non-nil `error` interface value when
 // assigned through an `error`-typed variable or returned as one — the
 // classic Go "typed nil" trap — which is exactly the kind of bug a type
 // meant to represent "maybe nothing happened" should not invite. Message()
@@ -104,14 +101,11 @@ func CheckRecommended(id Identity) *Warning {
 // instead of re-deriving this sequence.
 //
 // It demotes ErrUnparseableVersion to a *Warning instead of returning it as
-// an error. This was originally gated behind an opt-in
-// BEADS_DOLT_ALLOW_UNVERIFIED env var (an escape hatch a caller had to
-// explicitly enable), but that was inconsistent with this package's
-// no-hard-floor posture elsewhere: a dolt binary running a KNOWN-bad
-// version (1.52.1, well below RecommendedMin) only warns, while a binary
-// whose version this package simply couldn't parse (most commonly a
-// perfectly good dev/custom build) hard-failed every command unless an
-// operator knew to set an env var. It also does not match the parser this
+// an error, consistent with this package's no-hard-floor posture elsewhere:
+// a dolt binary running a KNOWN-bad version (1.52.1, well below
+// RecommendedMin) only warns, while a binary whose version this package
+// simply couldn't parse (most commonly a perfectly good dev/custom build)
+// must not hard-fail every command either. It also matches the parser this
 // package generalizes from (doltserver.doltVersionAtLeast), which already
 // fails soft — an unparseable version there just means "assume unsupported
 // feature", not "refuse to proceed". Treating "ran fine, exit zero, just
