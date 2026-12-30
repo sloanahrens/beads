@@ -1,7 +1,6 @@
 package scripts_test
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,35 +143,6 @@ func bashPathList(t *testing.T, hostPath string) string {
 
 func shSingleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
-}
-
-func writeFakeBD(t *testing.T, bin, repo string) {
-	t.Helper()
-	// Let bash itself canonicalize the formula path. release.sh derives
-	// FORMULA_PATH from `pwd`, which on Windows under Git Bash/MSYS produces
-	// mount-aware forms. Keep the fake bd path repo-relative so bash can
-	// `cd` there portably, then let `pwd` resolve it to the exact form that
-	// release.sh will compare against.
-	formulaDir := ".beads/formulas"
-	body := fmt.Sprintf(`#!/bin/sh
-if [ -n "${BD_FAKE_FORMULA_SOURCE:-}" ]; then
-  SOURCE="$BD_FAKE_FORMULA_SOURCE"
-else
-  SOURCE="$(cd %q && pwd)/beads-release.formula.toml"
-fi
-if [ "$1 $2 $3 $4" = "formula show beads-release --json" ]; then
-  printf '%%s\n' "{\"source\":\"$SOURCE\"}"
-  exit 0
-fi
-if [ "$1 $2 $3" = "formula show beads-release" ]; then
-  printf '   ├── preflight\n'
-  printf '   └── release-complete\n'
-  exit 0
-fi
-echo "unexpected fake bd invocation: $*" >&2
-exit 64
-`, formulaDir)
-	writeExecutable(t, filepath.Join(bin, "bd"), body)
 }
 
 func writeExecutable(t *testing.T, path, body string) {

@@ -355,10 +355,6 @@ For testing commands, test design, and PR-readiness gates, use
 > `gms_pure_go` build tag. Always use `make install`, `./bd`, or
 > `go run -tags gms_pure_go ./cmd/bd ...` when you explicitly need `go run`.
 
-## Version Management
-
-`scripts/bump-version.sh` is deprecated and exits with an error. To cut a release, use the release molecule (`bd mol wisp beads-release --var version=X.Y.Z`, from `.beads/formulas/beads-release.formula.toml`). For a local-only bump, `./scripts/update-versions.sh X.Y.Z` updates every version file the script lists (`cmd/bd/version.go`, the plugin manifests, `.claude-plugin/marketplace.json`, `integrations/beads-mcp/pyproject.toml`, `npm-package/package.json`, `default.nix` and more) together, so they cannot drift apart.
-
 ## Questions?
 
 - Check existing issues: `bd list`

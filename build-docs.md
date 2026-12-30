@@ -16,7 +16,7 @@ How a `bd` binary learns its version, commit and branch, and where each build pa
 ## Build paths
 
 - **`make build`, `make install`, `make safe-install`**: the Makefile passes `-X main.Build=$(GIT_BUILD) -X main.Commit=$(GIT_COMMIT)` (it does not set Branch). `make install` first runs `check-up-to-date`, which refuses to build when the local branch differs from `origin/main`; `make install-force` skips that. `make safe-install` also requires the `main` branch and a commit that descends from the installed binary's commit (`check-on-main`, `check-forward-only`). The Makefile injects the commit explicitly because Go's automatic VCS stamp can go stale in a git-worktree layout.
-- **Releases**: `.goreleaser.yml` builds linux, android, windows and freebsd targets with `-s -w` and the four `-X` flags (`{{.Version}}`, `{{.ShortCommit}}`, `{{.Commit}}`, `{{.Branch}}`). The two darwin targets are built by a separate macOS CI job (see the comment in `.goreleaser.yml`). The process is in [RELEASING.md](RELEASING.md).
+- **Releases**: `.goreleaser.yml` builds linux, android, windows and freebsd targets with `-s -w` and the four `-X` flags (`{{.Version}}`, `{{.ShortCommit}}`, `{{.Commit}}`, `{{.Branch}}`). The two darwin targets are built by a separate macOS CI job (see the comment in `.goreleaser.yml`).
 - **`go install` and `go build` by hand**: do not use them for a working binary (see the warning in [AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md#building)); they skip the Makefile's ldflags and build tags.
 
 ## Reading the values back

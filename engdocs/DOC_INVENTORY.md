@@ -21,7 +21,7 @@ freshness source.
 | Architecture | `ARCHITECTURE.md`, `INTERNALS.md`, `architecture/index.md`, `architecture/dolt.md`, `adr/`, `design/` | Durable structure, package boundaries, storage model, and invariants live here. |
 | Behaviour/reference | `CLI_REFERENCE.md`, `reference/configuration.md`, `getting-started/ide-setup.md`, `reference/json-schema.md`, `recovery/init-safety.md`, `ERROR_HANDLING.md`, `reference/troubleshooting.md` | CLI/config/runtime contracts live here and need generation or freshness review. |
 | User-facing workflow | `getting-started/installation.md`, `getting-started/quickstart.md`, `reference/faq.md`, `getting-started/sync-setup.md`, integration guides, `reference/worktrees.md`, `recovery/uninstalling.md` | Task-oriented user docs live here; avoid duplicating implementation tables unless linked to reference docs. |
-| Maintainer/operator | root `RELEASING.md`, `RELEASE-STABILITY-GATE.md`, `LINTING.md`, `PERFORMANCE_TESTING.md`, `CI_TEST_SURFACE_AUDIT.md`, `CI_CLEANUP_PLAN.md` | Maintainer process docs stay active only when tied to current scripts/checks. |
+| Maintainer/operator | root `RELEASE-STABILITY-GATE.md`, `LINTING.md`, `PERFORMANCE_TESTING.md`, `CI_TEST_SURFACE_AUDIT.md`, `CI_CLEANUP_PLAN.md` | Maintainer process docs stay active only when tied to current scripts/checks. |
 
 ## Reference Freshness
 
