@@ -26,7 +26,7 @@ for the decision flow and configuration reference.
 Assign or atomically claim work:
 
 ```bash
-bd assign bd-42 agent-1        # shorthand for bd update bd-42 --assignee agent-1
+bd update bd-42 --assignee agent-1
 bd update bd-42 --claim        # atomically set assignee + in_progress
 bd ready --claim --json        # claim the first ready match
 ```

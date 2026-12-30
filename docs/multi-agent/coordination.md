@@ -13,7 +13,7 @@ Assign work to a specific agent, or claim it atomically for yourself:
 
 ```bash
 # Assign issue to an agent
-bd assign bd-42 agent-1
+bd update bd-42 --assignee agent-1
 
 # Atomically claim an issue (sets assignee to you, status to in_progress)
 bd update bd-42 --claim
@@ -22,7 +22,7 @@ bd update bd-42 --claim
 bd ready --claim --json
 
 # Release a claimed issue
-bd assign bd-42 ""              # clear the assignee
+bd update bd-42 --assignee ""   # clear the assignee
 bd update bd-42 --status open   # make it claimable again
 ```
 
@@ -48,7 +48,7 @@ Agent A completes work, hands off to Agent B:
 ```bash
 # Agent A
 bd comment bd-42 "API complete, ready for review"
-bd assign bd-42 agent-b
+bd update bd-42 --assignee agent-b
 
 # Agent B picks up
 bd list --assignee agent-b  # Sees bd-42
@@ -61,9 +61,9 @@ Multiple agents work on different issues:
 
 ```bash
 # Coordinator
-bd assign bd-42 agent-a
-bd assign bd-43 agent-b
-bd assign bd-44 agent-c
+bd update bd-42 --assignee agent-a
+bd update bd-43 --assignee agent-b
+bd update bd-44 --assignee agent-c
 
 # Each agent claims its issue and works independently
 bd update bd-42 --claim
@@ -82,9 +82,9 @@ bd create "Part A" --parent bd-epic
 bd create "Part B" --parent bd-epic
 bd create "Part C" --parent bd-epic
 
-bd assign bd-epic.1 agent-a
-bd assign bd-epic.2 agent-b
-bd assign bd-epic.3 agent-c
+bd update bd-epic.1 --assignee agent-a
+bd update bd-epic.2 --assignee agent-b
+bd update bd-epic.3 --assignee agent-c
 
 # Fan-in: wait for all parts (one dependency per call)
 bd dep add bd-merge bd-epic.1
