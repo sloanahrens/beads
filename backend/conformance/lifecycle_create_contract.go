@@ -20,13 +20,13 @@ import (
 // lifecycle_close_reopen_contract.go. One verb per file across three files, all
 // three answered by the same accessor.
 //
-// It exists for the same reason the Update block does. Every create case in the
-// package takes LifecycleCreateFixture, not the staging fixture, whose QueryScalar field is
-// a raw-SQL seam, so a backend that could not open a SQL connection — an
-// HTTP-client leg, a Postgres leg — had no create coverage at all: not the
-// occupied-id refusal, not the prefix guard, not the missing-target refusal, not
-// the field surface a create is supposed to store. Those are the four things a
-// caller of this verb finds out about first.
+// It exists for the same reason the Update block does. The create cases take
+// LifecycleCreateFixture. A create case on the staging fixture needs its
+// QueryScalar field, a raw-SQL seam, so a backend that cannot open a SQL
+// connection — an HTTP-client leg, a Postgres leg — would have no create
+// coverage at all: not the occupied-id refusal, not the prefix guard, not the
+// missing-target refusal, not the field surface a create is supposed to store.
+// Those are the four things a caller of this verb finds out about first.
 //
 // WHAT THE RAW READS BECAME. Each staging case asserted its post-state as a pair
 // of per-plane row counts, `SELECT COUNT(*) FROM issues|wisps WHERE id = ?`, and

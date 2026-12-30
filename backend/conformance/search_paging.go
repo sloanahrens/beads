@@ -29,8 +29,8 @@ import (
 // RunReaderListMaxRowsIsHonored drives the cap through the ROLE's request
 // vocabulary, where Limit defaulting and the probe row sit between the caller
 // and the filter; this block drives types.IssueFilter.MaxRows directly and
-// walks the boundary. This block is the only strict one: the role case would pass on a
-// refusal in place of the cap, so the cap is pinned here directly.
+// walks the boundary. The cap is pinned here on the filter itself, as well as
+// through the role.
 
 // RunSearchPaging runs the keyset-paging and row-cap block against a factory
 // store.

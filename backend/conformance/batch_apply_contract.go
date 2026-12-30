@@ -937,7 +937,8 @@ func RunBatchApplyClosePolicyEvaluatesAtTheCloseItem(t *testing.T, ctx context.C
 // The parent is closed OUT OF BAND rather than by an item, so this is a claim
 // about the STORE's invariants rather than about ordering — the ordering case
 // above already covers the same shape built inside one request, and a body that
-// global check would refuse this one, which would look like a reordering bug.
+// grew a global check would refuse this one, which would look like a reordering
+// bug.
 func RunBatchApplyAllowsAClosedParentToGainAnOpenChild(t *testing.T, ctx context.Context, fixture BatchApplyFixture) {
 	t.Helper()
 	parent := fixture.IssuePrefix + "-closedparent-parent"

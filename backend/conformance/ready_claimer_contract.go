@@ -276,8 +276,8 @@ func RunReadyClaimerClaimsTheFrontRowAndReturnsThePostClaimState(t *testing.T, c
 //     by. This is the ONE ready-claim outcome that mutates state without a
 //     history entry, which is exactly why it is pinned rather than assumed.
 //
-// The claim admits a ready wisp: a leaf sentence reading "the ready set is the issues
-// plane" suggests otherwise, but all three backends claim it, so the sentence is wrong.
+// The claim admits a ready wisp: the ready set is whatever the request's filter
+// admits, on all three backends.
 func RunReadyClaimerClaimsAnEphemeralRowTheFilterAdmits(t *testing.T, ctx context.Context, fixture ReadyClaimerFixture) {
 	t.Helper()
 	label := fixture.IssuePrefix + "-rcwisp"

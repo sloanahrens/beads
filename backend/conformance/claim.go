@@ -54,7 +54,7 @@ func testClaim(t *testing.T, f Factory) {
 // two seams assert one identity, not two. ClaimIssue itself stays exercised here
 // by testClaim and by the whole lease-recovery block below.
 //
-// The ready-issue claim is covered for the same reason by
+// The ready-issue claim is covered at the role seam by
 // RunReadyClaimerClaimsTheFrontRowAndReturnsThePostClaimState, which additionally
 // pins winner selection, the post-claim snapshot against the stored row and the
 // runner-up left alone; ClaimReadyIssue keeps its seat here through

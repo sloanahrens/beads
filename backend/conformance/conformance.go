@@ -10,13 +10,12 @@
 // of that surface it is the ONLY conformance coverage there is: the role tier
 // reaches a store through a handful of fixture seed hooks and nothing else.
 //
-// Counting the methods invoked on the store a Factory returns: 51 of core Storage's 98,
-// plus 32 across five capability
-// sub-interfaces — BulkIssueStore (10/10), DependencyQueryStore,
-// ConfigMetadataStore, AnnotationStore and AdvancedQueryStore (6/6) — and
-// EventQueryStore through the Transaction that RunInTransaction yields. Most of
-// the untouched half of core Storage is the 23 role accessors, which the role
-// contracts cover instead.
+// Counting the methods invoked on the store a Factory returns: 51 of core
+// Storage's 98, plus 32 across five capability sub-interfaces — BulkIssueStore
+// (10/10), DependencyQueryStore, ConfigMetadataStore, AnnotationStore and
+// AdvancedQueryStore (6/6) — and EventQueryStore through the Transaction that
+// RunInTransaction yields. Most of the untouched half of core Storage is the 23
+// role accessors, which the role contracts cover instead.
 //
 // What RunAll does NOT do is exercise the version-control families its Factory
 // type names. This package makes no call to any method of VersionControl,
@@ -29,9 +28,10 @@
 //
 // # Why Factory is storage.DoltStorage
 //
-// This suite does not need the full surface. The type is a wall only for a provider
-// that is not a store at all — the in-tree unit-of-work provider, which is why the Claimer
-// role is wired outside RunAll (see the note in RunAll's body).
+// The type is kept from the door a storage backend registry, since deleted, once
+// set; this suite does not need the full surface. It is a wall only for a
+// provider that is not a store at all — the in-tree unit-of-work provider, which
+// is why the Claimer role is wired outside RunAll (see the note in RunAll's body).
 //
 // The name RunAll stays. The suite is not Dolt-specific, and
 // the name overstates only its coverage, not its portability.
@@ -725,8 +725,8 @@ func testAddAndGetDeps(t *testing.T, f Factory) {
 // The single-edge removal is covered elsewhere: the raw verb and the
 // DependencyEditor role share issueops.RemoveDependencyInTx, and
 // RunDependencyEditorRemovesOnlyTheNamedEdge seeds SEVERAL edges and asserts
-// that only the named one goes, which a single-edge case cannot tell a targeted
-// delete from a delete-them-all. RemoveDependency is also exercised in this suite
+// that only the named one goes; a single-edge case cannot tell a targeted delete
+// from a delete-them-all. RemoveDependency is also exercised in this suite
 // through testGetAllDependencyRecords.
 //
 // testDepCounts below is also needed even though reader_contract.go asserts the

@@ -43,13 +43,13 @@ import (
 //     separate the two, and this fixture follows them.
 //
 // SCOPE: every UpdateRequest and IssuePatch member a backend can express
-// without a private extension. The plain content members —
-// title, description, design, acceptance criteria, notes, append_notes,
-// priority, issue type, the label set, the four nullable members, the actor and
-// the id. The hard half of the verb is in scope too: Metadata,
-// Status and close policy, Assignee and the transfer fence, Claim, ParentID,
-// Persistence, the Expected* preconditions and Provenance all have their owning
-// case HERE now, moved out of issue_operations_contract.go rather than copied.
+// without a private extension. That is the plain content members — title,
+// description, design, acceptance criteria, notes, append_notes, priority,
+// issue type, the label set, the four nullable members, the actor and the id —
+// and the hard half of the verb: Metadata, Status and close policy, Assignee
+// and the transfer fence, Claim, ParentID, Persistence, the Expected*
+// preconditions and Provenance all have their owning case HERE now, moved out
+// of issue_operations_contract.go rather than copied.
 //
 // WHAT MOVING THEM COST, and why it cost nothing in assertion strength. The
 // staging cases read their post-state with `SELECT ... FROM issues`; these read

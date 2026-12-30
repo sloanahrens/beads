@@ -26,12 +26,12 @@ import (
 // reaches past the skipped rows and lets an over-fetched row speak. Every case
 // here is written to the answer, which is why none of them names a backend.
 //
-// WHAT THESE CASES DO NOT PROVE: the max(3*Limit, 100) over-fetch window both
-// front doors, which takes MORE THAN A HUNDRED candidate rows to
+// WHAT THESE CASES DO NOT PROVE: that neither front door applies a max(3*Limit,
+// 100) over-fetch window, which takes MORE THAN A HUNDRED candidate rows to
 // observe. That is pinned by TestBuildQueryPlanLeavesAPredicateQueryUNBOUNDED
 // in internal/workapi and by one end-to-end run in internal/storage/dolt. What
-// the cases here pin is the PROMISE the window broke: a page is a prefix of the
-// complete matching set and has-more is exact.
+// the cases here pin is the PROMISE such a window breaks: a page is a prefix of
+// the complete matching set and has-more is exact.
 //
 // EVERY CASE IS SCOPED BY A LABEL asked for inside the EXPRESSION: a query
 // request has no filter fields, so a case that did not name its own rows would

@@ -281,14 +281,12 @@ func RunReaderReadyLimitBoundary(t *testing.T, ctx context.Context, fixture Read
 // ListRequest.Offset: the page is the TAIL of the unpaged answer, in the
 // unpaged order, on every implementation.
 //
-// It is not "honored or refused", because the two bodies did
-// disagree: the unit-of-work one rendered LIMIT/OFFSET and the store-backed one
-// rendered LIMIT only and refused rather than answering the first page again.
-// A capability that is either served or refused is not a semantics the caller
-// can write against, so the split is closed rather than described: both bodies
-// now reach past the skipped rows and drop them in the shared page epilogue.
-// The weakest form of the gap is three matching rows with Offset 0/1/2 coming back
-// 3/3/3 with no error, which a pager has no way to notice.
+// It is not "honored or refused": a capability that is either served or refused
+// is not a semantics the caller can write against, so both bodies reach past the
+// skipped rows and drop them in the shared page epilogue. A body that renders
+// LIMIT without the offset answers the first page again: three matching rows
+// with Offset 0/1/2 come back 3/3/3 with no error, which a pager has no way to
+// notice.
 //
 // THE WALK IS THE ASSERTION. Every offset from 0 to one past the end is driven,
 // so a body that skipped a fixed number, skipped before the page bound, or
@@ -416,8 +414,6 @@ func RunReaderReadySortPoliciesOrderTheSameRows(t *testing.T, ctx context.Contex
 // first, PinnedFlag for the second. The table seeds one of each — plus the two
 // rows carrying BOTH, which are the only rows that can tell the predicates
 // apart when a request lifts one of them and not the other.
-//
-// The enumeration names status, template, gate and infra; no answer is asserted beyond them.
 func RunReaderListDefaultExclusionsAndTheirOverrides(t *testing.T, ctx context.Context, fixture ReaderFixture) {
 	t.Helper()
 	open := readerID(fixture, "lsdef", "open")
