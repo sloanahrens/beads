@@ -68,7 +68,7 @@ const gitAddTimeout = 5 * time.Second
 // This runs in server mode too: clients of a shared dolt sql-server rely on
 // the JSONL export for git-durable state exactly like embedded users do — in
 // topologies without a Dolt remote it is the only durability. Skipping here
-// made `git push` silently publish stale issue state (wy-4ope).
+// made `git push` silently publish stale issue state.
 func maybeAutoExport(ctx context.Context, allowEmptyOverwrite bool) error {
 	// Skip when running as a git hook to avoid re-export during pre-commit.
 	if os.Getenv("BD_GIT_HOOK") == "1" {

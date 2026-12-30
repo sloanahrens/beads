@@ -1368,7 +1368,6 @@ var rootCmd = &cobra.Command{
 					// IMPORTANT: Use FindBeadsDir() to get the correct .beads directory,
 					// which follows redirect files. Without this, a redirected .beads
 					// would create a local database instead of using the redirect target.
-					// (GH#bd-0qel)
 					targetBeadsDir := beads.FindBeadsDir()
 					if targetBeadsDir == "" {
 						targetBeadsDir = ".beads"

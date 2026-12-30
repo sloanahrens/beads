@@ -240,7 +240,7 @@ func hasNoRemoteConfigured(ctx context.Context, st remoteLister) bool {
 // hasNoRemoteConfigured (the `bd dolt push|pull` exit-0 gate) and
 // adoptGitOriginRemoteForPush go through it. The MUTATING siblings —
 // `bd config apply`, ensureDoltRemote, and the git-protocol CLI push route —
-// consult the same persisted evidence via PersistedRemoteInfos (wy-6k7f7);
+// consult the same persisted evidence via PersistedRemoteInfos;
 // the read-only doctor/drift diagnostics still judge from len(ListRemotes)
 // alone and can report a false "no origin remote" during the cold-start
 // window. Do not assume a new remote-related decision is covered by this
@@ -257,7 +257,7 @@ func hasNoRemoteConfigured(ctx context.Context, st remoteLister) bool {
 // A failed listing is neither evidence: it returns the error, and callers must
 // not read it as "no remote". Having two sibling functions decide this from
 // different evidence is what left `bd dolt push` still trusting an empty
-// dolt_remotes after wy-xtv17 hardened the no-remote gate (wy-82hc5), so the
+// dolt_remotes after wy-xtv17 hardened the no-remote gate, so the
 // rule lives here once.
 func hasConfiguredRemote(ctx context.Context, st remoteLister) (bool, error) {
 	remotes, listErr := st.ListRemotes(ctx)
@@ -285,7 +285,7 @@ func hasConfiguredRemote(ctx context.Context, st remoteLister) (bool, error) {
 // Asserting straight on the passed store therefore all but always failed,
 // silently skipping the GH#2118 cold-start probe and letting `bd dolt push|pull`
 // report "no remote configured" and exit 0 forever on a rig
-// whose remote is persisted in .dolt/repo_state.json (wy-xtv17).
+// whose remote is persisted in .dolt/repo_state.json.
 //
 // It peels via storage.Unwrapper, the same contract storage.UnwrapStore uses,
 // rather than calling UnwrapStore itself: this helper takes the narrow
@@ -313,7 +313,7 @@ func persistedRemoteProberFor(st remoteLister) (persistedRemoteProber, bool) {
 // persistedRemoteProber: stores that can enumerate the on-disk remotes
 // (name AND url) rather than only report their existence (server-mode
 // DoltStore). Callers use it in the GH#2118 cold-start window to act on the
-// invisible remote's actual URL instead of merely refusing (wy-6k7f7).
+// invisible remote's actual URL instead of merely refusing.
 type persistedRemoteInfoLister interface {
 	PersistedRemoteInfos() []storage.RemoteInfo
 }
@@ -435,7 +435,7 @@ func printNoRemoteGuidance() {
 // Usually that is the same URL and the AddRemote is a harmless re-add, but
 // when the persisted remote and the git origin disagree — a Dolt remote
 // deliberately pointed elsewhere, or a renamed/redirected origin — the rig
-// starts pushing somewhere else on the strength of a stale listing (wy-82hc5).
+// starts pushing somewhere else on the strength of a stale listing.
 //
 // Adoption requires consent (#5068). The policy is decided by
 // decideRemoteAdoption in dolt_remote_adopt.go and applied here, after the URL

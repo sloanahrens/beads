@@ -23,7 +23,7 @@ import (
 //     the symbol's existence is checked too);
 //   - make test-integration opts into Dolt and the integration build tag, and
 //     leaves BEADS_TEST_EMBEDDED_DOLT unset so the shared test Dolt container
-//     starts (be-613).
+//     starts.
 func TestUnitTierPolicy(t *testing.T) {
 	makefile := readRepoFile(t, "../Makefile")
 	testRecipe := makeRecipe(t, makefile, "test")
@@ -42,7 +42,7 @@ func TestUnitTierPolicy(t *testing.T) {
 			t.Errorf("make test-integration recipe lacks %q:\n%s", want, integRecipe)
 		}
 	}
-	// be-613: embedded Dolt was removed (be-xu2.2), so the shared test Dolt
+	// be-613: embedded Dolt was removed, so the shared test Dolt
 	// container is the only store the integration tier can open. Setting this
 	// variable made cmd/bd's startTestDoltServer skip that container and fail
 	// every store-opening test in require-mode.

@@ -214,8 +214,8 @@ func TestCheckBeadGate_EmptyAwaitID(t *testing.T) {
 }
 
 func TestCheckBeadGate_LocalBead(t *testing.T) {
-	// A plain (no-colon) await_id is a bead in this rig's own database
-	// (wy-hgms2): closed resolves the gate, anything else stays pending with
+	// A plain (no-colon) await_id is a bead in this rig's own database:
+	// closed resolves the gate, anything else stays pending with
 	// a status-bearing reason.
 	ctx := context.Background()
 	st := &fakeBeadGateGetter{

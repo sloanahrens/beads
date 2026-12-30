@@ -207,7 +207,7 @@ var corpus = []scenario{
 
 	// bd search --desc-contains (LOWER(description) LIKE) + status defaulting.
 	// Lowercase 'endpoint' matches stored 'ENDPOINT' -> [cf-sd1]; plain search
-	// INCLUDES closed cf-sd3 by default (bd-t5yex) -> [cf-sd3]; --status open
+	// INCLUDES closed cf-sd3 by default -> [cf-sd3]; --status open
 	// excludes it -> [].
 	{name: "search-desc-contains-and-status", steps: [][]string{
 		{"create", "alpha", "--id", "cf-sd1", "-t", "task", "--description", "Login ENDPOINT here"},

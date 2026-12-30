@@ -116,7 +116,7 @@ func TestProtocol_ErrorClass_NotClaimableNamesState(t *testing.T) {
 
 // TestProtocol_ErrorClass_ClaimFailures_StructuredJSON is the §E5 half of the
 // claim error classes — and it is SKIPPED because bd-go does not satisfy it
-// today (wy-kxgf4).
+// today.
 //
 // bd routes not-found through the JSON-respecting error helper, so
 // `bd show <missing> --json` emits {error, schema_version:1} (pinned above).

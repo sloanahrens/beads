@@ -303,7 +303,7 @@ func TestMacOSTestJobsReuseWorkspaceBDBinary(t *testing.T) {
 		// The macOS leg is the only consumer of main.yml's matrix test-flags (the
 		// ubuntu leg's coverage step hardcodes its own), and it carries an explicit
 		// per-package -timeout because go test's 10m default is what made the ubuntu
-		// leg flaky (wy-5b5fbl). Keep the two legs' deadlines in step when either moves.
+		// leg flaky. Keep the two legs' deadlines in step when either moves.
 		mainMacOSTestFlags = "-v -race -short -timeout=25m"
 	)
 

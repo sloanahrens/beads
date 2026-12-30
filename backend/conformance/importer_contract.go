@@ -244,7 +244,7 @@ func RunImporterReportsTheAbsentTargetItDroppedOnce(t *testing.T, ctx context.Co
 // persists any edge, so the edge is writable. Until wy-a648lq the engine's
 // per-batch plane filter dropped it anyway — skip-reported, but a re-import
 // upserts both rows unchanged and never backfills it, so an exported snapshot
-// lost every regular<->wisp edge for good (wy-4276q8). A report justifies a
+// lost every regular<->wisp edge for good. A report justifies a
 // drop only when the drop is forced; this one was not.
 //
 // BOTH DIRECTIONS ARE ASSERTED, because they land in different places: a wisp

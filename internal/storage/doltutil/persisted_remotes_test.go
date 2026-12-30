@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// PersistedRemotes must distinguish three states (bd-6dnrw.33): definitely no
+// PersistedRemotes must distinguish three states: definitely no
 // remotes (not a dolt repo, or an empty remotes map), remotes present, and
 // "could not tell" (unreadable/corrupt state file) — the last as an error,
 // never silently as "none".
