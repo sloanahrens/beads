@@ -67,18 +67,28 @@ Examples:
 			if gcSizeInfo != nil {
 				summaryMap["dolt_gc"] = gcSizeInfo
 			}
-			return outputJSON(summaryMap)
+			err := outputJSON(summaryMap)
+			if err == nil && detail == "failed" {
+				return SilentExit()
+			}
+			return err
 		}
 
 		mode := "✓ GC complete"
 		if gcDryRun {
 			mode = "DRY RUN complete"
 		}
+		if detail == "failed" {
+			mode = "✗ GC failed"
+		}
 		fmt.Printf("%s (%v)\n", mode, elapsed.Round(time.Millisecond))
 		if gcSkipDolt {
 			fmt.Printf("  Dolt GC: skipped\n")
 		} else {
 			fmt.Printf("  Dolt GC: %s\n", detail)
+		}
+		if detail == "failed" {
+			return SilentExit()
 		}
 		return nil
 	},

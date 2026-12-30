@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -79,29 +80,45 @@ func cleanDatabases(ctx context.Context, conn versioncontrolops.DBConn, opts cle
 		return nil
 	}
 
-	dropped, err := dropStaleDatabases(ctx, conn, stale)
-	if err != nil {
-		return err
-	}
+	dropped, err := dropStaleDatabases(ctx, conn, stale, time.Sleep)
+	return finishCleanDatabases(ctx, conn, opts, dropped, err)
+}
 
+// cleanDatabasesAbortError marks the consecutive-failure abort trip, which
+// skips the purge; Unwrap keeps the silent exit code.
+type cleanDatabasesAbortError struct{}
+
+func (cleanDatabasesAbortError) Error() string { return "clean-databases aborted" }
+
+func (cleanDatabasesAbortError) Unwrap() error { return SilentExit() }
+
+// finishCleanDatabases purges when requested, prints recovery advice, and
+// returns dropErr unless the purge fails; the abort trip skips the purge.
+func finishCleanDatabases(ctx context.Context, conn versioncontrolops.DBConn, opts cleanDatabasesOptions, dropped int, dropErr error) error {
+	var aborted cleanDatabasesAbortError
+	if errors.As(dropErr, &aborted) {
+		return dropErr
+	}
 	fmt.Println()
 	if shouldPurgeDroppedDatabases(opts.purgeDropped, dropped) {
 		if err := purgeDroppedDatabases(ctx, conn); err != nil {
 			fmt.Fprintf(os.Stderr, "  WARN: PURGE_DROPPED_DATABASES failed: %v\n", err)
 			fmt.Fprintln(os.Stderr, "  Try `dolt sql -q 'CALL DOLT_PURGE_DROPPED_DATABASES()'`.")
-		} else {
-			fmt.Println("Purged all dropped databases on this server (server-global, irreversible —")
-			fmt.Println("CALL DOLT_UNDROP is no longer available for any of them, not just this run's).")
+			return SilentExit()
 		}
+		fmt.Println("Purged all dropped databases on this server (server-global, irreversible —")
+		fmt.Println("CALL DOLT_UNDROP is no longer available for any of them, not just this run's).")
 	} else {
 		fmt.Println("Dropped databases remain recoverable via `CALL DOLT_UNDROP(name)` until purged.")
 		fmt.Println("Pass --purge-dropped to permanently reclaim their disk. This purges ALL dropped")
 		fmt.Println("databases on the server (server-global), not just the ones from this run.")
 	}
-	return nil
+	return dropErr
 }
 
-func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stale []string) (int, error) {
+// dropStaleDatabases drops the databases in stale; sleep must be non-nil and
+// performs the batch and backoff pauses (time.Sleep in production).
+func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stale []string, sleep func(time.Duration)) (int, error) {
 	if len(stale) == 0 {
 		return 0, nil
 	}
@@ -109,20 +126,21 @@ func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stal
 	fmt.Println()
 	dropped := 0
 	failures := 0
+	failedDrops := 0
 	consecutiveTimeouts := 0
 
 	for i, name := range stale {
 		if consecutiveTimeouts >= cleanDatabasesTimeoutTrip {
 			fmt.Fprintf(os.Stderr, "  ⚠ %d consecutive timeouts — backing off %s\n",
 				consecutiveTimeouts, cleanDatabasesBackoffPause)
-			time.Sleep(cleanDatabasesBackoffPause)
+			sleep(cleanDatabasesBackoffPause)
 			consecutiveTimeouts = 0
 		}
 
 		if failures >= cleanDatabasesMaxFailures {
 			fmt.Fprintf(os.Stderr, "\n✗ Aborting: %d consecutive failures suggest server is unhealthy.\n", failures)
 			fmt.Fprintf(os.Stderr, "  Dropped %d/%d before stopping.\n", dropped, len(stale))
-			return dropped, SilentExit()
+			return dropped, cleanDatabasesAbortError{}
 		}
 
 		dropCtx, dropCancel := context.WithTimeout(ctx, cleanDatabasesDropTimeout)
@@ -132,6 +150,7 @@ func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stal
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "  FAIL: %s: %v\n", name, err)
 			failures++
+			failedDrops++
 			if isTimeoutError(err) {
 				consecutiveTimeouts++
 			}
@@ -144,9 +163,12 @@ func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stal
 
 		if (i+1)%cleanDatabasesBatchSize == 0 && i+1 < len(stale) {
 			fmt.Printf("  [%d/%d] pausing %s...\n", i+1, len(stale), cleanDatabasesBatchPause)
-			time.Sleep(cleanDatabasesBatchPause)
+			sleep(cleanDatabasesBatchPause)
 		}
 	}
 	fmt.Printf("\nDropped %d/%d stale databases.\n", dropped, len(stale))
+	if failedDrops > 0 {
+		return dropped, SilentExit()
+	}
 	return dropped, nil
 }

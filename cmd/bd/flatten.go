@@ -132,9 +132,10 @@ Examples:
 			printPruneReport(pruned, tags)
 		}
 
+		var gcErr error
 		if gc, ok := storage.UnwrapStore(store).(storage.GarbageCollector); ok {
 			if err := gc.DoltGC(ctx); err != nil {
-				WarnError("dolt gc after flatten failed: %v", err)
+				gcErr = err
 			}
 		}
 		sizeAfter := storeSizeBytes(ctx)
@@ -143,21 +144,32 @@ Examples:
 
 		if jsonOutput {
 			result := map[string]interface{}{
-				"success":            true,
+				"success":            gcErr == nil,
 				"commits_before":     commitCount,
 				"commits_after":      1,
 				"remote_refs_pruned": pruned,
 				"tags_anchoring":     tags,
 				"elapsed_ms":         elapsed.Milliseconds(),
 			}
+			if gcErr != nil {
+				result["gc_error"] = gcErr.Error()
+			}
 			addGCSizeJSON(result, sizeBefore, sizeAfter)
-			return outputJSON(result)
+			err := outputJSON(result)
+			if err == nil && gcErr != nil {
+				return SilentExit()
+			}
+			return err
 		}
 		fmt.Printf("✓ Flattened %d commits → 1\n", commitCount)
 		if line := gcSizeLine(sizeBefore, sizeAfter); line != "" {
 			fmt.Printf("  Store: %s\n", line)
 		}
 		fmt.Printf("  Time: %v\n", elapsed.Round(time.Millisecond))
+		if gcErr != nil {
+			fmt.Printf("  ✗ Dolt GC failed: %v\n", gcErr)
+			return SilentExit()
+		}
 		return nil
 	},
 }
