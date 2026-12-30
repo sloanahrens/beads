@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -79,7 +80,7 @@ func cleanDatabases(ctx context.Context, conn versioncontrolops.DBConn, opts cle
 		return nil
 	}
 
-	dropped, err := dropStaleDatabases(ctx, conn, stale)
+	dropped, err := dropStaleDatabases(ctx, conn, stale, time.Sleep)
 	return finishCleanDatabases(ctx, conn, opts, dropped, err)
 }
 
@@ -94,7 +95,8 @@ func (cleanDatabasesAbortError) Unwrap() error { return SilentExit() }
 // finishCleanDatabases purges when requested, prints recovery advice, and
 // returns dropErr unless the purge fails; the abort trip skips the purge.
 func finishCleanDatabases(ctx context.Context, conn versioncontrolops.DBConn, opts cleanDatabasesOptions, dropped int, dropErr error) error {
-	if _, aborted := dropErr.(cleanDatabasesAbortError); aborted {
+	var aborted cleanDatabasesAbortError
+	if errors.As(dropErr, &aborted) {
 		return dropErr
 	}
 	fmt.Println()
@@ -114,7 +116,9 @@ func finishCleanDatabases(ctx context.Context, conn versioncontrolops.DBConn, op
 	return dropErr
 }
 
-func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stale []string) (int, error) {
+// dropStaleDatabases drops the databases in stale; sleep must be non-nil and
+// performs the batch and backoff pauses (time.Sleep in production).
+func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stale []string, sleep func(time.Duration)) (int, error) {
 	if len(stale) == 0 {
 		return 0, nil
 	}
@@ -129,7 +133,7 @@ func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stal
 		if consecutiveTimeouts >= cleanDatabasesTimeoutTrip {
 			fmt.Fprintf(os.Stderr, "  ⚠ %d consecutive timeouts — backing off %s\n",
 				consecutiveTimeouts, cleanDatabasesBackoffPause)
-			time.Sleep(cleanDatabasesBackoffPause)
+			sleep(cleanDatabasesBackoffPause)
 			consecutiveTimeouts = 0
 		}
 
@@ -159,7 +163,7 @@ func dropStaleDatabases(ctx context.Context, conn versioncontrolops.DBConn, stal
 
 		if (i+1)%cleanDatabasesBatchSize == 0 && i+1 < len(stale) {
 			fmt.Printf("  [%d/%d] pausing %s...\n", i+1, len(stale), cleanDatabasesBatchPause)
-			time.Sleep(cleanDatabasesBatchPause)
+			sleep(cleanDatabasesBatchPause)
 		}
 	}
 	fmt.Printf("\nDropped %d/%d stale databases.\n", dropped, len(stale))

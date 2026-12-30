@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/steveyegge/beads/internal/storage/versioncontrolops"
 )
@@ -41,7 +42,7 @@ func TestDropStaleDatabasesPartialFailureReturnsError(t *testing.T) {
 			var dropped int
 			var err error
 			out := captureGCOutput(t, func() {
-				dropped, err = dropStaleDatabases(context.Background(), conn, stale)
+				dropped, err = dropStaleDatabases(context.Background(), conn, stale, func(time.Duration) {})
 			})
 			if dropped != tc.wantDropped {
 				t.Fatalf("dropped = %d, want %d", dropped, tc.wantDropped)
@@ -69,7 +70,6 @@ func TestFinishCleanDatabasesPurgeOutcomes(t *testing.T) {
 		{"partial drop still purges", cleanDatabasesOptions{purgeDropped: true}, SilentExit(), false, 1},
 		{"failing purge exits non-zero", cleanDatabasesOptions{purgeDropped: true}, nil, true, 1},
 		{"successful purge", cleanDatabasesOptions{purgeDropped: true}, nil, false, 1},
-		{"abort trip skips purge", cleanDatabasesOptions{purgeDropped: true}, cleanDatabasesAbortError{}, false, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			conn := &fakeCleanDBConn{}
@@ -88,5 +88,46 @@ func TestFinishCleanDatabasesPurgeOutcomes(t *testing.T) {
 				t.Fatalf("error = %v, want nil", runErr)
 			}
 		})
+	}
+}
+
+// TestDropStaleDatabasesAbortTripSkipsPurge drives the abort trip through
+// dropStaleDatabases: the check runs at the top of the next iteration, so
+// cleanDatabasesMaxFailures failed drops need an eleventh name to trip it.
+// finishCleanDatabases then keeps the returned error and skips the purge.
+func TestDropStaleDatabasesAbortTripSkipsPurge(t *testing.T) {
+	stale := make([]string, cleanDatabasesMaxFailures+1)
+	for i := range stale {
+		stale[i] = fmt.Sprintf("testdb_%02d", i)
+	}
+	conn := &fakeCleanDBConn{failSubstr: "DROP DATABASE"}
+	var pauses []time.Duration
+	var dropped int
+	var err error
+	captureGCOutput(t, func() {
+		dropped, err = dropStaleDatabases(context.Background(), conn, stale, func(d time.Duration) {
+			pauses = append(pauses, d)
+		})
+	})
+	var aborted cleanDatabasesAbortError
+	if !errors.As(err, &aborted) {
+		t.Fatalf("drop error = %v, want cleanDatabasesAbortError", err)
+	}
+	if dropped != 0 {
+		t.Errorf("dropped = %d, want 0", dropped)
+	}
+	if len(conn.execs) != cleanDatabasesMaxFailures {
+		t.Fatalf("DROP execs = %d, want %d", len(conn.execs), cleanDatabasesMaxFailures)
+	}
+	if len(pauses) != 2 || pauses[0] != cleanDatabasesBatchPause || pauses[1] != cleanDatabasesBatchPause {
+		t.Errorf("pauses = %v, want [%v %v]", pauses, cleanDatabasesBatchPause, cleanDatabasesBatchPause)
+	}
+
+	runErr := finishCleanDatabases(context.Background(), conn, cleanDatabasesOptions{purgeDropped: true}, dropped, err)
+	if len(conn.execs) != cleanDatabasesMaxFailures {
+		t.Fatalf("finishCleanDatabases issued %v, want no purge after abort", conn.execs[cleanDatabasesMaxFailures:])
+	}
+	if code, ok := exitCodeFromError(runErr); !ok || code == 0 {
+		t.Fatalf("finish error = %v, want non-zero exit", runErr)
 	}
 }
