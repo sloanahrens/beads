@@ -24,7 +24,7 @@ bd info --whats-new --json  # Machine-readable
    `bd dolt pull`
 2. Back up before migration:
    `bd export --all -o .beads/backup/pre-migrate-$(date +%Y%m%d).jsonl`
-3. Upgrade using the command that matches your install method.
+3. Rebuild and reinstall this fork with `make install` (see [Installation](/getting-started/installation)).
 4. After upgrading:
    `bd info --whats-new`
    `bd hooks install`
@@ -39,67 +39,26 @@ independently migrate. The full procedure is below.
 
 ## Upgrading
 
-Use the command that matches your install method.
+This is Gas Town's fork of beads. Never install upstream `bd` over this fork
+by any channel — no install script, Homebrew, npm, bun, mise or `go install`.
+This fork and upstream number their database schema migrations differently, so
+an upstream binary silently treats fork migrations as already applied and
+leaves the database in the wrong shape (`engdocs/fork-upstream-sync.md`). Town
+agents use the installed `bd` and never point a locally built binary at the
+town database.
 
-| Install method | Platforms | Command |
-|---|---|---|
-| Quick install script | macOS, Linux, FreeBSD | `curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh \| bash` |
-| PowerShell installer | Windows | `irm https://raw.githubusercontent.com/gastownhall/beads/main/install.ps1 \| iex` |
-| Homebrew | macOS, Linux | `brew upgrade beads` |
-| go install (server-mode only) | macOS, Linux, FreeBSD, Windows | `CGO_ENABLED=0 go install github.com/steveyegge/beads/cmd/bd@latest` |
-| go install (embedded-capable) | macOS, Linux, Windows | `CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install github.com/steveyegge/beads/cmd/bd@latest` |
-| npm | macOS, Linux, Windows | `npm update -g @beads/bd` |
-| bun | macOS, Linux, Windows | `bun install -g --trust @beads/bd` |
-| From source (Unix shell) | macOS, Linux, FreeBSD | `git pull && make build` |
-
-### Quick install script (macOS/Linux/FreeBSD)
+Rebuild and reinstall this fork from source in a checkout at the commit you
+want (see [Installation](/getting-started/installation)):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+make install    # build ./bd and install it to ~/.local/bin
 ```
 
-### PowerShell installer (Windows)
-
-```pwsh
-irm https://raw.githubusercontent.com/gastownhall/beads/main/install.ps1 | iex
-```
-
-### Homebrew
-
-```bash
-brew upgrade beads
-```
-
-{/* Canonical Homebrew tap-migration snippet. The installation page links
-    here; keep the two in sync. */}
-If you still have the old tap formula installed as `bd`, switch to the
-Homebrew core formula:
-
-```bash
-brew uninstall bd
-brew untap gastownhall/beads 2>/dev/null || true
-brew untap steveyegge/beads 2>/dev/null || true
-brew install beads
-```
-
-### go install
-
-```bash
-# Server-mode only
-CGO_ENABLED=0 go install github.com/steveyegge/beads/cmd/bd@latest
-
-# Embedded-capable
-CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install github.com/steveyegge/beads/cmd/bd@latest
-```
-
-### From Source
-
-```bash
-cd beads
-git pull
-make build
-sudo mv bd /usr/local/bin/
-```
+`make install` refuses when the local branch is not up to date with
+`origin/main`; `make install-force` skips that check. `make safe-install`
+also refuses to run off `main` and refuses to move the installed binary
+backwards or sideways in commit history. Do not use `go install` or a bare
+`go build` (`build-docs.md`).
 
 ## After Upgrading
 
