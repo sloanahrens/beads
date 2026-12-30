@@ -52,7 +52,7 @@ func runBDWithEnv(t *testing.T, binPath, workDir string, extraEnv []string, args
 
 // TestNoIDFallbackGuard verifies the last-touched fallback on mutating
 // commands is refused in non-interactive sessions and honored only with an
-// explicit BD_LAST_TOUCHED_FALLBACK=1 opt-in (bd-m00pb). The bd subprocess
+// explicit BD_LAST_TOUCHED_FALLBACK=1 opt-in. The bd subprocess
 // runs without a TTY on stdin, which is exactly the incident scenario: a
 // scripted `bd update $ID ...` where $ID expanded to nothing.
 func TestNoIDFallbackGuard(t *testing.T) {

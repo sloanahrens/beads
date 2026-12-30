@@ -30,7 +30,7 @@ func setupGitRepo(t *testing.T) (repoPath string, cleanup func()) {
 	git.ResetCaches()
 	beads.ResetCaches()
 
-	// Copy cached git template instead of running git init (bd-ktng optimization)
+	// Copy cached git template instead of running git init (optimization)
 	initGitTemplate()
 	if gitTemplateErr != nil {
 		_ = os.Chdir(originalWd)
@@ -93,7 +93,7 @@ func setupGitRepoWithBranch(t *testing.T, branch string) (repoPath string, clean
 	git.ResetCaches()
 	beads.ResetCaches()
 
-	// Copy cached git template instead of running git init (bd-ktng optimization)
+	// Copy cached git template instead of running git init (optimization)
 	initGitTemplate()
 	if gitTemplateErr != nil {
 		_ = os.Chdir(originalWd)
@@ -163,7 +163,7 @@ func setupMinimalGitRepo(t *testing.T) (repoPath string, cleanup func()) {
 	git.ResetCaches()
 	beads.ResetCaches()
 
-	// Copy cached git template instead of running git init (bd-ktng optimization)
+	// Copy cached git template instead of running git init (optimization)
 	initGitTemplate()
 	if gitTemplateErr != nil {
 		_ = os.Chdir(originalWd)

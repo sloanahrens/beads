@@ -109,7 +109,7 @@ func findInProgressMoleculeIDs(ctx context.Context, s molReader, agent string) [
 		return nil
 	}
 
-	// Batch-find parent molecules for all in_progress issues (bd-hn4q)
+	// Batch-find parent molecules for all in_progress issues
 	issueIDs := make([]string, len(inProgressIssues))
 	for i, issue := range inProgressIssues {
 		issueIDs[i] = issue.ID

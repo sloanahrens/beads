@@ -93,8 +93,8 @@ pointless).`,
 	// The non-interactive no-ID refusal lives in argument validation, which
 	// cobra runs before root's PersistentPreRunE — so a scripted `bd update
 	// $ID ...` with an empty $ID fails fast, before the pre-run hooks can
-	// open the store, run a version-bump migration, or auto-import JSONL
-	// (bd-m00pb). The interactive fallback itself is resolved in RunE.
+	// open the store, run a version-bump migration, or auto-import JSONL.
+	// The interactive fallback itself is resolved in RunE.
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && !AllowLastTouchedFallback() {
 			return HandleErrorRespectJSON("no issue ID provided (the last-touched fallback only applies in interactive sessions; pass an explicit issue ID or set BD_LAST_TOUCHED_FALLBACK=1)")
@@ -104,7 +104,7 @@ pointless).`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		CheckReadonly("update") // also covers CheckMigrationFreeze (dc-6jaq)
+		CheckReadonly("update") // also covers CheckMigrationFreeze
 
 		// Refuse a mis-typed flag value that cobra parsed as a positional issue
 		// id, before any write path (direct or proxied) can apply a partial
@@ -185,7 +185,7 @@ pointless).`,
 		if descChanged {
 			// Refused before the per-issue loop: an empty description would
 			// silently un-shape every bead named here, and the value is often
-			// a substitution that expanded to nothing (be-neiv).
+			// a substitution that expanded to nothing.
 			if err := validateUpdateDescription(cmd, args, description, descChanged); err != nil {
 				return HandleErrorRespectJSON("%v", err)
 			}
@@ -268,7 +268,7 @@ pointless).`,
 			parent, _ := cmd.Flags().GetString("parent")
 			updates["parent"] = parent
 		}
-		// Gate fields (bd-z6kw)
+		// Gate fields
 		if cmd.Flags().Changed("await-id") {
 			awaitID, _ := cmd.Flags().GetString("await-id")
 			updates["await_id"] = awaitID
@@ -386,7 +386,7 @@ pointless).`,
 
 		// Get claim flag
 		claimFlag, _ := cmd.Flags().GetBool("claim")
-		// --force bypasses the live-claim reassign fence (bd-98s5c); mutually
+		// --force bypasses the live-claim reassign fence; mutually
 		// exclusive with --if-assignee at the flag-group level.
 		forceFlag, _ := cmd.Flags().GetBool("force")
 		untickFlag, _ := cmd.Flags().GetBool("untick")
@@ -396,7 +396,7 @@ pointless).`,
 			return nil
 		}
 
-		// Conditional-update guards (bd-wsqvw): validated against the same
+		// Conditional-update guards: validated against the same
 		// status set as --status, mutually exclusive with --claim (which is
 		// its own compare-and-set), and only meaningful with a field update
 		// to ride on.
@@ -864,7 +864,7 @@ type updateIDFailure struct {
 // `--set-metadata a=1 b=2` silently turns `b=2` into a positional issue id;
 // no issue id contains '=', so such a positional is unambiguously a mis-typed
 // flag value. Rejecting it up front prevents a partial write that would apply
-// only the pairs that happened to bind to a flag (bd-5247).
+// only the pairs that happened to bind to a flag.
 func errStrayFlagValuePositional(args []string) error {
 	for _, arg := range args {
 		if strings.Contains(arg, "=") {
@@ -1027,9 +1027,9 @@ func init() {
 	updateCmd.Flags().StringSlice("set-labels", nil, "Set labels, replacing all existing (repeatable)")
 	updateCmd.Flags().String("parent", "", "New parent issue ID (reparents the issue, use empty string to remove parent)")
 	updateCmd.Flags().Bool("claim", false, "Atomically claim the issue (sets assignee to you, status to in_progress; idempotent if already claimed by you; issues assigned to a pool alias listed in the claim.pools config are claimable too)")
-	// Overrides the live-claim reassign fence (bd-98s5c) and close policy.
+	// Overrides the live-claim reassign fence and close policy.
 	updateCmd.Flags().Bool("force", false, "Override two refusals: let -a/--assignee overwrite another actor's live in_progress claim (use only for abandoned claims — crashed agent, expired lease; prefer bd reclaim), and let -s/--status move the issue into closed (or a configured done status) despite open children or a live blocker (same as bd close --force)")
-	// Conditional (compare-and-set) update guards (bd-wsqvw)
+	// Conditional (compare-and-set) update guards
 	updateCmd.Flags().String("if-assignee", "", "Apply the update only if the current assignee equals this value (--if-assignee '' requires unassigned); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-status", "", "Apply the update only if the current status equals this value; a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
 	updateCmd.Flags().String("if-acceptance", "", "Apply the update only if the current acceptance criteria equal this value, given as the full text or its sha256 in hex (--if-acceptance '' requires an empty field); a mismatch writes nothing and exits 13 (vs 1 for other failures). Requires a field update; cannot combine with --claim")
@@ -1053,7 +1053,7 @@ func init() {
 	//   --defer=""          Clear defer (show in bd ready immediately)
 	updateCmd.Flags().String("due", "", "Due date/time (empty to clear). Formats: +6h, +1d, +2w, tomorrow, next monday, 2025-01-15")
 	updateCmd.Flags().String("defer", "", "Defer until date (empty to clear). Issue hidden from bd ready until then, then auto-wakes to open")
-	// Gate fields (bd-z6kw)
+	// Gate fields
 	updateCmd.Flags().String("await-id", "", "Set gate await_id (e.g., GitHub run ID for gh:run gates)")
 	// Ephemeral/persistent flags
 	updateCmd.Flags().Bool("ephemeral", false, "Mark issue as ephemeral (wisp) - not exported to JSONL")

@@ -381,7 +381,7 @@ func TestInitProxiedServerIsRefusedBeforeMutatingAHistoricalWorkspace(t *testing
 	if err == nil {
 		t.Fatalf("bd init --proxied-server unexpectedly accepted historical external workspace:\n%s", output)
 	}
-	// Proxied-server mode was removed (be-xu2.2), so --proxied-server is refused
+	// Proxied-server mode was removed, so --proxied-server is refused
 	// outright and points at the migration path, before anything is written.
 	if !strings.Contains(string(output), "proxied-server mode was removed") {
 		t.Fatalf("bd init --proxied-server did not report the expected removed-mode refusal:\n%s", output)

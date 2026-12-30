@@ -213,7 +213,7 @@ func autoMigrateOnVersionBump(beadsDir string) {
 	// via doltutil.PersistedRemotes, a fast on-disk repo_state.json probe —
 	// not a `dolt remote -v` subprocess — so this doesn't save a 12s hang;
 	// it saves an unnecessary initSchema round-trip when no migration is
-	// needed. (be-1he)
+	// needed.
 	//
 	// The probe asks the ROLE for the marker rather than reading the metadata
 	// key itself: a store opened read-only can answer it.

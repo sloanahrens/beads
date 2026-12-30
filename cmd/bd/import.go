@@ -122,7 +122,7 @@ func init() {
 // their aux tables legitimately outlives it whenever the server pauses — a
 // stock dolt sql-server's auto_gc took 16.5s mid-import in the wy-9we0jf
 // rollback drill, and every such pause surfaced as "i/o timeout" followed by
-// "write commit result indeterminate" (wy-sbgucn). 5m matches the repo's
+// "write commit result indeterminate". 5m matches the repo's
 // other known-long operations (execWithLongTimeout, withReadTxLongTimeout).
 const importPoolReadTimeout = 5 * time.Minute
 
@@ -368,14 +368,14 @@ func runImportRecordsClassic(ctx context.Context, issues []*types.Issue, memorie
 		if err := store.Commit(ctx, commitMsg); err != nil {
 			// An import can be a working-set no-op: re-importing an
 			// identical snapshot, or equal-timestamp rows whose guarded
-			// upsert kept every local column (bd-hj85c).
+			// upsert kept every local column.
 			if !strings.Contains(err.Error(), "nothing to commit") {
 				return fmt.Errorf("commit: %w", err)
 			}
 		}
 	}
 
-	// Sync issue_prefix from config.yaml to the database if stale (be-llaf).
+	// Sync issue_prefix from config.yaml to the database if stale.
 	// store.Commit skips the config table (GH#2455), so we use CommitWithConfig
 	// for this intentional config update after the issues commit completes.
 	// config.yaml is authoritative here and existing issue IDs are intentionally

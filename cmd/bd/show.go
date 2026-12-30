@@ -23,8 +23,7 @@ import (
 // purged ID looks identical to one that was never created. bd history can
 // sometimes tell the two apart via Dolt's commit history, but that scan is
 // real, sometimes-slow work (and wisps are never committed to history at
-// all), so it's offered as a pointer rather than run automatically here
-// (ga-m6inyb).
+// all), so it's offered as a pointer rather than run automatically here.
 func showNotFoundHint(id string) string {
 	return fmt.Sprintf("this ID may have never existed, or may reference a deleted/purged record with no trace left in the live database — try 'bd history %s'", id)
 }
@@ -119,7 +118,7 @@ var showCmd = &cobra.Command{
 		}
 
 		// The JSON detail view for a list of ids is answered from one store
-		// read per database the ids live in, not one read per id (be-2wkz).
+		// read per database the ids live in, not one read per id.
 		if jsonOutput && !shortMode {
 			return showIssuesJSON(ctx, args, includeDepends, includeComments, briefDeps, currentMode)
 		}
@@ -463,10 +462,9 @@ func resolveShowIDs(ctx context.Context, localStore storage.DoltStorage, ids []s
 // COSTS: ids the local store holds exactly are settled by one batched
 // existence lookup for the whole list (exactLocalIDs) instead of one store
 // call each, and only the ids that are not exactly local go through the
-// per-id resolver (be-mfu5). Every id is then answered by one
+// per-id resolver. Every id is then answered by one
 // issueops.Reader.GetMany per store they resolved into, so a list of a
-// thousand ids costs one query set per chunk instead of ten statements an id
-// (be-2wkz).
+// thousand ids costs one query set per chunk instead of ten statements an id.
 //
 // The output keeps the caller's order and the per-id failure outcome: an id
 // that does not resolve (or that the batch no longer holds) is reported on

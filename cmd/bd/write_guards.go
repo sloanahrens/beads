@@ -11,7 +11,7 @@ import (
 )
 
 // writeGuards are the --if-status/--if-assignee write-time guards `bd close`
-// and `bd delete` share with `bd update` (be-pgd): checked inside the write's
+// and `bd delete` share with `bd update`: checked inside the write's
 // own transaction, and a mismatch writes nothing for that id and is reported
 // as guard_not_held (exit 13 when every failure is one).
 type writeGuards struct {

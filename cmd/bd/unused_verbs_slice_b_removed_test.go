@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// The eight verbs deleted in be-xu2.6.6 (be-xu2.6 slice B) had no agent
+// The eight verbs deleted in be-xu2.6.6 (slice B) had no agent
 // execution in the 31 days to 2026-11-05 and no program call site
 // (engdocs/design/bd-verb-usage-2026-10.md). Guard the removal so a future
 // registration is caught.

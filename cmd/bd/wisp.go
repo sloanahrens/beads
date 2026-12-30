@@ -181,7 +181,7 @@ func runWispCreateCore(cmd *cobra.Command, args []string) error {
 
 	// Try to cook formula inline (ephemeral protos)
 	// This works for any valid formula name, not just "mol-" prefixed ones
-	// Pass vars for step condition filtering (bd-7zka.1)
+	// Pass vars for step condition filtering
 	sg, err := resolveAndCookFormulaWithVars(args[0], nil, vars)
 	if err == nil {
 		subgraph = sg
@@ -659,9 +659,9 @@ func protectedWispStatuses(ctx context.Context, r molReader) (map[types.Status]b
 // status falls in a protected category, or if it is currently referenced as
 // hook_bead by a live agent (hookedSet) regardless of its own status —
 // hooking a wisp does not change the wisp's own status, so a wisp an agent
-// is actively using can otherwise look idle by updated_at (be-yqp).
+// is actively using can otherwise look idle by updated_at.
 // Reclaiming any of these mid-execution destroys active molecules or agent
-// state (GH#4394, be-yqp).
+// state (GH#4394).
 //
 // Named isProtectedWisp rather than isActiveWisp to avoid confusion with
 // (*DoltStore).isActiveWisp in internal/storage/dolt, which is in this same
@@ -797,8 +797,7 @@ func findAbandonedWisps(ctx context.Context, r molReader, cleanAll bool, ageThre
 
 	// hookedSet protects a wisp any live agent currently has hooked,
 	// regardless of --age: hooking a wisp does not update its own
-	// status/updated_at, so an active hook can otherwise look abandoned
-	// (be-yqp).
+	// status/updated_at, so an active hook can otherwise look abandoned.
 	hookedSet, err := r.FindActiveHookBeads(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("determining hooked wisps for age GC: %w", err)
@@ -909,13 +908,13 @@ func runWispPurgeClosed(ctx context.Context, dryRun bool, force bool, excludeTyp
 	// A completed step of a molecule is itself a CLOSED wisp, so the
 	// sanctioned mid-cycle `bd mol wisp gc --closed` would otherwise delete
 	// the running patrol's own finished steps and regress its progress: a
-	// patrol that ran its own GC mid-cycle went 2/28 complete -> 0/26 (be-96h).
+	// patrol that ran its own GC mid-cycle went 2/28 complete -> 0/26.
 	// Protect any closed wisp whose parent molecule is still open, the same
 	// guarantee the age-based path gives live steps via isProtectedWisp
 	// (GH#4394). Roots are resolved with the shared parent/molecule walk
 	// (findParentMolecules) so a wisp with no molecule parent, and a wisp
 	// whose molecule is itself closed, remain purgeable.
-	// A failed read aborts before anything is previewed or deleted (be-1msj).
+	// A failed read aborts before anything is previewed or deleted.
 	closedIssues, openMoleculeCount, err := filterOpenMoleculeSteps(ctx, store, closedIssues)
 	if err != nil {
 		return HandleError("filtering steps of open molecules for wisp purge: %v", err)
@@ -982,7 +981,7 @@ func runWispPurgeClosed(ctx context.Context, dryRun bool, force bool, excludeTyp
 // filterOpenMoleculeSteps removes closed wisps that are finished steps of an
 // open molecule, returning the remaining purge candidates and the protected
 // count. A failed dependency or parent read returns an error and no
-// candidates, never "no molecule" (be-1msj).
+// candidates, never "no molecule".
 func filterOpenMoleculeSteps(ctx context.Context, r molReader, closedIssues []*types.Issue) ([]*types.Issue, int, error) {
 	candidateIDs := make([]string, len(closedIssues))
 	for i, issue := range closedIssues {

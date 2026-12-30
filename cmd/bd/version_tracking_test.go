@@ -136,7 +136,7 @@ func TestTrackBdVersion_FirstRun(t *testing.T) {
 	// Reset global state for test isolation
 	ensureCleanGlobalState(t)
 
-	// Create temp .beads directory with a project file (bd-420)
+	// Create temp .beads directory with a project file
 	// FindBeadsDir now requires actual project files, not just directory existence
 	tmpDir := t.TempDir()
 	beadsDir := filepath.Join(tmpDir, ".beads")
@@ -202,7 +202,7 @@ func TestTrackBdVersion_UpgradeDetection(t *testing.T) {
 	// Change to temp directory
 	t.Chdir(tmpDir)
 
-	// Create minimal metadata.json so FindBeadsDir can find the directory (bd-420)
+	// Create minimal metadata.json so FindBeadsDir can find the directory
 	metadataPath := filepath.Join(beadsDir, "metadata.json")
 	if err := os.WriteFile(metadataPath, []byte(`{"database":"beads.db"}`), 0600); err != nil {
 		t.Fatalf("Failed to create metadata.json: %v", err)

@@ -77,7 +77,7 @@ func initEnv(home, port string, extra ...string) []string {
 		"BEADS_DB=",
 		"BEADS_DIR=",
 		// The pinned test server already serves other databases, so a
-		// successful init needs the shared-server opt-in (be-d4v).
+		// successful init needs the shared-server opt-in.
 		"BD_ALLOW_NEW_DATABASE=1",
 	}
 	if port != "" {
@@ -189,7 +189,7 @@ func TestProtocol_ExitCode12_DestroyTokenMissing(t *testing.T) {
 // from "destroy-token missing" (12). The interactive decline and the
 // non-interactive missing-token refusal are one refusal class; this drives the
 // non-interactive one, so it pins 11 through a piped-stdin subprocess and needs
-// no PTY harness (wy-vh5y8 covers the interactive prompt).
+// no PTY harness (covers the interactive prompt).
 func TestProtocol_ExitCode11_LocalExistsRefused(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

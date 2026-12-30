@@ -182,7 +182,7 @@ func resolveViaPrefixRouting(ctx context.Context, id string) (*RoutedResult, err
 // resolveViaPrefixRoutingWithAccess is the shared implementation that selects the
 // store-open mode. writable opens the routed target writable, behaving like running
 // the command inside that rig; false keeps the read-only open that guarantees a
-// routed read cannot mutate the target (bd-6dnrw.32).
+// routed read cannot mutate the target.
 func resolveViaPrefixRoutingWithAccess(ctx context.Context, id string, writable bool) (*RoutedResult, error) {
 	// Extract prefix from the bead ID (e.g., "hr-" from "hr-8wn.1")
 	prefix := extractBeadPrefix(id)
@@ -192,7 +192,7 @@ func resolveViaPrefixRoutingWithAccess(ctx context.Context, id string, writable 
 
 	// Find the resolved beads directory. Inside a rig this is the rig's
 	// (redirected) .beads, which carries no routes.jsonl of its own: the
-	// prefix table lives in the town's .beads above it (be-v1o).
+	// prefix table lives in the town's .beads above it.
 	currentBeadsDir := resolveCommandBeadsDir(dbPath)
 	if currentBeadsDir == "" {
 		return nil, fmt.Errorf("no beads directory available")
@@ -289,7 +289,7 @@ func extractBeadPrefix(beadID string) string {
 // It looks in beadsDir first, then in the .beads of each ancestor directory:
 // a rig's resolved beads dir (<rig>/mayor/rig/.beads) has no table of its
 // own, the town's .beads above it does. Without the walk, every rig-scoped
-// agent's `bd show <hq-id>` answered "not found" (be-v1o).
+// agent's `bd show <hq-id>` answered "not found".
 func locatePrefixRoutes(beadsDir string) ([]prefixRoute, string, error) {
 	if routes, err := loadPrefixRoutes(beadsDir); err == nil && len(routes) > 0 {
 		return routes, beadsDir, nil
@@ -333,7 +333,7 @@ func samePath(a, b string) bool {
 // and path. Anything else is skipped — one bad line must never break reads —
 // but it is announced on stderr with the file and 1-based line number. A
 // silently dropped route only surfaces much later as a "not found", far from
-// the typo that caused it (be-xkj).
+// the typo that caused it.
 func loadPrefixRoutes(beadsDir string) ([]prefixRoute, error) {
 	routesPath := filepath.Join(beadsDir, "routes.jsonl")
 	file, err := os.Open(routesPath) //nolint:gosec // G304: path is constructed from trusted beads directory

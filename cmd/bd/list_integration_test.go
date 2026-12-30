@@ -1087,7 +1087,7 @@ func TestHierarchicalChildren(t *testing.T) {
 	})
 }
 
-// TestGetBlockingInfoForIssues_ParentChildSeparation tests that parent-child deps go to parentMap (bd-hcxu)
+// TestGetBlockingInfoForIssues_ParentChildSeparation tests that parent-child deps go to parentMap
 func TestGetBlockingInfoForIssues_ParentChildSeparation(t *testing.T) {
 	t.Parallel()
 	tmpDir := t.TempDir()
@@ -1163,7 +1163,7 @@ func TestGetBlockingInfoForIssues_ParentChildSeparation(t *testing.T) {
 	}
 }
 
-// TestListJSON_ParentField tests that bd list --json includes computed parent field (bd-ym8c)
+// TestListJSON_ParentField tests that bd list --json includes computed parent field
 func TestListJSON_ParentField(t *testing.T) {
 	t.Parallel()
 	tmpDir := t.TempDir()

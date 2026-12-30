@@ -115,8 +115,8 @@ Examples:
 				return HandleError("%v", err)
 			}
 		}
-		// Default (no --status) searches ALL statuses including closed
-		// (bd-t5yex): the dominant real-world query is "was this already
+		// Default (no --status) searches ALL statuses including closed:
+		// the dominant real-world query is "was this already
 		// found/filed/fixed?" — exactly where silently excluding closed
 		// issues produces a false "no". This reverses the hq-319 open-only
 		// default, which traded that correctness for scan scope; narrow

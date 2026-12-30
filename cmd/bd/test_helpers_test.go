@@ -75,8 +75,8 @@ func writeTestMetadata(t *testing.T, dbPath string, database string) {
 	}
 }
 
-// newTestStore creates a dolt store with issue_prefix configured (bd-166).
-// Uses shared database with branch-per-test isolation (bd-xmf) to avoid
+// newTestStore creates a dolt store with issue_prefix configured.
+// Uses shared database with branch-per-test isolation to avoid
 // the overhead of CREATE/DROP DATABASE per test.
 // Falls back to per-test databases if the shared DB is not available.
 func newTestStore(t *testing.T, dbPath string) *dolt.DoltStore {
@@ -138,7 +138,7 @@ func newTestStoreIsolatedDB(t *testing.T, dbPath string, prefix string) *dolt.Do
 }
 
 // newTestStoreWithPrefix creates a dolt store with custom issue_prefix configured.
-// Uses shared database with branch-per-test isolation (bd-xmf) when available,
+// Uses shared database with branch-per-test isolation when available,
 // falling back to per-test databases otherwise.
 func newTestStoreWithPrefix(t *testing.T, dbPath string, prefix string) *dolt.DoltStore {
 	t.Helper()
@@ -152,7 +152,7 @@ func newTestStoreWithPrefix(t *testing.T, dbPath string, prefix string) *dolt.Do
 		testutil.SkipOrFailUnavailable(t, "Dolt test server crashed: %v", testutil.DoltContainerCrashError())
 	}
 
-	// Fast path: use shared DB with branch-per-test isolation (bd-xmf)
+	// Fast path: use shared DB with branch-per-test isolation
 	if testSharedDB != "" {
 		return newTestStoreSharedBranch(t, dbPath, prefix)
 	}
@@ -243,7 +243,7 @@ func newTestStoreSharedBranch(t *testing.T, dbPath string, prefix string) *dolt.
 // stay on the 10s default (defaultPoolReadTimeout in internal/storage/dolt);
 // this is for the rare test whose own write volume — not server health —
 // needs more slack, e.g. a bulk seed of thousands of rows over the single
-// held connection that MaxOpenConns=1 forces on this path (be-uoat round 2).
+// held connection that MaxOpenConns=1 forces on this path (round 2).
 func newTestStoreSharedBranchWithReadTimeout(t *testing.T, dbPath string, prefix string, readTimeout time.Duration) *dolt.DoltStore {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), testStoreOpenTimeout)
@@ -301,7 +301,7 @@ func newTestStoreWithPrefixAndReadTimeout(t *testing.T, dbPath string, prefix st
 		testutil.SkipOrFailUnavailable(t, "Dolt test server crashed: %v", testutil.DoltContainerCrashError())
 	}
 
-	// Fast path: use shared DB with branch-per-test isolation (bd-xmf)
+	// Fast path: use shared DB with branch-per-test isolation
 	if testSharedDB != "" {
 		return newTestStoreSharedBranchWithReadTimeout(t, dbPath, prefix, readTimeout)
 	}
@@ -369,7 +369,7 @@ func tryNewTestStoreWithReadTimeout(t *testing.T, dbPath string, readTimeout tim
 	ctx, cancel := context.WithTimeout(context.Background(), testStoreOpenTimeout)
 	defer cancel()
 
-	// Fast path: use shared DB with branch-per-test isolation (bd-xmf)
+	// Fast path: use shared DB with branch-per-test isolation
 	if testSharedDB != "" {
 		writeTestMetadata(t, dbPath, testSharedDB)
 		doltNewMutex.Lock()
@@ -440,7 +440,7 @@ func dropDatabaseOnServer(dbName string, port int, purge bool) error {
 // then falls back to direct open for BEADS_DB or other non-standard paths.
 func openExistingTestDB(t *testing.T, dbPath string) (*dolt.DoltStore, error) {
 	t.Helper()
-	// Serialize dolt.New() to avoid race in Dolt's InitStatusVariables (bd-cqjoi)
+	// Serialize dolt.New() to avoid race in Dolt's InitStatusVariables
 	doltNewMutex.Lock()
 	defer doltNewMutex.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), testStoreOpenTimeout)

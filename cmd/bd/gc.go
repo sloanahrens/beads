@@ -115,7 +115,7 @@ func runDoltGCPhase(ctx context.Context) (string, map[string]interface{}) {
 
 	// bd gc runs without a preceding squash, so remote-tracking refs are left
 	// alone here (they cache the remote tip for the migrate gate); flatten and
-	// compact prune them before their GC (bd-agctw). Sizes are reported so a
+	// compact prune them before their GC. Sizes are reported so a
 	// no-op reclaim is visible.
 	sizeBefore := storeSizeBytes(ctx)
 	remoteRefs, tags := listRemoteRefsAndTags(ctx)

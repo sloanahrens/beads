@@ -30,8 +30,8 @@ func storeSizeBytesForStore(ctx context.Context, candidate storage.DoltStorage) 
 
 // pruneRemoteRefsForGC deletes cached remote-tracking refs ahead of a
 // post-squash GC — they anchor the pre-squash chain, and with them in place
-// DOLT_GC reclaims nothing on any workspace that has ever pushed or fetched
-// (bd-agctw). Also returns tags, which anchor history the same way but are
+// DOLT_GC reclaims nothing on any workspace that has ever pushed or fetched.
+// Also returns tags, which anchor history the same way but are
 // user-created and therefore only warned about. Failures are warnings: GC
 // still runs, it just reclaims less.
 func pruneRemoteRefsForGC(ctx context.Context) (pruned, tags []string) {

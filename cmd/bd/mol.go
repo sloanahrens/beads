@@ -66,7 +66,7 @@ Use "bd formula list" to list available formulas.`,
 // This instantiates a proto (template) into a molecule (real issues).
 // Wraps cloneSubgraph from template.go and returns InstantiateResult.
 // If ephemeral is true, spawned issues are marked for bulk deletion when closed.
-// The prefix parameter overrides the default issue prefix (bd-hobo: distinct prefixes).
+// The prefix parameter overrides the default issue prefix (distinct prefixes).
 func spawnMolecule(ctx context.Context, s storage.DoltStorage, subgraph *MoleculeSubgraph, vars map[string]string, assignee string, actorName string, ephemeral bool, prefix string) (*InstantiateResult, error) {
 	opts := CloneOptions{
 		Vars:      vars,

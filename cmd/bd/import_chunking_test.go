@@ -20,7 +20,7 @@ import (
 //
 // Tests that need a real, persisting engine (durable committed prefixes,
 // readiness recomputation, event dedup) lived in import_chunking_embedded_test.go
-// behind BEADS_TEST_EMBEDDED_DOLT and went with embedded Dolt (be-xu2.2).
+// behind BEADS_TEST_EMBEDDED_DOLT and went with embedded Dolt.
 type chunkRecordingStore struct {
 	storage.DoltStorage
 	batches [][]*types.Issue
@@ -408,7 +408,7 @@ func depTargetsIn(store *chunkRecordingStore, b int, id string) []string {
 // the same batch on the other plane and be skipped all over again. Pre-fix the
 // import filtered every in-batch cross-bucket edge out up front and reported
 // it skipped — export→import lost every such edge, and a re-run could never
-// backfill it (wy-4276q8).
+// backfill it.
 func TestImportChunkedCrossBucketEdgesDeferredToSinglePlanePass(t *testing.T) {
 	setImportChunkSize(t, 4)
 	recordImportPauses(t)

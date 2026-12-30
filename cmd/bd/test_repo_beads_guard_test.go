@@ -23,7 +23,7 @@ var beforeTestsHook func() func()
 // helpers (build binaries, isolated HOMEs) that previously called
 // os.MkdirTemp("", ...) and leaked on every run. Anchoring those temp
 // dirs under testTempRoot means the defer in testMainInner cleans them
-// all up in one place (bd-3q2u / gastownhall/beads#4106).
+// all up in one place (gastownhall/beads#4106).
 //
 // When tests run without TestMain (e.g. a single test invoked with the
 // internal test binary directly), testTempRoot is empty and helpers
@@ -81,7 +81,7 @@ func testMainInner(m *testing.M) int {
 	// Anchor package-level sync.Once builders (test binaries, isolated
 	// HOMEs) under this directory so the defer above sweeps them up too.
 	// Without this, those helpers leaked ~179MB-1.4GB per test run into
-	// /tmp and exhausted tmpfs over time (bd-3q2u).
+	// /tmp and exhausted tmpfs over time.
 	testTempRoot = tmp
 
 	// Record this long-lived process as the owner of any shared Dolt
@@ -91,7 +91,7 @@ func testMainInner(m *testing.M) int {
 	// a future run's startup sweep below can recognize the server as
 	// debris if THIS process is SIGKILLed before it gets a chance to stop
 	// the server itself — its temp HOME (and the server under it) would
-	// otherwise survive an ungraceful death indefinitely (be-4c2).
+	// otherwise survive an ungraceful death indefinitely.
 	_ = os.Setenv("BEADS_TEST_OWNER_PID", strconv.Itoa(os.Getpid()))
 
 	// Startup sweep: reap any dolt sql-server left behind by a PRIOR run of
@@ -126,7 +126,7 @@ func testMainInner(m *testing.M) int {
 	// The docker CLI's active context also lives under HOME
 	// (~/.docker/config.json); resolve it into DOCKER_HOST now or every
 	// container-gated test skips "Docker not available" on context-routed
-	// daemons like OrbStack (bd-84kos).
+	// daemons like OrbStack.
 	testutil.PinDockerHostFromContext()
 
 	_ = os.Setenv("HOME", tmp)
@@ -136,7 +136,7 @@ func testMainInner(m *testing.M) int {
 	_ = os.Setenv("BEADS_TEST_IGNORE_REPO_CONFIG", "1")
 
 	// Tests init many databases on the one shared test server. The refusal
-	// bd init gives a populated server (be-d4v) is covered by dolt store unit
+	// bd init gives a populated server is covered by dolt store unit
 	// tests, so the suite opts in.
 	_ = os.Setenv("BD_ALLOW_NEW_DATABASE", "1")
 
@@ -147,11 +147,11 @@ func testMainInner(m *testing.M) int {
 	// This ensures backward compatibility with tests that manipulate globals directly.
 	enableTestModeGlobals()
 
-	// Set BEADS_TEST_MODE once for the entire test run (bd-cqjoi).
+	// Set BEADS_TEST_MODE once for the entire test run.
 	// Previously each test set/unset this env var via ensureTestMode(),
 	// which raced under t.Parallel().
 	_ = os.Setenv("BEADS_TEST_MODE", "1")
-	// AD-01 (be-c5p): opt the cmd/bd test process into the dedicated
+	// AD-01: opt the cmd/bd test process into the dedicated
 	// test-server lane so dolt.New's database-name firewall allows
 	// testdb_*, benchdb_*, etc. on the spawned test container.
 	_ = os.Setenv("BEADS_TEST_SERVER", "1")
@@ -171,8 +171,8 @@ func testMainInner(m *testing.M) int {
 
 	// Clear BD_BACKUP_ENABLED / BEADS_BACKUP_ENABLED (legacy alias) so tests
 	// asserting on backup.enabled's auto-detected default aren't overridden by
-	// whatever the invoking shell happens to export for real bd usage
-	// (be-yjp4z). Tests that need a specific value set it explicitly via
+	// whatever the invoking shell happens to export for real bd usage.
+	// Tests that need a specific value set it explicitly via
 	// t.Setenv.
 	origBackupEnabled := os.Getenv("BD_BACKUP_ENABLED")
 	os.Unsetenv("BD_BACKUP_ENABLED")

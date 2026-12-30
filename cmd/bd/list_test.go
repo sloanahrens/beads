@@ -532,7 +532,7 @@ func TestParseTimeFlag(t *testing.T) {
 	}
 }
 
-// TestFormatDependencyInfoWithParent tests that parent-child deps render as "parent: X" (bd-hcxu)
+// TestFormatDependencyInfoWithParent tests that parent-child deps render as "parent: X"
 func TestFormatDependencyInfoWithParent(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -587,7 +587,7 @@ func TestFormatDependencyInfoWithParent(t *testing.T) {
 	}
 }
 
-// TestFormatIssueCompactWithParent tests compact format renders parent correctly (bd-hcxu)
+// TestFormatIssueCompactWithParent tests compact format renders parent correctly
 func TestFormatIssueCompactWithParent(t *testing.T) {
 	t.Parallel()
 	issue := &types.Issue{

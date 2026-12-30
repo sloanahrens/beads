@@ -316,7 +316,7 @@ var blockedCmd = &cobra.Command{
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// Use global jsonOutput set by PersistentPreRun (respects config.yaml + env vars)
-		// Use factory to respect backend configuration (bd-m2jr: SQLite fallback fix)
+		// Use factory to respect backend configuration (SQLite fallback fix)
 		ctx := rootCtx
 		blockedFilter := blockedFilterFromFlags(cmd)
 		blocked, err := store.GetBlockedIssues(ctx, blockedFilter)
@@ -446,7 +446,7 @@ func displayReadyList(issues []*types.Issue, parentEpicMap map[string]string) {
 
 // readyExplainFilter is the filter both --explain routes run, derived from the
 // same builder the listing uses so the set `bd ready --explain` explains cannot
-// drift from the set `bd ready` shows (bd-3fs.3).
+// drift from the set `bd ready` shows.
 //
 // --explain takes no listing flags: it is a whole-graph diagnostic, and the
 // direct route reaches it before the flags are even gathered. The limit is
@@ -743,7 +743,7 @@ func init() {
 	// Metadata filtering (GH#1406)
 	readyCmd.Flags().StringArray("metadata-field", nil, "Filter by metadata field (key=value, repeatable)")
 	readyCmd.Flags().String("has-metadata-key", "", "Filter issues that have this metadata key set")
-	// Defensive row cap (be-x42v): exits 2 on overage, default disabled.
+	// Defensive row cap: exits 2 on overage, default disabled.
 	addMaxRowsFlag(readyCmd)
 	rootCmd.AddCommand(readyCmd)
 	blockedCmd.Flags().String("parent", "", "Filter to descendants of this bead/epic")

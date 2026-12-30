@@ -14,7 +14,7 @@ package main
 //
 // Implements bd-u3t: Phase 2 auto-detection for GH #353
 func isSandboxed() bool {
-	// TODO(bd-u3t): Implement Windows sandbox detection if needed
+	// TODO: Implement Windows sandbox detection if needed
 	// For now, Windows users can manually use --sandbox flag
 	return false
 }

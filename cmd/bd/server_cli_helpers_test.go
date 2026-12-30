@@ -129,14 +129,14 @@ func serverInitArgs(t *testing.T) []string {
 //
 // BEADS_DOLT_AUTO_START=0 is the one that matters: without it bd opens a
 // workspace whose metadata names no server by starting one — detached, so it
-// outlives the test process (be-gnt).
+// outlives the test process.
 func sharedServerEnvExtras() []string {
 	return []string{
 		"BEADS_DOLT_AUTO_START=0",
 		"BEADS_TEST_SERVER=1",
 		"BEADS_NO_DAEMON=1",
 		// These workspaces init their own databases on the one shared test
-		// server; stripping BD_* above also drops the TestMain opt-in (be-d4v).
+		// server; stripping BD_* above also drops the TestMain opt-in.
 		"BD_ALLOW_NEW_DATABASE=1",
 	}
 }
@@ -155,7 +155,7 @@ var autoStartedServerChecks sync.Map
 // Nothing stops it — the start is detached on purpose — and t.TempDir() then
 // deletes the workspace out from under the live process, leaving it reparented
 // to launchd with ~155 MB and a port until the host is rebooted. Eight such
-// servers were found on 2026-10-07 (be-gnt), and the whole point of the
+// servers were found on 2026-10-07, and the whole point of the
 // shared-server wiring in the two helpers is that it cannot happen again.
 //
 // The check reads the pid file of THIS workspace, and stops only the server

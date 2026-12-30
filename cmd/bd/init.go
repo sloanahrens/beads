@@ -646,7 +646,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		prefix = normalizeIssuePrefix(prefix)
 		remoteDivergenceConfirmed := false
 
-		// Cross-boundary safety (bd-q83 / ADR 0002): check remote state
+		// Cross-boundary safety (ADR 0002): check remote state
 		// BEFORE any filesystem side-effects so a refusal exits cleanly.
 		// We only refuse here; bootstrap decisions happen later once
 		// beadsDir is computed. See CheckRemoteSafety in init_safety.go.
@@ -871,7 +871,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 
 			// Create/update .gitignore in .beads directory: full template when
 			// missing, append-only for missing required patterns otherwise —
-			// never a wholesale rewrite, which destroyed local rules (bd-kaaz3)
+			// never a wholesale rewrite, which destroyed local rules
 			if err := doctor.EnsureGitignoreForBeadsDir(beadsDir); err != nil {
 				fmt.Fprintf(os.Stderr, "Warning: failed to create/update .gitignore: %v\n", err)
 				// Non-fatal - continue anyway
@@ -994,7 +994,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		// (refs/dolt/data). This makes bd init and bd bootstrap
 		// interchangeable — both clone from the remote when one exists.
 		//
-		// Cross-boundary safety (bd-q83 / ADR 0002): when the caller
+		// Cross-boundary safety (ADR 0002): when the caller
 		// passes --force or --reinit-local and the remote already has
 		// refs/dolt/data, we must refuse — the new local identity would
 		// orphan-push over the team's history on first write. The
@@ -1130,7 +1130,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		// because metadata.json doesn't exist yet during init. For fresh inits, port 0
 		// forces auto-start to allocate an ephemeral port for THIS project.
 		// The source travels with the port. applyConfigDefaults reads a nonzero
-		// ServerPort with no source as a caller assertion (be-wf9a.1), and none
+		// ServerPort with no source as a caller assertion, and none
 		// of the three resolutions below is one: they are an ambient env var and
 		// two pieces of bd's own bookkeeping. Mislabeling them makes auto-start
 		// refuse to retarget a stale port the user never chose (GH#4052).
@@ -1199,7 +1199,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		}
 
 		// A scratch `bd init` against a server that already serves other
-		// databases leaves a database nobody owns (be-d4v). Creating one there
+		// databases leaves a database nobody owns. Creating one there
 		// needs --allow-new-database or BD_ALLOW_NEW_DATABASE=1. Shared-server
 		// mode hosts one database per project by design, and gateway mode
 		// leaves creation to the hosted server.
@@ -1271,7 +1271,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 			// bootstrap" remedy is circular, and init has not yet written
 			// metadata.json/config.yaml, so without finalization the workspace
 			// is stranded where not even the gate's own unlock commands can
-			// open it (bd-4mpy7).
+			// open it.
 			var gateErr *schema.RemoteMigrateGateError
 			if errors.As(err, &gateErr) {
 				if bootstrappedFromRemote {
@@ -1401,7 +1401,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 		// workspace's own metadata.json.
 		bootstrapProjectID := ""
 
-		// Create or preserve metadata.json for database metadata (bd-zai fix)
+		// Create or preserve metadata.json for database metadata (fix)
 		if useLocalBeads {
 			// First, check if metadata.json already exists
 			existingCfg, err := configfile.Load(beadsDir)
@@ -1475,7 +1475,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 				}
 
 				// Set SQL database name. --database flag takes precedence over prefix-based
-				// naming to avoid cross-rig contamination (bd-u8rda). Only set prefix-based
+				// naming to avoid cross-rig contamination. Only set prefix-based
 				// name if not already configured — overwriting a user-renamed database
 				// creates phantom catalog entries that crash information_schema (GH#2051).
 				if database != "" {
@@ -1728,7 +1728,7 @@ Non-interactive mode (--non-interactive or BD_NON_INTERACTIVE=1):
 			}
 		}
 
-		// Auto-configure contributor routing for fork repos (bd-umbf Child 1).
+		// Auto-configure contributor routing for fork repos (Child 1).
 		// Non-interactive, idempotent; only fires when upstream remote detected
 		// and routing.contributor is not already set.
 		if !contributor && isGitRepo() {
@@ -2434,7 +2434,7 @@ func runInitReinitPreflight(reinitLocal, discardRemote bool, prefix, destroyToke
 }
 
 // checkExistingBeadsData checks for existing database files
-// and returns an error if found (safety guard for bd-emg)
+// and returns an error if found (safety guard)
 //
 // Note: This only blocks when a database already exists (workspace is initialized).
 // Fresh clones without a database are allowed — init will create the database.

@@ -12,7 +12,7 @@ import (
 	"github.com/steveyegge/beads/internal/testutil"
 )
 
-// Template git repository optimization (bd-ktng):
+// Template git repository optimization:
 // Instead of spawning `git init` per test (~20-30ms each, 60+ calls = 1-2s),
 // create a single template repo and copy its .git/ directory for each test.
 // Directory copy is ~100x faster than subprocess spawn + git initialization.

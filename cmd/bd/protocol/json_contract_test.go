@@ -54,7 +54,7 @@ func TestJSONContract_ShowOutputHasRequiredFields(t *testing.T) {
 }
 
 // TestJSONContract_ShowOmitsOptInPayloadsByDefault pins the NEGATIVE half of the
-// count-only contract (be-ijck6q): by default, bd show --json must OMIT the
+// count-only contract: by default, bd show --json must OMIT the
 // "comments" and "dependents" arrays entirely, and each --include-* flag must
 // populate its own array and only its own.
 //
@@ -293,7 +293,7 @@ func TestJSONContract_CloseOutputHasStatus(t *testing.T) {
 }
 
 // TestJSONContract_ReadyOutputHasFullObjects verifies bd ready --json returns
-// full issue objects with dependency counts, not just IDs (beads-clt).
+// full issue objects with dependency counts, not just IDs.
 func TestJSONContract_ReadyOutputHasFullObjects(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
@@ -314,7 +314,7 @@ func TestJSONContract_ReadyOutputHasFullObjects(t *testing.T) {
 }
 
 // TestJSONContract_BlockedOutputHasBlockedBy verifies bd blocked --json returns
-// full issue objects with blocked_by field (beads-clt).
+// full issue objects with blocked_by field.
 func TestJSONContract_BlockedOutputHasBlockedBy(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

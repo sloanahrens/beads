@@ -116,7 +116,7 @@ func TestSetLastTouchedIDAdvancesMtime(t *testing.T) {
 }
 
 // TestAllowLastTouchedFallback_EnvPrecedence covers the env-driven branches
-// of the guard (bd-m00pb). The trailing stdin-TTY branch is exercised by the
+// of the guard. The trailing stdin-TTY branch is exercised by the
 // default-deny case below and end-to-end in last_touched_guard_test.go.
 func TestAllowLastTouchedFallback_EnvPrecedence(t *testing.T) {
 	cases := []struct {

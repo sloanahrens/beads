@@ -12,7 +12,7 @@ import (
 	"github.com/steveyegge/beads/internal/configfile"
 )
 
-// TestBlockedEnvVars tests that BD_BACKEND and BD_DATABASE_BACKEND are blocked (bd-hevyw).
+// TestBlockedEnvVars tests that BD_BACKEND and BD_DATABASE_BACKEND are blocked.
 func TestBlockedEnvVars(t *testing.T) {
 	tests := []struct {
 		name   string

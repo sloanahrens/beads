@@ -215,7 +215,7 @@ Created by: bd init --contributor
 
 	fmt.Printf("%s Auto-routing enabled\n", ui.RenderPass("✓"))
 
-	// Step 4b: Enable multi-repo hydration so routed issues are visible (bd-fix-routing)
+	// Step 4b: Enable multi-repo hydration so routed issues are visible
 	fmt.Printf("\n%s Configuring multi-repo hydration...\n", ui.RenderAccent("▶"))
 
 	// Find config.yaml path
@@ -235,7 +235,7 @@ Created by: bd init --contributor
 	fmt.Printf("%s Hydration enabled for planning repo\n", ui.RenderPass("✓"))
 	fmt.Println("  Issues from planning repo will appear in 'bd list'")
 
-	// If this is a fork, configure sync to pull beads from upstream (bd-bx9)
+	// If this is a fork, configure sync to pull beads from upstream
 	// This ensures `bd dolt pull` gets the latest issues from the source repo,
 	// not from the fork's potentially outdated origin/main
 	if isFork {

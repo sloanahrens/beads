@@ -33,10 +33,10 @@ var cliTemplateCleanup func()
 // from creating testdb_* databases on the production Dolt server.
 // Returns a cleanup function that stops the server and removes the container.
 //
-// Every store this package opens is server-mode (embedded Dolt was removed,
-// be-xu2.2), so there is no opt-out: the container is always started. An inherited
+// Every store this package opens is server-mode (embedded Dolt was removed),
+// so there is no opt-out: the container is always started. An inherited
 // BEADS_TEST_EMBEDDED_DOLT used to suppress this start and fail every
-// store-opening test in require-mode (be-613); scripts/ci/lib/test-env.sh now
+// store-opening test in require-mode; scripts/ci/lib/test-env.sh now
 // scrubs it before any tier runs.
 func startTestDoltServer() func() {
 	if err := testutil.EnsureDoltContainerForTestMain(); err != nil {
@@ -46,7 +46,7 @@ func startTestDoltServer() func() {
 
 	testDoltServerPort = testutil.DoltContainerPortInt()
 
-	// Set up shared database for branch-per-test isolation (bd-xmf).
+	// Set up shared database for branch-per-test isolation.
 	// Instead of CREATE/DROP DATABASE per test, tests branch from this
 	// shared DB, eliminating ~1-2s of overhead per test.
 	testSharedDB = "cmdbd_pkg_shared"
