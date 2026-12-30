@@ -1,7 +1,7 @@
 # Internals
 
 Implementation details that are easy to get wrong. For the overall architecture
-(data model, sync, components) see [ARCHITECTURE.md](../docs/architecture/index.md).
+(parts, data flow, state, build and gate) see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Blocked state (`issues.is_blocked`)
 
