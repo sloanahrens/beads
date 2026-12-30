@@ -136,7 +136,7 @@ type DeleteIssuesParams struct {
 	UpdateTextReferences bool
 
 	// EnforceCascadePolicy selects embedded-parity dependent handling
-	// (issueops.DeleteIssuesInTx). When false — the legacy default kept for the
+	// (issueops.DeleteIssuesInTx). When false — the default kept for the
 	// wisp/mol/gc/purge proxied paths and the single-ID convenience wrappers —
 	// cascade expansion follows params.Cascade alone and Force is ignored. When
 	// true, Cascade/Force choose the behavior:
@@ -157,15 +157,9 @@ type DeleteIssuesResult struct {
 	LabelsCount       int
 	EventsCount       int
 	ReferencesUpdated int
-	// OrphanedIssues is NOT POPULATED BY ANY PATH TODAY, and is kept only
-	// because `bd wisp gc --json` publishes it (always null) and this commit is
-	// not changing that command's wire shape.
-	//
-	// It once described a force-delete policy this layer never implemented: the
-	// two params that were supposed to select that policy were declared,
-	// documented in detail and never read. The policy now lives in
-	// issueops.Deleter, above the use case, and DeleteResult.Orphaned is where
-	// the answer comes out.
+	// OrphanedIssues is NOT POPULATED BY ANY PATH, and is kept only because
+	// `bd wisp gc --json` publishes it (always null). The force-delete policy lives
+	// in issueops.Deleter, above the use case; DeleteResult.Orphaned carries the answer.
 	OrphanedIssues []string
 }
 
@@ -288,7 +282,7 @@ type UpdateSpec struct {
 	SetLabels       *[]string
 	Reparent        *string
 
-	// ExpectedAssignee and ExpectedStatus are the bd-wsqvw compare-and-set
+	// ExpectedAssignee and ExpectedStatus are the compare-and-set
 	// guards (`bd update --if-assignee/--if-status`): when non-nil, the whole
 	// update applies only if the issue's current assignee/status equals the
 	// expected value, else ApplyUpdate refuses with
@@ -559,9 +553,9 @@ func (u *issueUseCaseImpl) validateIssueTypeUpdate(ctx context.Context, updates 
 
 // validateCanonicalIssueUpdates rejects out-of-range values for the canonical
 // scalar columns, and rejects values whose Go type the column cannot carry. An
-// unsupported type used to fall through unvalidated and reach the SQL layer,
-// which coerced it silently -- a title of 7 was stored as "7", and an int64
-// priority or estimate skipped its range check entirely.
+// unsupported type must be rejected here rather than fall through unvalidated
+// to the SQL layer, which coerces it silently -- a title of 7 is stored as "7",
+// and an int64 priority or estimate skips its range check entirely.
 func validateCanonicalIssueUpdates(updates map[string]any) error {
 	if value, ok := updates["title"]; ok {
 		title, isString := value.(string)
@@ -636,9 +630,8 @@ func (u *issueUseCaseImpl) claim(ctx context.Context, id, actor string, useWisp 
 	// The refusal carries the assignee and status the repository read back in
 	// THIS transaction, so a caller reports who won without parsing the
 	// message. The copy lives on the typed error, shared with the twin
-	// (issueops.ClaimIssueInTx) that used to restate it — that is what bd-at6rc
-	// asked for. The sentinel stays matchable through Unwrap, which the proxied
-	// batch exit code keys on.
+	// (issueops.ClaimIssueInTx). The sentinel stays matchable through Unwrap,
+	// which the proxied batch exit code keys on.
 	//
 	// A pool-assigned issue only loses the CAS for a non-assignee reason
 	// (status changed underneath us), so it refuses on the status rather than
@@ -647,8 +640,7 @@ func (u *issueUseCaseImpl) claim(ctx context.Context, id, actor string, useWisp 
 	// issueops.ClaimIssueInTx gives: ClaimConflictError passes its wrapped
 	// refusal through unchanged, so the fragments have to be in the wrapped
 	// error or beads.ParseClaimConflict recovers nothing. This is the
-	// domain-stack twin of that producer and must answer the same three ways
-	// (bd-at6rc).
+	// domain-stack twin of that producer and must answer the same three ways.
 	refusal := fmt.Errorf("%w%s%s", storage.ErrNotClaimable, storage.NotClaimableStatusFragment, row.CurrentStatus)
 	if row.CurrentAssignee != "" && !validation.ActorMatches(row.CurrentAssignee, actor) {
 		switch {
@@ -657,7 +649,7 @@ func (u *issueUseCaseImpl) claim(ctx context.Context, id, actor string, useWisp 
 		case row.CurrentAssigneeIsPool:
 			// refusal already names the status.
 		case row.CurrentStatus == types.StatusOpen:
-			// Never name a release command here (wy-yuclk): copy that names
+			// Never name a release command here: copy that names
 			// one gets pattern-matched by batch agents into an unclaim+claim
 			// steamroller of live claims. bd reclaim is safe to name because
 			// it only recovers claims whose lease has already expired. The
@@ -679,11 +671,8 @@ func (u *issueUseCaseImpl) claim(ctx context.Context, id, actor string, useWisp 
 // ApplyUpdate applies spec's guarded field updates and returns the resulting
 // issue. When ExpectedAssignee is set, the guard compares under
 // validation.ActorMatches, not verbatim ==, so two spellings of the same
-// identity (ga-wzl83) don't false-mismatch — the unit-of-work twin of
-// issueops.CheckExpectedFieldsInTx's SQL-CAS guard; both paths of
-// AuthorizeAssigneeTransferWithPools already made this fix, this was the
-// third, previously-split verbatim-comparison surface (ga-5ksp5, gate review
-// on #5439).
+// identity don't false-mismatch — the unit-of-work twin of
+// issueops.CheckExpectedFieldsInTx's SQL-CAS guard.
 func (u *issueUseCaseImpl) ApplyUpdate(ctx context.Context, id string, spec UpdateSpec, actor string) (*types.Issue, error) {
 	if id == "" {
 		return nil, fmt.Errorf("ApplyUpdate: id must not be empty")
@@ -726,7 +715,7 @@ func (u *issueUseCaseImpl) ApplyUpdate(ctx context.Context, id string, spec Upda
 
 	// Validate the requested field values before anything mutates. The claim
 	// below writes assignee and status, so a spec that pairs Claim with an
-	// invalid field used to leave the issue claimed by an update that never
+	// invalid field would leave the issue claimed by an update that never
 	// applied.
 	if err := validateCanonicalIssueUpdates(spec.Fields); err != nil {
 		return nil, err
@@ -1012,8 +1001,8 @@ func (u *issueUseCaseImpl) create(ctx context.Context, params CreateIssueParams,
 		case dberrors.IsTableNotExist(err):
 			// Older schemas may lack the wisp label table; nothing to inherit.
 		case err != nil:
-			// Swallowing this silently created children missing their
-			// inherited labels (bd-6dnrw.44 P3); the create is transactional,
+			// Swallowing this silently creates children missing their
+			// inherited labels; the create is transactional,
 			// so failing loud is safe.
 			return result, fmt.Errorf("create: read parent labels for inheritance from %s: %w", params.ParentID, err)
 		default:
@@ -1162,7 +1151,7 @@ func (u *issueUseCaseImpl) applyGraph(ctx context.Context, plan GraphPlan, actor
 	// Pass 2 — resolve MetadataRefs now that every node has a minted ID.
 	// Merges the resolved IDs into the issue's existing metadata JSON and
 	// writes the result back via Update. Kept inside applyGraph so the CLI
-	// cannot bypass this step; the proxied caller used to do it post-call.
+	// cannot bypass this step.
 	for _, node := range plan.Nodes {
 		if len(node.MetadataRefs) == 0 {
 			continue
@@ -1513,12 +1502,12 @@ func (u *issueUseCaseImpl) validatePlannedBlockingCycles(
 // early blocking-only preflight or the broader ready-work graph. Per-node dep
 // fetches are cached so each visited node hits the DB at most once.
 //
-// Existing deps are loaded from BOTH dependency tables. The per-edge
-// depRepo.HasCycle probe this walk replaced traversed dependencies ∪
-// wisp_dependencies (and the embedded path's GetDependencyRecords selects the
-// table per node), so a blocking cycle that closes through the other table —
-// e.g. an existing wisp edge reached during a regular graph-apply — must still
-// be detected regardless of which table this graph-apply primarily writes.
+// Existing deps are loaded from BOTH dependency tables, because a per-edge
+// HasCycle probe traverses dependencies ∪ wisp_dependencies (and the embedded
+// path's GetDependencyRecords selects the table per node), so a blocking cycle
+// that closes through the other table — e.g. an existing wisp edge reached
+// during a regular graph-apply — must still be detected regardless of which
+// table this graph-apply primarily writes.
 func (u *issueUseCaseImpl) graphHasPath(
 	ctx context.Context,
 	adj map[string][]string,
@@ -1923,9 +1912,9 @@ func (u *issueUseCaseImpl) UnclaimIfAssignee(ctx context.Context, id, actor, exp
 }
 
 // Heartbeat refreshes the lease on an issue actor holds in_progress. The
-// write touches ONLY the ephemeral leases table (bd-lrgn1), so the caller
+// write touches ONLY the ephemeral leases table, so the caller
 // must run it under uow.RunTxEphemeral's no-Dolt-commit form — a heartbeat
-// mints no Dolt commit and no history in any mode (bd-aq0ql).
+// mints no Dolt commit and no history in any mode.
 func (u *issueUseCaseImpl) Heartbeat(ctx context.Context, id, actor string) error {
 	if id == "" {
 		return fmt.Errorf("Heartbeat: id must not be empty")

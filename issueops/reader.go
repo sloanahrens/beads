@@ -201,8 +201,8 @@ type ListRequest struct {
 	// all six are omitempty, so a projected row marshals identically to a
 	// genuinely textless one, and the row carries types.Issue.IsLitePartial to
 	// tell them apart for an in-process caller. That flag is json:"-", so a
-	// wire consumer distinguishes them by having asked — the same shape the
-	// repo has already argued about twice (ga-clgh/CommentsOmitted, #5550).
+	// wire consumer distinguishes them by having asked — the same shape
+	// as CommentsOmitted.
 	//
 	// UNLIKE SkipLabels and SkipCounts it IS carried onto the ReadyFlag arm,
 	// and onto ReadyRequest.Brief beside it. Those two drop a NUMBER the ready
@@ -470,7 +470,7 @@ type GetRequest struct {
 	// source inside ONE transaction, so their dual-presence window never
 	// commits. This is why the implementations are free to probe the planes in
 	// either order, and why they in fact differ — a documented non-issue
-	// rather than a latent divergence (bd-yby99.22).
+	// rather than a latent divergence.
 	//
 	// TWO CAVEATS ARE WORTH CARRYING, and the second is the load-bearing one.
 	//
@@ -493,7 +493,7 @@ type GetRequest struct {
 	//
 	// So the honest statement is the scoped one — no local write path reaches
 	// dual residency, replication can, and a caller that hits it has a
-	// corrupt store rather than an ordering question (bd-yby99.22).
+	// corrupt store rather than an ordering question.
 	ID string
 	// IncludeDependents and IncludeComments populate the two expensive row
 	// lists. Both default off: the detail view carries counts, and a caller
@@ -601,8 +601,8 @@ type IssuePage struct {
 //     both this role's and BlockingAnnotator's, so those renderings take their
 //     page from here and load the graph beside it.
 //
-//     The other thing `bd list` used to do here was the per-page blocking
-//     decoration, which is issueops.BlockingAnnotator's on both routes now —
+//     Per-page blocking
+//     decoration is issueops.BlockingAnnotator's on both routes —
 //     its own role, because it is a DERIVED annotation over ids a page already
 //     chose rather than a page.
 //
@@ -647,10 +647,9 @@ type IssuePage struct {
 // among the 59, since its listing and --claim are handed the filter itself and
 // the blocked-issue views in those files name one directly, so it is guarded by
 // the builder and the golden files and not by the linter;
-// cmd/bd/list_show_filter_modes.go is among them too and STAYS there — the
-// count did not drop with this flip, because that file is where `bd list`'s
-// two filter-consuming modes and `bd show --current` live and all three still
-// need to name the type;
+// cmd/bd/list_show_filter_modes.go is among them too, because that file is
+// where `bd list`'s two filter-consuming modes and `bd show --current` live
+// and all three still need to name the type;
 // GET /healthz and GET /v0/beads/context are not issue queries and are on no
 // role; `bd ready`'s direct route and `bd list`'s hierarchical tree run
 // epilogues of their own; and none of this is a merge gate — the rules run in
@@ -685,8 +684,8 @@ type Reader interface {
 	// GetManyResult) rather than being ErrNotFound for the whole call, because
 	// one stale id in a list must not hide every other answer.
 	//
-	// IT EXISTS FOR ONE REASON: `bd show --json` over hundreds of ids used to
-	// run Get's query set per id — about 10 statements each — and under load
+	// IT EXISTS FOR ONE REASON: `bd show --json` over hundreds of ids
+	// runs Get's query set per id — about 10 statements each — and under load
 	// that is tens of milliseconds an id. What this contract PROMISES is the
 	// answer, and the answer must not depend on how the list was read. What
 	// the store-backed implementation also owes the command is the COST, and

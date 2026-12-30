@@ -14,11 +14,11 @@ import "github.com/steveyegge/beads/beadserrors"
 // refusal without knowing a second package exists, which is the courtesy
 // issueops.ErrUnsupported's doc extends for the same reason.
 //
-// The alias points at beadserrors rather than at issueops, where this value
-// used to be declared. Reaching through the issue package said the memory plane
+// The alias points at beadserrors rather than at issueops: reaching through the
+// issue package would say the memory plane
 // is downstream of the issue plane — it is not, they are siblings over one
-// config table — and the import dragged internal/types along to say it. This
-// leaf's whole dependency set is now beadserrors and context.
+// config table — and drag internal/types along to say it. This
+// leaf's whole dependency set is beadserrors and context.
 var ErrValidation = beadserrors.ErrValidation
 
 // THERE IS DELIBERATELY NO ErrNotFound ON THIS ROLE.

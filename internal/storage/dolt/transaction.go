@@ -204,7 +204,7 @@ func (s *DoltStore) runDoltTransaction(ctx context.Context, commitMsg string, fn
 	journalEnabled := s.eventsJournalEnabled.Load()
 	ignoredTx := regularTx
 	if !journalEnabled {
-		// NOTE (GH#3140 metrics skew): the pool-wait bracket above measures only
+		// NOTE (metrics skew): the pool-wait bracket above measures only
 		// the FIRST acquisition (the regular conn). A borrow inside
 		// beginIgnoredTxOnBranch that has to wait increments the pool's global
 		// WaitCount, which the NEXT transaction's delta then misattributes. Rare
@@ -287,7 +287,7 @@ const ignoredTxBorrowTimeout = 250 * time.Millisecond
 
 // beginIgnoredTxOnBranch starts the ignored-tables transaction, checked out to
 // the regular transaction's branch. It borrows a second warm connection from the
-// main pool when one is safely available — the hosted-gateway churn fix: once the
+// main pool when one is safely available: once the
 // pool is warm this costs zero new MySQL handshakes and zero Dolt session-setup
 // round-trips per write. It falls back to a dedicated single-connection pool when
 // borrowing could deadlock (MaxOpenConns==1, the documented case that every
@@ -306,7 +306,7 @@ func (s *DoltStore) beginIgnoredTxOnBranch(ctx context.Context, branch string) (
 			return func() { _ = conn.Close() }, tx, nil
 		}
 		// A stale pooled connection or a session on another branch: a fresh
-		// dial always worked before, so discard this one (its session state is
+		// dial always works, so discard this one (its session state is
 		// untouched) and fall through to the fallback.
 		_ = conn.Close()
 	}
@@ -342,7 +342,7 @@ func (s *DoltStore) beginIgnoredTxOnBranch(ctx context.Context, branch string) (
 func (s *DoltStore) borrowConnForIgnoredTx(ctx context.Context) *sql.Conn {
 	st := s.db.Stats()
 	// MaxOpenConns==1: the caller already pinned the pool's only connection for
-	// the regular tx, so a borrow would deadlock. Preserve today's behavior.
+	// the regular tx, so a borrow would deadlock.
 	if st.MaxOpenConnections == 1 {
 		return nil
 	}
@@ -379,7 +379,7 @@ func (s *DoltStore) borrowConnForIgnoredTx(ctx context.Context) *sql.Conn {
 // Instead of an unconditional checkout it verifies the session is already on
 // the requested branch — the overwhelmingly common case — and sends the
 // caller to the fresh-dial fallback otherwise. Same round-trip count as the
-// checkout it replaces (one statement), so the borrow fast path stays free.
+// one-statement checkout, so the borrow fast path stays free.
 func beginBorrowedTx(ctx context.Context, conn *sql.Conn, branch string) (*sql.Tx, error) {
 	var active string
 	if err := conn.QueryRowContext(ctx, "SELECT active_branch()").Scan(&active); err != nil {
@@ -564,15 +564,9 @@ func (t *doltTransaction) SearchIssueIDs(ctx context.Context, query string, filt
 // hydration all come from the SHARED implementation the store-level searches
 // use (sqlbuild.BuildIssueFilterClauses, sqlbuild.OrderBy,
 // issueops.EffectiveSearchLimit/EnforceMaxRowsCap,
-// issueops.GetLabelsForIssuesFromTableInTx). This used to be a second,
-// hand-rolled filter builder, and that was the whole defect: a field the second
-// builder did not implement was not refused, it was IGNORED, and the caller got
-// plausible wrong rows with no error (ga-v1nuj — Statuses, ExcludeLabels,
-// LabelPattern, LabelRegex, IsBlocked, StartedAfter/StartedBefore,
-// SortBy/SortDesc, MaxRows and the AfterID/AfterCreatedAt keyset cursor were all
-// accepted and dropped; labels were never hydrated at all). A new filter field
-// now reaches this path for free, which is the point of not having a second
-// builder.
+// issueops.GetLabelsForIssuesFromTableInTx). A second, hand-rolled filter
+// builder must not come back: a field it did not implement would be IGNORED,
+// not refused, and the caller would get plausible wrong rows with no error.
 //
 // What still differs from the store-level search, deliberately and visibly:
 //
@@ -596,7 +590,7 @@ func (t *doltTransaction) SearchIssues(ctx context.Context, query string, filter
 	if filter.Ephemeral != nil && *filter.Ephemeral {
 		tables = issueops.WispsFilterTables
 	}
-	// If searching by IDs that are all ephemeral, use wisps table (bd-w2w)
+	// If searching by IDs that are all ephemeral, use wisps table
 	if len(filter.IDs) > 0 && allEphemeral(filter.IDs) {
 		tables = issueops.WispsFilterTables
 	}
@@ -692,8 +686,8 @@ func (t *doltTransaction) SearchIssues(ctx context.Context, query string, filter
 
 // hydrateSearchLabels populates Issue.Labels from the tier the search ran
 // against, using the same bulk read issueops.searchInTx uses. SkipLabels is the
-// caller's opt-out; without this the transaction answered every search with
-// unlabeled issues while the store-level search labeled them (ga-v1nuj).
+// caller's opt-out; without this the transaction would answer every search
+// with unlabeled issues while the store-level search labels them.
 func (t *doltTransaction) hydrateSearchLabels(ctx context.Context, tables issueops.FilterTables, filter types.IssueFilter, issues []*types.Issue) error {
 	if filter.SkipLabels || len(issues) == 0 {
 		return nil
@@ -999,7 +993,7 @@ func (t *doltTransaction) readDepTargetForPrecheck(ctx context.Context, sourceID
 // The set is types.IsSchedulingEdge's, by call and not by restatement: an
 // inline copy that missed a fifth scheduling type would fall through to
 // "not a scheduling edge" and skip this gate entirely, which is silence rather
-// than a failure — the whole reason that predicate was consolidated (ga-2ltro.10).
+// than a failure — the whole reason that predicate is consolidated.
 func (t *doltTransaction) checkCrossTierSchedulingCycle(ctx context.Context, dep *types.Dependency) error {
 	if !types.IsSchedulingEdge(dep.Type) {
 		return nil
@@ -1016,9 +1010,8 @@ func (t *doltTransaction) checkCrossTierSchedulingCycle(ctx context.Context, dep
 
 // CycleThroughEdges reports a scheduling cycle through one of the new edges.
 // The graph merges the regular tx's dependencies with the ignored tx's
-// wisp_dependencies, so uncommitted writes on both sides are gated — the
-// previous DetectCycles ran only on the regular tx and let bulk wisp edges
-// commit scheduling cycles (bd-578h9.9).
+// wisp_dependencies, so uncommitted writes on both sides are gated; a check
+// on the regular tx alone would let bulk wisp edges commit scheduling cycles.
 func (t *doltTransaction) CycleThroughEdges(ctx context.Context, edges [][2]string) (string, error) {
 	graph := make(map[string][]string)
 	if err := issueops.AppendSchedulingGraphInTx(ctx, t.txFor("dependencies"), []string{"dependencies"}, graph); err != nil {
@@ -1324,7 +1317,7 @@ func (t *doltTransaction) AddComment(ctx context.Context, issueID, actor, commen
 }
 
 // GetIssueCommentsPage returns one keyset page of an issue's comments within the
-// transaction. Like the OLD GetIssueComments/GetDependencyRecords tx methods, it
+// transaction. It
 // pre-resolves wispness on the ignored session and hands the InTx read the
 // handle that owns issueID's tier, so a comment written on either tier earlier in
 // THIS uncommitted transaction is visible (durable rows live on regularTx, wisp
@@ -1343,7 +1336,7 @@ func (t *doltTransaction) GetIssueCommentsPage(ctx context.Context, issueID stri
 // uncommitted DURABLE issues plus all COMMITTED issues and wisps, but NOT wisps
 // created in this same uncommitted transaction (those live on the separate
 // ignored session). This matches doltTransaction.SearchIssues, which is likewise
-// durable-tier for the tx's own writes. Note the pre-existing count-vs-search
+// durable-tier for the tx's own writes. Note the count-vs-search
 // asymmetry: CountIssuesByGroupInTx merges committed wisps into the buckets while
 // SearchIssues reads the issues table only, so the two need not agree when
 // committed wisps exist. The embedded backend has no session split and sees

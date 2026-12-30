@@ -32,17 +32,16 @@
 // types into a plane that has none. The sentinel is ALIASED rather than
 // redeclared — see errors.go.
 //
-// It aliases through beadserrors rather than through issueops, which is where
-// that value used to live. Reaching into the issue package for it worked and
-// kept errors.Is identity, but it put issueops in this leaf's dependency graph
+// It aliases through beadserrors rather than through issueops: reaching into the
+// issue package would put issueops in this leaf's dependency graph
 // and internal/types behind it — a claim that the memory plane sits downstream
-// of the issue plane, when the two are siblings over one config table. The
-// shared vocabulary moved down instead. beadserrors imports stdlib only, and a
+// of the issue plane, when the two are siblings over one config table.
+// beadserrors imports stdlib only, and a
 // depguard rule keeps it that way.
 //
 // THERE IS NO PAGE HERE. Memories are a keyed namespace a workspace holds tens
 // of, exactly like settings, so List answers with a map: no order, no limit, no
-// cursor. A front door that prints them sorts the keys, and both do today. If
+// cursor. A front door that prints them sorts the keys, and both do. If
 // this plane ever grows to thousands of rows, a paged reader is a new role
 // conversation and not a retrofit of this one.
 package memoryops

@@ -53,7 +53,7 @@ func expectedAcceptanceMismatch(id, stored string, expected *string) error {
 // CheckExpectedFieldsInTx reads the current assignee and status for id and
 // returns ErrAssigneeMismatch/ErrStatusMismatch (wrapped with actual vs
 // expected) when a non-nil guard differs — the semantic-field compare-and-swap
-// behind `bd update --if-assignee/--if-status` (bd-wsqvw). A non-nil pointer to
+// behind `bd update --if-assignee/--if-status`. A non-nil pointer to
 // "" is a real guard meaning "expected unassigned"; nil disables that check.
 // Routes to the issues or wisps table. Returns ErrNotFound when the row is
 // absent.
@@ -66,10 +66,8 @@ func expectedAcceptanceMismatch(id, stored string, expected *string) error {
 // Together they close the read-then-write window.
 //
 // The assignee guard compares under actorMatches, not verbatim ==, so two
-// spellings of the same identity (ga-wzl83) don't false-mismatch — the same
-// fix already shipped for UnclaimIssueInTx's SQL-CAS predicate and
-// AuthorizeAssigneeTransferWithPools; this was the third, previously-split
-// verbatim-comparison surface (ga-5ksp5, gate review on #5439).
+// spellings of the same identity don't false-mismatch — the same rule as
+// UnclaimIssueInTx's SQL-CAS predicate and AuthorizeAssigneeTransferWithPools.
 //
 //nolint:gosec // G201: table name comes from WispTableRouting (hardcoded constants)
 func CheckExpectedFieldsInTx(ctx context.Context, tx DBTX, id string, expectedAssignee, expectedStatus *string) error {

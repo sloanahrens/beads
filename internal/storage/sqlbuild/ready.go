@@ -97,7 +97,7 @@ func BuildReadyWorkWhere(filter types.WorkFilter, tables FilterTables, in ReadyW
 	case filter.Status != "":
 		// Singular StatusOpen is the `bd ready` pin and means the ready-
 		// eligible set: built-in open plus category-active custom statuses,
-		// matching the ready_issues view since migration 0025 (GH#5831).
+		// matching the ready_issues view.
 		// Any other singular status stays exact.
 		if filter.Status == types.StatusOpen {
 			statusClause = "(status = ? OR status IN (SELECT name FROM custom_statuses WHERE category = 'active'))"
@@ -169,9 +169,9 @@ func BuildReadyWorkWhere(filter types.WorkFilter, tables FilterTables, in ReadyW
 		}
 	}
 	// LabelsAny is an OR-set: an issue qualifies if it carries AT LEAST ONE of
-	// the labels. Previously this clause was absent entirely, so --label-any was
+	// the labels. Without this clause --label-any would be
 	// silently dropped on the ready/claim path (with or without --parent) — a
-	// worker believed it was fenced when it was not. It AND-combines with Labels
+	// worker could believe it was fenced when it was not. It AND-combines with Labels
 	// (the flag help promises "Can combine with --label").
 	if len(filter.LabelsAny) > 0 {
 		placeholders := make([]string, len(filter.LabelsAny))
@@ -199,7 +199,7 @@ func BuildReadyWorkWhere(filter types.WorkFilter, tables FilterTables, in ReadyW
 	}
 
 	// Parent filtering: return all transitive descendants of parentID.
-	// GH#3396: a one-hop subquery silently dropped grandchildren despite the
+	// A one-hop subquery would silently drop grandchildren despite the
 	// help text and WorkFilter.ParentID godoc both promising recursion.
 	if filter.ParentID != nil {
 		parentID := *filter.ParentID

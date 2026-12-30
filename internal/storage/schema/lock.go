@@ -232,9 +232,9 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 	// Steady-state fast path. In the overwhelmingly common case the database
 	// is already at this binary's schema and the whole locked pass is a probe
 	// that finds nothing to do — but running that probe under the
-	// database-scoped GET_LOCK serialized every bd invocation on a shared Dolt
-	// server behind every other one (96.7% lock saturation on an 18-seat rig;
-	// see alreadyConverged). Answer the same question first, without the lock,
+	// database-scoped GET_LOCK serializes every bd invocation on a shared Dolt
+	// server behind every other one (see alreadyConverged). Answer the same
+	// question first, without the lock,
 	// and take the lock only on the path that can actually migrate.
 	//
 	// Skipped when the caller carries fresh-bootstrap heal authority: that
@@ -252,7 +252,7 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 			// Advisory only: the probe fails closed onto the locked path
 			// below, so this is never fatal. But a silently discarded error is
 			// a fast path that has quietly stopped firing — the exact failure
-			// mode that leaves the GET_LOCK saturation this exists to remove
+			// mode that leaves the GET_LOCK saturation
 			// looking like a mystery. Say so where BD_DEBUG/-v can see it.
 			debug.Logf("schema: convergence fast path unavailable for %q, taking the migration lock: %v\n",
 				databaseName, convergedErr)
@@ -309,7 +309,7 @@ func migrateUpWithLock(ctx context.Context, conn *sql.Conn, databaseName string,
 	if err != nil && o.freshBootstrapHeal != nil && errors.As(err, &dirtyErr) {
 		// Authorization is checked after the dirty guard fires and while the
 		// database-scoped migration lock is still held. A mismatch, missing
-		// ancestor, probe error, or previously consumed capability returns the
+		// ancestor, probe error, or already consumed capability returns the
 		// original DirtyTablesError without attempting a destructive reset.
 		if !o.freshBootstrapHeal.capability.consumeIfCurrentIncarnation(
 			ctx, conn, databaseName, o.freshBootstrapHeal.endpoint,

@@ -11,9 +11,9 @@ import (
 )
 
 // This file is the insert-time half of the content-derived aux-row ids
-// (bd-ri8bd, Protocol v0.1 C-OQ3). The rekey backfill in
-// internal/storage/schema converged the rows that existed when it shipped;
-// every new events/comments/compaction_snapshots row now mints the same
+// (Protocol v0.1 C-OQ3). The rekey backfill in
+// internal/storage/schema converged the existing rows;
+// every new events/comments/compaction_snapshots row mints the same
 // deterministic id at insert, so logically identical rows created
 // independently on two replicas land on the same primary key and converge
 // under merge-free (newest-wins) replication exactly as they do under the
@@ -49,8 +49,8 @@ func ParseAuxTime(s string) (time.Time, error) {
 
 // AuxEvent is one events-plane row (events or wisp_events) in the frozen
 // digest column order. OldValue/NewValue/Comment distinguish NULL from the
-// empty string — the digest does too, so sites must pass exactly what they
-// previously stored.
+// empty string — the digest does too, so sites must pass exactly what is
+// stored.
 type AuxEvent struct {
 	IssueID   string
 	EventType types.EventType
@@ -66,9 +66,8 @@ func str(s string) sql.NullString {
 }
 
 // firstFreeDerivedID returns the deterministic id for the lowest ordinal not
-// already held by a same-content row. taken may include legacy random ids
-// (rows minted before the derivation shipped, converged later by the rekey
-// pass); those never collide with derived candidates, so the loop terminates
+// already held by a same-content row. taken may include legacy random ids;
+// those never collide with derived candidates, so the loop terminates
 // within len(taken)+1 probes.
 func firstFreeDerivedID(table, digest string, taken map[string]bool) string {
 	for ordinal := 0; ; ordinal++ {
@@ -90,9 +89,9 @@ func firstFreeDerivedID(table, digest string, taken map[string]bool) string {
 // under both current topologies (the shared sql-server and the single-process
 // embedded store). Two truly concurrent same-content transactions on one
 // replica could pick the same free ordinal; the loser fails on the duplicate
-// key rather than silently minting a colliding id, matching the pre-existing
-// behavior of any duplicate primary-key insert. A future multi-writer
-// embedding must revisit this (per the wyvern C-OQ3 review): the
+// key rather than silently minting a colliding id, matching the behavior of
+// any duplicate primary-key insert. A future multi-writer
+// embedding must revisit this: the
 // cross-replica collapse is by design, a within-replica collision is not.
 //
 //nolint:gosec // G201: table is a hardcoded routing constant at every call site.
@@ -113,8 +112,7 @@ func InsertDerivedEventReturningID(ctx context.Context, tx DBTX, table string, e
 	}
 	if table == "wisp_events" {
 		// wisp_events value columns DEFAULT '' (0021) where events defaults
-		// them NULL; the pre-derivation mint sites omitted unset columns and
-		// stored the default. Keep storing "" so the row — and its digest —
+		// them NULL. Keep storing "" so the row — and its digest —
 		// matches legacy wisp rows and the rekey pass's re-derivation.
 		for _, p := range []*sql.NullString{&e.OldValue, &e.NewValue, &e.Comment} {
 			if !p.Valid {
@@ -167,7 +165,7 @@ func InsertDerivedEventReturningID(ctx context.Context, tx DBTX, table string, e
 // issue's newest existing comment when that comment is at or after `now`.
 //
 // Why: comments read back in (created_at ASC, id ASC) order, created_at holds
-// whole seconds, and since bd-ri8bd a comment's id is a content digest rather
+// whole seconds, and a comment's id is a content digest rather
 // than a time-ordered UUIDv7. Two comments added to one issue inside the same
 // wall-clock second therefore tie on the primary sort key and then order by
 // hash — arbitrarily with respect to the order they were written. Keeping
@@ -206,8 +204,8 @@ func NextLiveCommentTime(ctx context.Context, tx DBTX, table, issueID string, no
 
 // InsertDerivedComment inserts a comment under its content-derived id, or
 // collapses onto an existing identical comment: a same-content row already in
-// table (any id — it may predate the derivation) is the same logical comment,
-// and the import path has always existence-checked exactly this column set
+// table (any id) is the same logical comment,
+// and the import path existence-checks exactly this column set
 // (issue_id, author, text, created_at) rather than insert a duplicate. It
 // returns the surviving row's id and whether it already existed.
 //

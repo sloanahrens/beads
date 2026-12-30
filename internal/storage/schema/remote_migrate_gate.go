@@ -35,29 +35,28 @@ func SetForceAllowRemoteMigrate(v bool) { forceAllowRemoteMigrate = v }
 // RemoteMigrateGateError is returned when bd is about to auto-apply pending
 // schema migrations to an existing database that has a remote configured.
 //
-// gastownhall/beads#4259: bd auto-runs pending migrations the first time a new
+// bd auto-runs pending migrations the first time a new
 // binary opens an existing database. If two clones that sync through a shared
 // remote each upgrade independently, both migrate in place and the schema forks
 // — `bd dolt pull` then fails to merge with no bd-level recovery. The supported
 // flow is "only ONE machine migrates the database; every other client adopts the
 // migrated database from the remote". This gate refuses the silent in-place
 // migration and makes the operator choose migrate vs. adopt. It applies to both
-// server mode and embedded mode (the mode the original report was filed against).
+// server mode and embedded mode.
 type RemoteMigrateGateError struct {
 	CurrentVersion int
 	LatestVersion  int
 	Pending        int
 	// UnrecognizedEnv carries a BD_ALLOW_REMOTE_MIGRATE value that was set but
 	// not understood (only boolean values unlock, e.g. "1"/"true"), so a
-	// typo'd escape hatch fails with a hint instead of silently staying locked
-	// (bd-6dnrw.34).
+	// typo'd escape hatch fails with a hint instead of silently staying locked.
 	UnrecognizedEnv string
 
 	// Decision records why the smart gate (#4516) stopped, when it is enabled.
 	// Empty is the default blunt #4515 stop (also used for the smart gate's
 	// "undetermined"/"below-floor" fallbacks); the messaging below is then
-	// byte-identical to #4515. "adopt", "adopt-ff", and "fork-skew" tailor
-	// the guidance. "adopt-ff" (mybd-ae1i piece 2) is a strict refinement of
+	// the blunt stop's. "adopt", "adopt-ff", and "fork-skew" tailor
+	// the guidance. "adopt-ff" is a strict refinement of
 	// "adopt": the remote is ahead with no skew AND this clone's local
 	// history is a strict ancestor of the remote's with a clean working set,
 	// so adopting is provably loss-free (unlike a plain "adopt").
@@ -67,9 +66,9 @@ type RemoteMigrateGateError struct {
 	SkewVersions []int
 
 	// FallbackReason names why the smart gate (#4516) could not do better than
-	// this blunt stop, when Decision is empty (gastownhall/beads#4551
-	// follow-up: every fallback path used to produce the byte-identical #4515
-	// block with no way to tell them apart). See the fallbackReason* constants
+	// this blunt stop, when Decision is empty, so fallback paths do not all
+	// produce the same block with no way to tell them apart. See the
+	// fallbackReason* constants
 	// for the recognized values. Always empty when Decision is "adopt",
 	// "adopt-ff", or "fork-skew" — those stops already explain themselves.
 	FallbackReason string
@@ -84,16 +83,15 @@ type RemoteMigrateGateError struct {
 
 const (
 	gateDecisionAdopt = "adopt"
-	// gateDecisionAdoptFastForward (mybd-ae1i piece 2): a strict refinement of
+	// gateDecisionAdoptFastForward: a strict refinement of
 	// gateDecisionAdopt. Set only when the smart router additionally proved
 	// local HEAD a strict ancestor of the cached remote ref with a clean
 	// working set — adopting is loss-free, unlike a plain adopt.
 	gateDecisionAdoptFastForward = "adopt-ff"
 	gateDecisionForkSkew         = "fork-skew"
-	// gateDecisionServerNoRemote (be-9yi): a non-embedded (server-mode) store
+	// gateDecisionServerNoRemote: a non-embedded (server-mode) store
 	// with pending migrations and NO configured Dolt remote at all. The blunt
-	// #4515 gate historically only fired when a remote was configured, on the
-	// theory that no remote means no cross-clone fork risk. That theory does
+	// gate's "no remote means no fork risk" exemption does
 	// not hold for a server-mode database: a dolt sql-server can be shared by
 	// several bd clients (or a whole town of agents, as with Gas Town's `hq`)
 	// with no Dolt remote in sight, and a newer/fork-built binary auto-
@@ -177,7 +175,7 @@ func (e *RemoteMigrateGateError) UserMessage() string {
 
 // fallbackReasonNote returns the self-explaining line naming why the smart
 // gate (#4516) fell back to this blunt stop instead of resolving or
-// tailoring it (gastownhall/beads#4551 follow-up). Empty when FallbackReason
+// tailoring it. Empty when FallbackReason
 // is unset — the smart-tailored adopt and fork-skew stops never set it and
 // already explain themselves in userBody.
 func (e *RemoteMigrateGateError) fallbackReasonNote() string {
@@ -197,8 +195,7 @@ func (e *RemoteMigrateGateError) fallbackReasonNote() string {
 	return "\n  Smart gate (#4516): " + why + ".\n"
 }
 
-// userBody returns the decision-specific guidance block. The default (blunt
-// #4515) body is byte-identical to before the smart gate existed.
+// userBody returns the decision-specific guidance block.
 func (e *RemoteMigrateGateError) userBody() string {
 	switch e.Decision {
 	case gateDecisionAdopt:
@@ -402,7 +399,7 @@ func CheckRemoteMigrateGate(ctx context.Context, db DBConn) error {
 // later, during the post-open sync (GH#2315). Because this gate runs before that
 // sync, the SQL-only check would see no remote on the first write open after an
 // upgrade and silently migrate the shared database in place — exactly the
-// cross-clone fork #4259 is meant to prevent. extraHasRemote (a probe of the
+// cross-clone fork this gate is meant to prevent. extraHasRemote (a probe of the
 // persisted CLI remotes) closes that window.
 //
 // extraHasRemote is only invoked when the database has a pending migration AND the
@@ -422,7 +419,7 @@ func CheckRemoteMigrateGateForRemoteWithRemoteCheck(ctx context.Context, db DBCo
 
 // CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt is
 // CheckRemoteMigrateGateForRemoteWithRemoteCheck plus the injected
-// fast-forward ancestry callbacks (mybd-ae1i piece 2): when the remote is ahead
+// fast-forward ancestry callbacks: when the remote is ahead
 // with no skew, adopt lets the smart router check whether this clone can adopt
 // losslessly (smartAdoptFastForward) instead of only ever directing a
 // destructive re-clone. adopt may be nil; the router then behaves exactly as
@@ -435,7 +432,7 @@ func CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt(ctx context.Context,
 
 // CheckRemoteMigrateGateForServer is CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt
 // but for a non-embedded (server-mode) store: pending migrations are gated
-// even when the database has NO configured Dolt remote at all (be-9yi).
+// even when the database has NO configured Dolt remote at all.
 //
 // A dolt sql-server can be shared by several bd clients — or, in Gas Town's
 // case, a whole town of agents connecting to a single `hq` server — with no
@@ -444,9 +441,7 @@ func CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt(ctx context.Context,
 // which does not hold for a live server: a fork-built or newer binary
 // auto-migrating it out from under every other connected client is exactly as
 // destructive as forking a remote-backed clone, it just breaks concurrent
-// callers instead of `bd dolt pull` (the 2026-09-09 incident that migrated
-// the town's hq database v53->v58 mid-test-run had no remote configured at
-// all). Server mode must call this instead of
+// callers instead of `bd dolt pull`. Server mode must call this instead of
 // CheckRemoteMigrateGateForRemoteWithRemoteCheckAndAdopt.
 func CheckRemoteMigrateGateForServer(ctx context.Context, db DBConn, remoteName string, extraHasRemote func() bool, adopt *FastForwardAdopter) error {
 	return checkRemoteMigrateGate(ctx, db, remoteName, extraHasRemote, adopt, true)
@@ -454,8 +449,8 @@ func CheckRemoteMigrateGateForServer(ctx context.Context, db DBConn, remoteName 
 
 // checkRemoteMigrateGate implements every CheckRemoteMigrateGate* variant.
 // nonEmbedded, when true, disables the "no remote configured" exemption: a
-// non-embedded (server-mode) store is gated even without a remote (be-9yi;
-// see CheckRemoteMigrateGateForServer). It is false for every embedded-mode
+// non-embedded (server-mode) store is gated even without a remote
+// (see CheckRemoteMigrateGateForServer). It is false for every embedded-mode
 // and generic entry point above, which are unaffected by this change.
 func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, extraHasRemote func() bool, adopt *FastForwardAdopter, nonEmbedded bool) error {
 	// CurrentVersion treats a missing schema_migrations table as version 0, so a
@@ -481,8 +476,8 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 		return fmt.Errorf("remote-migrate gate: read remotes: %w", err)
 	}
 	// dolt_remotes can read empty even when a remote is configured: a freshly
-	// (auto-)started server has not yet synced CLI remotes from .dolt/config
-	// (GH#2315). Consult the caller's on-disk probe before allowing migration.
+	// (auto-)started server has not yet synced CLI remotes from .dolt/config.
+	// Consult the caller's on-disk probe before allowing migration.
 	if !hasRemote && extraHasRemote != nil {
 		hasRemote = extraHasRemote()
 	}
@@ -505,7 +500,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 
 	// Escape hatch — consulted only once the gate would actually fire, so an
 	// operator who exports it in a shell profile is not warned on every store
-	// open with nothing pending or no remote (bd-6dnrw.34). Any boolean true
+	// open with nothing pending or no remote. Any boolean true
 	// ("1", "true", "TRUE", ...) unlocks; a set-but-unparseable value is
 	// surfaced in the gate error instead of silently staying locked.
 	unrecognizedEnv := ""
@@ -524,7 +519,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 
 	latest := LatestVersion()
 
-	// nonEmbedded with no remote at all (be-9yi): there is no remote-tracking
+	// nonEmbedded with no remote at all: there is no remote-tracking
 	// ref for the smart gate to compare against and no remote to `bd
 	// bootstrap` adopt from, so skip smart-gate routing entirely and give the
 	// operator the accurate server-mode message instead of the misleading
@@ -550,9 +545,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 	// fallbackReason/unrecognizedSmartGateEnv record WHY, for the blunt block
 	// below: an operator hitting it otherwise cannot tell "couldn't read the
 	// remote's cached state" apart from "below the convergence floor" apart
-	// from "opted out" apart from "unparseable BD_SMART_GATE value" — every
-	// path used to produce the byte-identical #4515 text (gastownhall/beads#4551
-	// follow-up).
+	// from "opted out" apart from "unparseable BD_SMART_GATE value".
 	fallbackReason := ""
 	unrecognizedSmartGateEnv := ""
 	if SmartGateEnabled() {
@@ -570,7 +563,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 				Decision:        gateDecisionAdopt,
 			}
 		case smartAdoptFastForward:
-			// mybd-ae1i piece 3 (+ follow-up fix): turn a detected
+			// turn a detected
 			// smartAdoptFastForward verdict into action, but ONLY when the
 			// fast-forward would land exactly at this binary's latest
 			// migration (atLatest). Landing short of latest would leave
@@ -578,7 +571,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 			// right after, with no gate re-evaluation — reintroducing the
 			// #4259 fork risk this gate exists to prevent. Landing past
 			// latest would mean a newer binary already migrated the remote
-			// further than this one understands (#4135/#4137 class).
+			// further than this one understands.
 			if atLatest && canAutoFastForward(adopt) {
 				// attemptFastForward re-verifies the ancestry/clean/
 				// remoteMax-at-latest preconditions in this SAME db session
@@ -590,7 +583,7 @@ func checkRemoteMigrateGate(ctx context.Context, db DBConn, remoteName string, e
 				}
 				// A re-check miss or the merge itself refused (a dirty
 				// working set raced in, non-fast-forward, concurrent
-				// writer): the loss-free guarantee no longer holds
+				// writer): the loss-free guarantee does not hold
 				// confidently — degrade to the plain destructive adopt,
 				// never adopt-ff.
 				return &RemoteMigrateGateError{

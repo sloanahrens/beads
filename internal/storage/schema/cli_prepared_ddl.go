@@ -11,19 +11,17 @@ import (
 // A migration that relies on one therefore never reaches the fresh-schema
 // bundle, and the bundle drifts from the runtime committed schema.
 //
-// Two instances shipped before anyone noticed — 0060 (gastownhall/beads#5903)
-// and 0065 (this file's change) — six days apart in authorship, both found by
-// accident. TestBundleMigrationsWithPreparedALTERAreOverriddenOrJustified
-// turns "found by accident" into "cannot be added without a decision":
+// TestBundleMigrationsWithPreparedALTERAreOverriddenOrJustified
+// ensures a prepared ALTER cannot be added without a decision:
 // preparedALTERTableStatements below reads the substituted bundle text, and
 // every main-plane migration that still carries a PREPARE'd ALTER there must
 // appear in preparedALTERSafeOnFreshBundle with a written reason.
 //
 // It deliberately needs no Dolt binary. The parity oracle
 // (TestCLIBundleMatchesRuntimeCommittedSchema) is the semantic check for the
-// same drift, but it went blind twice at once: it excludes wisp_ tables by
-// name, and a CI drift to Dolt 2.3.x — which fixed #11345 — made the bundle
-// match anyway. A string assertion over generated SQL survives both.
+// same drift, but it excludes wisp_ tables by name, and a Dolt 2.3.x CLI —
+// which executes prepared DDL — makes the bundle match anyway. A string
+// assertion over generated SQL survives both.
 //
 // SCOPE IS ALTER TABLE, and it is deliberately a superset of what actually
 // breaks. Probed on dolt 2.1.8 with a direct ALTER in the same script as a
@@ -136,9 +134,8 @@ func (s *sqlSplitter) flush() {
 // step consumes the byte at sqlText[i] and returns how many additional bytes
 // it absorbed beyond that one — only an escaped quote inside a literal (a
 // doubled single-quote) consumes a second byte — so the caller can advance its
-// index. The branch order is significant and mirrors the original if/else-if
-// chain: a newline ends a `--` comment before any in-comment byte is dropped,
-// and a comment starts only outside a literal.
+// index. The branch order is significant: a newline ends a `--` comment before
+// any in-comment byte is dropped, and a comment starts only outside a literal.
 func (s *sqlSplitter) step(sqlText string, i int) int {
 	c := sqlText[i]
 	switch {
@@ -231,12 +228,12 @@ func sqlStringLiterals(text string) []string {
 //	    measured split in this file's header).
 //
 // A migration that fits neither needs a direct-DDL override in
-// cliCompatibleMigrationSQL. That is what 0060 (gastownhall/beads#5903) and
-// 0065 needed, and neither is listed here.
+// cliCompatibleMigrationSQL. That is what 0060 and 0065 need, and neither is
+// listed here.
 //
-// Every entry below was measured on 2026-08-21, not argued: build the bundle
+// Every entry below is measured, not argued: build the bundle
 // truncated to just before migration N, snapshot information_schema, apply N's
-// frozen text on dolt 2.3.1 (where prepared DDL always executes), and diff.
+// frozen text on a Dolt CLI that executes prepared DDL, and diff.
 // 0065's un-overridden text moves that diff, which is what makes the empty
 // diffs for the (a) entries mean something. Redo it before adding an entry --
 // a wrong justification here is invisible to every test in this package.

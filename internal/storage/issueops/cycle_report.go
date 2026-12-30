@@ -104,9 +104,8 @@ func rotateToLowest(path []string) []string {
 // path: hydrate answers nil, the member keeps its id, and the cycle is marked
 // partial. The unreadable rows are the ordinary ones — an edge into another
 // repository's namespace, an "external:" reference, a row whose edges outlived
-// it. Dropping the member instead, which is what this used to do, rendered a
-// three-node cycle as a two-node one and dropped a wholly unreadable cycle out
-// of the report entirely.
+// it. Dropping the member instead would render a three-node cycle as a
+// two-node one and drop a wholly unreadable cycle out of the report entirely.
 //
 // hydrate is a plain lookup rather than a transaction so that the rule above is
 // testable without a database; DetectCycleReportInTx supplies the real one.
