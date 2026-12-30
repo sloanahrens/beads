@@ -276,11 +276,8 @@ func RunReadyClaimerClaimsTheFrontRowAndReturnsThePostClaimState(t *testing.T, c
 //     by. This is the ONE ready-claim outcome that mutates state without a
 //     history entry, which is exactly why it is pinned rather than assumed.
 //
-// bd-yby99.4 adjudicated this. The case previously asserted the opposite — that
-// the claim declines a ready wisp — on the strength of a leaf sentence reading
-// "the ready set is the issues plane". All three backends claimed the wisp
-// anyway; the owner ruled the implementations right and the sentence wrong, so
-// the sentence and this case inverted together.
+// The claim admits a ready wisp: the ready set is whatever the request's filter
+// admits, on all three backends.
 func RunReadyClaimerClaimsAnEphemeralRowTheFilterAdmits(t *testing.T, ctx context.Context, fixture ReadyClaimerFixture) {
 	t.Helper()
 	label := fixture.IssuePrefix + "-rcwisp"
@@ -336,8 +333,8 @@ func RunReadyClaimerClaimsAnEphemeralRowTheFilterAdmits(t *testing.T, ctx contex
 //
 // The two halves fail independently and only one of them was pinned anywhere.
 // The reader contract pins the default gate for the LISTING
-// (RunReaderReadyDeferredAndEphemeralGates), not for the claim; and after
-// bd-yby99.4 inverted the opt-in case, an implementation that overcorrected
+// (RunReaderReadyDeferredAndEphemeralGates), not for the claim. The opt-in case
+// pins the other direction: an implementation that overcorrected
 // into always admitting wisps would hand an agent work `bd ready` never offered
 // it — the failure that clause exists to prevent — with nothing failing.
 //
@@ -398,10 +395,6 @@ func RunReadyClaimerLeavesEphemeralRowsOutOfTheDefaultReadySet(t *testing.T, ctx
 // recovery only walks leased durable ones — is a promise about OTHER verbs and
 // is not observable through ClaimNext; the lease row is the part this seam can
 // see, and it is what makes those two true.
-//
-// (This was a spec gap, bd-yby99.13: the durable check was a probe rather
-// than an assertion; the owner ratified the affirmative and the probe became
-// the assertion it already looked like.)
 func RunReadyClaimerLeasesADurableWinButNotAnEphemeralOne(t *testing.T, ctx context.Context, fixture ReadyClaimerFixture) {
 	t.Helper()
 	ephemeralLabel := fixture.IssuePrefix + "-rclease-eph"
@@ -621,8 +614,8 @@ func RunReadyClaimerDoesNotMutateTheCallerRequest(t *testing.T, ctx context.Cont
 // that fences the ready set to one lane never returns work from another.
 //
 // THIS IS THE DROPPED-FILTER BUG, and it is the reason the case is shaped the
-// way it is. --label-any used to be discarded on the ready/claim path, so a
-// worker asking for its own lane atomically claimed another lane's work while
+// way it is. If the claim path dropped --label-any, a worker asking for its own lane
+// would atomically claim another lane's work while
 // believing it was fenced — a failure that looks exactly like success at every
 // surface a caller can see. Nothing in this contract can see it today:
 // LabelsAny appears only in RunReadyClaimerDoesNotMutateTheCallerRequest, where
@@ -663,7 +656,7 @@ func RunReadyClaimerDoesNotMutateTheCallerRequest(t *testing.T, ctx context.Cont
 //
 // WHAT THIS FIXTURE CANNOT SEE: ExcludeLabels, LabelPattern and LabelRegex,
 // which are three more members of the same fence. They are not what the case is
-// named for — the historical defect and the leaf's clause are both about the
+// named for — the dropped-filter defect and the leaf's clause are both about the
 // filter reaching the claim path at all, and a request that carries five
 // predicates through the same builder does not carry three of them and drop
 // two. Adding them would lengthen the case without adding a failure mode.

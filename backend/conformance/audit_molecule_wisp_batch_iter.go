@@ -445,9 +445,9 @@ func testAuditCreateAllWispsFastPath(t *testing.T, f Factory) {
 // An all-wisp batch carrying inline dependencies persists those edges in the same
 // batch transaction (via the batch dependency-persist pass) and reports a
 // genuinely-unresolvable edge through OnSkippedDependency instead of dropping it
-// silently. Regression guard: the sqlkit all-wisps arm previously looped the
-// single-issue create, which runs no dependency-persist pass, so every inline edge
-// was silently lost with an empty skipped-dependency report. Mirrors the reachable
+// silently. Regression guard: an all-wisps arm that loops the single-issue create
+// runs no dependency-persist pass, so every inline edge is silently lost with an
+// empty skipped-dependency report. Mirrors the reachable
 // `bd import` options (RejectStaleUpserts off here; skip-on-validation + skip
 // callback on).
 func testAuditCreateAllWispsInlineDependencies(t *testing.T, f Factory) {
@@ -637,9 +637,8 @@ func testAuditGetNextChildID(t *testing.T, f Factory) {
 	}
 }
 
-// The self-heal scan (id LIKE parent.'%') is case-sensitive on Dolt and SQLite
-// (see bd-oyvc2.10), so a different-cased sibling parent's children never advance
-// this parent's counter.
+// The self-heal scan (id LIKE parent.'%') is case-sensitive on Dolt and SQLite, so a
+// different-cased sibling parent's children never advance this parent's counter.
 func testAuditGetNextChildIDCaseSensitive(t *testing.T, f Factory) {
 	s := f(t)
 	c := ctx()

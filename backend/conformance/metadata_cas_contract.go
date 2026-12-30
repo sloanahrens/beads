@@ -524,7 +524,7 @@ func RunMetadataCASResolvesAWispAnchor(t *testing.T, ctx context.Context, fixtur
 // ignoring them exists to prevent.
 //
 // It is a case of its own rather than a line in the wisp-resolution one because
-// it is a different promise, and because the promise was previously held by TWO
+// it is a different promise, and because the promise rests on TWO
 // LAYERS COINCIDENTALLY AGREEING — the write routes its event to wisp_events,
 // and ChangedTables.Add drops the wisp tables — with nothing asserting either.
 //

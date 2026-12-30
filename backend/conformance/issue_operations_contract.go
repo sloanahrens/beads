@@ -25,10 +25,10 @@ import (
 // EVERY CASE HERE TAKES IssueOperationsStagingFixture, whose QueryScalar and
 // UpdateRaw fields are a raw-SQL seam, and whose Operations field is BOTH the
 // seed route and the subject. A backend that cannot open a SQL connection, or
-// whose composition refuses Create, can run none of them. That used to be the
-// whole Lifecycle contract; the accessor-reachable half now lives in
-// lifecycle_create_contract.go, lifecycle_update_contract.go and
-// lifecycle_close_reopen_contract.go, and what remains here is what genuinely
+// whose composition refuses Create, can run none of them. The accessor-reachable half
+// of the Lifecycle contract lives in lifecycle_create_contract.go,
+// lifecycle_update_contract.go and lifecycle_close_reopen_contract.go; what remains here
+// is what genuinely
 // needs the seam. Do not add a case to this file that one of those three could
 // hold.
 //
@@ -229,7 +229,7 @@ func RunIssueOperationsCreateRoutesInfraTypesToWisps(t *testing.T, ctx context.C
 // the ids are matched with a prefix pattern, and a pattern that does not stop
 // at the first separator counts .5.1 as a direct child and mints past it.
 //
-// The last arm carries the collation half (bd-oyvc2.10): two parents whose ids
+// The last arm carries the collation half: two parents whose ids
 // differ ONLY IN CASE keep separate counters, because the scan's comparison is
 // case-sensitive. Where it is not, one team's beads silently advance another's.
 //
@@ -339,7 +339,7 @@ func RunIssueOperationsUpdateFoldsMetadataIntoOneEvent(t *testing.T, ctx context
 }
 
 // RunIssueOperationsUpdateClosedFieldsMatchClose pins the close-lifecycle
-// columns a generic update leaves behind (ga-kjkv1). A status update that
+// columns a generic update leaves behind. A status update that
 // crosses into closed is a close by another name, so it must land the row a
 // close lands: close_reason and closed_by_session written, not inherited from
 // whatever the previous close left. It also pins the closed_at coherence guard,
@@ -354,8 +354,8 @@ func RunIssueOperationsUpdateClosedFieldsMatchClose(t *testing.T, ctx context.Co
 	t.Helper()
 
 	// A generic close on a row a previous close stamped must not inherit that
-	// close's reason or session. This is the misattribution ga-kjkv1 fixes:
-	// `bd show` renders a stale closed_by_session as "Closed by session".
+	// close's reason or session, or `bd show` renders a stale closed_by_session as
+	// "Closed by session".
 	recloseID := fixture.IssuePrefix + "-closedfields-reclose"
 	seedIssueOperationsPlainIssue(t, ctx, fixture, recloseID)
 	if _, err := fixture.Operations.Close(ctx, publicops.CloseRequest{
@@ -366,7 +366,7 @@ func RunIssueOperationsUpdateClosedFieldsMatchClose(t *testing.T, ctx context.Co
 	assertClosedFields(t, ctx, fixture, recloseID, "after close", "first pass", "session-one", true)
 
 	// Reopen through the generic funnel, not the reopen verb: this is the path
-	// that used to leave close_reason and closed_by_session in place.
+	// that must clear close_reason and closed_by_session, not leave them in place.
 	if err := fixture.UpdateRaw(ctx, recloseID, map[string]any{"status": string(types.StatusOpen)}, "writer"); err != nil {
 		t.Fatalf("generic reopen of %s: %v", recloseID, err)
 	}
@@ -482,7 +482,7 @@ func RunIssueOperationsUpdateClosedFieldsMatchClose(t *testing.T, ctx context.Co
 	//
 	// It is asserted against the plane that now HOLDS the row, not through the
 	// result issue: a result hydrated from the pre-move struct reports a session
-	// that is no longer in any table.
+	// that no table holds once the move has run.
 	moveID := fixture.IssuePrefix + "-closedfields-move"
 	seedIssueOperationsPlainIssue(t, ctx, fixture, moveID)
 	if _, err := fixture.Operations.Close(ctx, publicops.CloseRequest{
@@ -605,9 +605,9 @@ func assertClosePolicyStatus(t *testing.T, ctx context.Context, fixture IssueOpe
 // out exactly as a real create leaves one — is_blocked settled, the create event
 // recorded — which is the state every case below then mutates.
 //
-// It takes no request of its own. The graph-shaped seeds that used to travel
-// through here moved out with the cases that needed them
-// (lifecycle_update_contract.go seeds its own edges through AddDependency), and
+// It takes no request of its own. The graph-shaped seeds stay out of it: the cases
+// that need them seed their own edges (lifecycle_update_contract.go, through
+// AddDependency), and
 // a parameter every caller fills with the zero value is one a reader has to
 // check rather than read.
 func seedIssueOperationsPlainIssue(t *testing.T, ctx context.Context, fixture IssueOperationsStagingFixture, id string) {
@@ -1005,9 +1005,9 @@ func RunIssueOperationsUpdateLabelPatchOrdering(t *testing.T, ctx context.Contex
 // the refusal AND that no row with that prefix landed, rather than only the
 // error.
 //
-// The empty-string leg was the last thing in this file to be adjudicated
-// (bd-yby99.29): the store bodies wrote a labels row keyed on "" and the
-// unit-of-work one dropped the entry. Dropping won, so the assertion is a
+// The empty-string leg is settled by dropping. A body that wrote a labels row keyed
+// on "" would disagree with the unit-of-work body, which drops the entry. Dropping is
+// the rule, so the assertion is a
 // NO-OP rather than a partial write — an Add carrying only "" must leave the
 // label set alone AND report Changed false, which is what tells a dropped
 // entry apart from one that was written and then swept.
@@ -1886,9 +1886,8 @@ func RunIssueOperationsUpdateStatusCrossingSettlesDependers(t *testing.T, ctx co
 // edge AND NOTHING ELSE, asserted by counting its `blocks` edges at zero and
 // its `conditional-blocks` edges at one. A depender holding both types would be
 // blocked either way and this case would pass against a predicate that had
-// never heard of the second one — which is the shape of the retired
-// fixture-defect case, a subject whose named term was not the term producing
-// its value.
+// never heard of the second one — which is the shape of a fixture defect: a
+// subject whose named term was not the term producing its value.
 //
 // The control is blocked through a PLAIN blocks edge. It is the same shape at
 // the same moment differing in the one fact under test, so a mutation that

@@ -92,7 +92,7 @@ import (
 // needs a scalar query.
 //
 // AddComment is the one hook the shared per-backend role kit does not expose
-// (bd-kue5t's kit has CreateIssue/CreateWisp/AddDependency/SetConfig/
+// (the kit has CreateIssue/CreateWisp/AddDependency/SetConfig/
 // QueryScalar/CountHistory). The Get detail view carries a comment count and an
 // opt-in comment list, so this contract cannot assert either half without a way
 // to put a comment on an issue. Each wiring supplies it locally; see the S0
@@ -281,15 +281,12 @@ func RunReaderReadyLimitBoundary(t *testing.T, ctx context.Context, fixture Read
 // ListRequest.Offset: the page is the TAIL of the unpaged answer, in the
 // unpaged order, on every implementation.
 //
-// It used to be weaker — "honored or refused" — because the two bodies did
-// disagree: the unit-of-work one rendered LIMIT/OFFSET and the store-backed one
-// rendered LIMIT only and refused rather than answering the first page again.
-// A capability that is either served or refused is not a semantics the caller
-// can write against, so the split was closed rather than described: both bodies
-// now reach past the skipped rows and drop them in the shared page epilogue.
-// The spec gap this grew out of (bd-yby99.7) was the weakest form of the same
-// thing — three matching rows and Offset 0/1/2 coming back 3/3/3 with no error
-// for a pager to notice.
+// It is not "honored or refused": a capability that is either served or refused
+// is not a semantics the caller can write against, so both bodies reach past the
+// skipped rows and drop them in the shared page epilogue. A body that renders
+// LIMIT without the offset answers the first page again: three matching rows
+// with Offset 0/1/2 come back 3/3/3 with no error, which a pager has no way to
+// notice.
 //
 // THE WALK IS THE ASSERTION. Every offset from 0 to one past the end is driven,
 // so a body that skipped a fixed number, skipped before the page bound, or
@@ -417,10 +414,6 @@ func RunReaderReadySortPoliciesOrderTheSameRows(t *testing.T, ctx context.Contex
 // first, PinnedFlag for the second. The table seeds one of each — plus the two
 // rows carrying BOTH, which are the only rows that can tell the predicates
 // apart when a request lifts one of them and not the other.
-//
-// (This was a spec gap, bd-yby99.16: the enumeration named status, template,
-// gate and infra but not pinned, so no answer could be asserted without
-// inventing a promise. The owner ruled the doc was lagging the code.)
 func RunReaderListDefaultExclusionsAndTheirOverrides(t *testing.T, ctx context.Context, fixture ReaderFixture) {
 	t.Helper()
 	open := readerID(fixture, "lsdef", "open")
@@ -547,7 +540,7 @@ func RunReaderListRejectsATypeOutsideTheWorkspaceVocabulary(t *testing.T, ctx co
 // cannot express (reader.go:239-250). `--sort id` needs natural-numeric
 // comparison — bd-9 before bd-10, which no lexical ORDER BY produces — so the
 // query runs unlimited and the page limit is applied afterwards, in Go, over the
-// full result set. This is the historical divergence (one implementation
+// full result set. This is the divergence (one implementation
 // returned the --ready arm untrimmed), asserted here against real rows rather
 // than a stub seam.
 func RunReaderListNaturalNumericIDSortTrimsAfterTheFetch(t *testing.T, ctx context.Context, fixture ReaderFixture) {
@@ -640,18 +633,18 @@ func RunReaderListKeysetPositionResumesTheCreatedDescIDAscOrder(t *testing.T, ct
 // RunReaderListReadyFlagAnswersTheBlockerAwareSet pins the CARRIED half of the
 // --ready arm (reader.go:204-237): it switches the query to blocker-aware ready
 // work, the labels that scope it survive the trip, and the page epilogue still
-// runs over the result. The last part is the regression: the arm once returned
+// runs over the result. The last part guards against the arm returning
 // storage order, unsorted and untrimmed, while the other arm of the same method
-// sorted and trimmed.
+// sorts and trims.
 //
 // Scoped by LABEL rather than by the id set every other list case here uses,
 // and that is now the doc's promise rather than a workaround: the ready query
 // is reached through a narrower filter vocabulary, Labels is on the carried
-// side of it and IDFilter is not. The DROPPED half — and the refusal that
-// replaced the silent widening — is
+// side of it and IDFilter is not. The DROPPED half, and the refusal
+// for a filter that cannot be carried, is
 // RunReaderListReadyFlagRefusesAFilterItCannotCarry.
 //
-// THREE READY IDS, not two, and the reason is the regression's other half. With
+// THREE READY IDS, not two. With
 // only bd-1 and bd-10 in the set, natural-numeric order, lexical order and the
 // order the query returns them in all read the same, so an arm that skipped the
 // display order entirely still answered correctly and the case could only see
@@ -704,11 +697,10 @@ func RunReaderListReadyFlagAnswersTheBlockerAwareSet(t *testing.T, ctx context.C
 // query to honor a filter it cannot carry is REFUSED with ErrValidation
 // naming the field, not answered with the wider set.
 //
-// This is the case that would have caught the original defect. An
-// IDFilter-scoped --ready request used to answer with every open row in the
-// workspace — measured at 18 rows for a three-id scope on the unit-of-work leg,
-// where the suite shares one database. The store-backed leg ran the same
-// unscoped query and passed anyway, because each of its cases owns a private
+// This is the case that catches the defect: an IDFilter-scoped --ready request that
+// answers with every open row in the workspace. On the unit-of-work leg, where the
+// suite shares one database, that is a visibly wider answer. The store-backed leg runs
+// the same unscoped query and passes anyway, because each of its cases owns a private
 // branch and the workspace happened to BE the seeded rows. A silently dropped
 // filter looks exactly like a passing test, so the assertion cannot be on the
 // rows: it has to be on the refusal.
@@ -820,10 +812,10 @@ func RunReaderListEmptyPageIsWellFormed(t *testing.T, ctx context.Context, fixtu
 // exceeds refuses the whole answer with *ErrTooManyRows carrying the count, the
 // cap and the request's attribution — on every implementation.
 //
-// It used to say "honored OR refused with *ErrUnsupported", because one body
-// threaded the cap and the other did not. That disjunction could not tell a
+// The promise is not "honored OR refused with *ErrUnsupported": that disjunction
+// could not tell a
 // working circuit breaker from a backend that had none, which is the one thing
-// a caller setting a cap needs to know. Both query paths now size the same
+// a caller setting a cap needs to know. Both query paths size the same
 // window through one function (internal/storage/issueops.SearchProbeLimit) and
 // enforce it with the same one (EnforceMaxRowsCap).
 //
@@ -1336,7 +1328,7 @@ func RunReaderGetOptionalRowListsAreOffByDefault(t *testing.T, ctx context.Conte
 }
 
 // RunReaderGetBriefDepsProjectsTheDependencyRows pins BriefDeps on the public
-// Get contract (#5546). Without a case here an out-of-tree Reader can ignore
+// Get contract. Without a case here an out-of-tree Reader can ignore
 // the field and still pass the suite, which is the failure the sibling row
 // options already have a case against.
 func RunReaderGetBriefDepsProjectsTheDependencyRows(t *testing.T, ctx context.Context, fixture ReaderFixture) {
@@ -1444,8 +1436,8 @@ func RunReaderGetDetailShapeMatchesTheSeededIssue(t *testing.T, ctx context.Cont
 // not find instead of failing the whole call.
 //
 // THE COMPARISON IS ON THE PUBLISHED JSON, not on a field list, and that choice
-// is the point. be-2wkz replaced `bd show --json`'s per-id detail read with one
-// batch read and made byte-identical output the condition for doing it; a field
+// is the point. The batch read replaces `bd show --json`'s per-id detail read.
+// Byte-identical output is the condition for it; a field
 // the batch path forgets (a label, the comments-omitted flag, an epic tally) is
 // precisely the failure a hand-written field list would miss, and precisely
 // what a caller of the CLI would see. The fixture therefore carries the awkward
@@ -2340,11 +2332,11 @@ func RunReaderListCountsAreBlocksOnlyWhereGetCountsEveryEdge(t *testing.T, ctx c
 // repository's own getDescendantIDs — and then OR that set with an id-prefix
 // clause that admits dotted rows carrying no parent-child edge at all
 // (sqlbuild.BuildReadyWorkWhere). A one-hop subquery in place of the walk is
-// the defect this field already shipped once, GH#3396.
+// the defect this case exists to catch.
 //
-// WHAT THIS FIXTURE MAKES OBSERVABLE. The audit leaf this came from gave every
-// descendant BOTH a dotted id and a parent-child edge, so either mechanism
-// alone answered it and neither could be shown to run: dropping the walk left
+// WHAT THIS FIXTURE MAKES OBSERVABLE. A descendant with BOTH a dotted id and a
+// parent-child edge is answered by either mechanism alone, and neither could be shown
+// to run: dropping the walk left
 // the id prefix covering for it, and dropping the prefix left the walk covering
 // for it. Here the two are separated. The ADOPTED row is a descendant by edge
 // with an id under no prefix, so only the walk reaches it; the DOTTED row is a
@@ -2399,7 +2391,7 @@ func RunReaderReadyParentScopesToItsTransitiveDescendants(t *testing.T, ctx cont
 // THE SIBLING PARENTS DIFFER ONLY IN CASE, which is the half no id-prefix case
 // can borrow from elsewhere. The prefix is a LIKE against a binary-collated
 // column, and a backend that folded case there would answer one parent's
-// listing with the other parent's child — the bd-oyvc2.10 class. Both
+// listing with the other parent's child, the case-folding failure. Both
 // directions are driven, because a fold is symmetric and asserting one of them
 // would leave the other reading as a pass.
 //
@@ -2992,7 +2984,7 @@ func RunReaderListWispTypeNarrowsTheAdmittedPlaneRatherThanAdmittingIt(t *testin
 //
 // IsLitePartial IS THE HALF NO WIRE CONSUMER CAN SEE. All six fields are
 // omitempty, so a projected row marshals identically to a genuinely textless
-// one — the ambiguity ga-clgh and CommentsOmitted already record. The flag is
+// one — the ambiguity CommentsOmitted already records. The flag is
 // how an in-process caller tells them apart, so a body that blanked the fields
 // without setting it would answer correctly and lie about why.
 func RunReaderListBriefDropsTheFreeFormTextAndNothingElse(t *testing.T, ctx context.Context, fixture ReaderFixture) {

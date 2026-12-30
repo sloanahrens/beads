@@ -38,9 +38,9 @@ import (
 //
 // Both configured terms are read out of the workspace at claim time
 // (ClaimableSourceStatusesInTx, ClaimPoolAliasesInTx). A suite that never wrote
-// status.custom or claim.pools would be green over an implementation that had
-// hardcoded `status = 'open'` and `assignee = '' OR assignee = ?` — which is
-// what BOTH bodies used to say. The pool alias here is therefore never equal to
+// status.custom or claim.pools would be green over an implementation that hardcodes
+// `status = 'open'` and `assignee = '' OR assignee = ?`. The pool alias here is
+// therefore never equal to
 // the claiming actor, and the custom-status case always carries a
 // wip-category DECOY, because a pool that happened to be the actor would pass
 // through the assigned-to-Actor arm and a custom status with no category check
@@ -297,19 +297,17 @@ func RunClaimerReclaimsItsOwnInProgressIssueWithoutWriting(t *testing.T, ctx con
 	assertClaimerCommittedNothing(t, ctx, fixture, before, "an idempotent re-claim")
 }
 
-// RunClaimerReclaimsAcrossSpellingWithoutWriting pins ga-v2k49 (steveyegge's
-// #5479 re-review): the idempotent-reclaim contract above must also hold when
-// the caller's actor and the row's stored assignee are the same Gas Town
+// RunClaimerReclaimsAcrossSpellingWithoutWriting pins the idempotent-reclaim contract
+// above when the caller's actor and the row's stored assignee are the same Gas Town
 // identity spelled under two different layers' separator conventions
-// (ga-wzl83's repro shape — a dotted alias vs. its sanitized form), not just
+// (a dotted alias vs. its sanitized form), not just
 // byte-identical.
 //
 // THE VOTE COUNT'S OWN WARNING (top of this file) is what this case answers:
 // the unit-of-work leg's domain/db dual of ClaimIssueInTx is a
-// hand-maintained restructuring, and without a case here it was pinned only
-// at the mock layer (uow/issue_operations_claim_contract_test.go's fakes) —
-// a real divergence between the two bodies on cross-spelling idempotency
-// would have passed every other case in this file and still shipped.
+// hand-maintained restructuring, and only the mock layer pins cross-spelling
+// idempotency (uow/issue_operations_claim_contract_test.go's fakes). A real divergence
+// between the two bodies would pass every other case in this file, so this case answers it.
 //
 // The row is seeded directly in the already-claimed state (not reached via a
 // first live Claim, unlike the sibling above) because the STORED spelling has
@@ -366,7 +364,7 @@ func RunClaimerReclaimsAcrossSpellingWithoutWriting(t *testing.T, ctx context.Co
 //
 //   - the ACTIVE-category custom status is claimable. Nothing else in this
 //     contract can see that term; an implementation that hardcoded
-//     `status = 'open'` — which is what both bodies said before bd-pq7m2 — is
+//     `status = 'open'` is
 //     green over every other case here.
 //   - the WIP-category custom status is NOT. That is the decoy, and without it
 //     the case above only says "some custom status was claimable", which an
@@ -434,7 +432,7 @@ func RunClaimerAcceptsAConfiguredActiveStatusAndRefusesAConfiguredWipOne(t *test
 // OPEN issue a dispatcher pre-assigned to another actor is the one whose
 // refusal copy is composed by a different arm — it deliberately omits the
 // parseable " by <assignee>" tail so callers recover the holder from the typed
-// field — and it is the shape that used to fall through as claimable.
+// field — and it is the shape a missing refusal arm would let through as claimable.
 func RunClaimerTakesAPoolAssignedIssueButRefusesAForeignHolder(t *testing.T, ctx context.Context, fixture ClaimerFixture) {
 	t.Helper()
 	pool := fixture.IssuePrefix + "-crew"
@@ -578,9 +576,7 @@ func RunClaimerRefusesAWispIDAsNotFound(t *testing.T, ctx context.Context, fixtu
 // THE SENTINEL IS THE LEAF'S OWN. Claimer's doc names ErrValidation for
 // deterministic request-validation failures, in the same words every other
 // role in this family uses, and all three implementations answer it — so the
-// assertion pins published prose rather than an observed three-way agreement
-// the doc had not yet ratified, which is what it recorded before the wording
-// landed.
+// assertion pins published prose rather than an observed three-way agreement.
 //
 // The absent id is here for the same reason a wisp id is ErrNotFound: an id
 // that names nothing is not a conflict, and a caller that had to read the prose
@@ -624,7 +620,7 @@ func RunClaimerRefusesIncompleteRequestsAndAnAbsentIDWithoutTouchingState(t *tes
 // THE LEASE IS READ AS A RAW ROW, and it has to be. A claim that granted a
 // lease and a claim that granted none answer every role-visible question
 // identically: ClaimResult carries no lease member, the issues row carries no
-// lease column (the ephemeral leases table replaced them, bd-lrgn1), and no
+// lease column (leases live in the ephemeral leases table), and no
 // verb on this role reports one. The difference is only visible in the table,
 // and the consequence of missing it is silent — a claim nothing can take back,
 // because heartbeats have no handle to extend and lease-expiry recovery never
@@ -716,10 +712,10 @@ func RunClaimerGrantsALiveLeaseOnTheRowItWonAndLeavesARefusedOneAlone(t *testing
 }
 
 // RunClaimerStampsStartedAtOnceAcrossTheTwoWritesItChoosesBetween pins the
-// clause issueops.ClaimIssueInTx states beside its compare-and-set — "set
-// started_at on first transition to in_progress (GH#2796); preserve any
-// existing value so re-claims don't overwrite the original start time" — and it
-// is one case rather than two because the two halves are TWO DIFFERENT UPDATE
+// rule issueops.ClaimIssueInTx states beside its compare-and-set: set started_at on the
+// first transition to in_progress, and preserve any existing value so re-claims don't
+// overwrite the original start time. The case is one because the two halves are
+// TWO DIFFERENT UPDATE
 // STATEMENTS, chosen by a branch on the pre-image, in each of the bodies under
 // this role.
 //
@@ -732,8 +728,8 @@ func RunClaimerGrantsALiveLeaseOnTheRowItWonAndLeavesARefusedOneAlone(t *testing
 // THE PRESERVED VALUE IS A DISTANT PAST INSTANT, not a recent one. The two
 // writes differ by whether started_at is re-stamped with the claim's own `now`,
 // and a seeded value close to the test's wall clock renders into the same
-// second-precision DATETIME as the re-stamp would — the tie that already made
-// this contract's updated_at detector blind once (see claimerClaimEventCount).
+// second-precision DATETIME as the re-stamp would, so the updated_at detector cannot
+// tell them apart (see claimerClaimEventCount).
 // Years apart, the two cannot tie.
 //
 // The stamp is read as a raw column and compared as an opaque string, the way
@@ -967,17 +963,16 @@ func claimerUpdatedAt(t *testing.T, ctx context.Context, fixture ClaimerFixture,
 // claimerClaimEventCount counts the CLAIM EVENTS on one issue.
 //
 // It exists because the two detectors beside it are provably blind on the store
-// legs, which a review demonstrated with a surviving mutant: widen the
+// legs: widen the
 // compare-and-set so a re-claim rewrites the row, and `updated_at` still ties
 // (the column is DATETIME with no fractional precision, so both claims land in
 // the same second) while the history delta stays 0 (`Changed` is computed from
 // the pre-image, so the commit is skipped and the event row is written but
 // never committed). The event row is the one thing that moves.
 //
-// The deleted audit-suite Claimer contract counted exactly this, and it was the
-// only deterministic role-seam detector for "an idempotent re-claim persists
-// nothing". Losing it in the consolidation was a real regression; this restores
-// it through the QueryScalar hook the fixture already carries.
+// It is also the only deterministic role-seam detector for "an idempotent re-claim
+// persists nothing", so this case counts it through the QueryScalar hook the fixture
+// already carries.
 func claimerClaimEventCount(t *testing.T, ctx context.Context, fixture ClaimerFixture, id string) int {
 	t.Helper()
 	var events int

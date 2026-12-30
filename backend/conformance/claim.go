@@ -44,9 +44,8 @@ func testClaim(t *testing.T, f Factory) {
 	}
 }
 
-// The claim REFUSALS that used to live here — same-actor idempotence, a foreign
-// holder in progress, a foreign holder on an open row, and an ineligible status
-// — are retired. claimer_contract.go pins every one of them at the role seam
+// The claim refusals (same-actor idempotence, a foreign holder in progress, a foreign
+// holder on an open row, and an ineligible status) are pinned by claimer_contract.go
 // against the same issueops.ClaimIssueInTx CAS, and pins more of each: the typed
 // *ClaimConflictError, the raw row read back unchanged, and a zero history
 // delta, on the unit-of-work dual this suite's Factory type cannot reach.
@@ -55,15 +54,15 @@ func testClaim(t *testing.T, f Factory) {
 // two seams assert one identity, not two. ClaimIssue itself stays exercised here
 // by testClaim and by the whole lease-recovery block below.
 //
-// testClaimReadyIssue is retired for the same reason against
+// The ready-issue claim is covered at the role seam by
 // RunReadyClaimerClaimsTheFrontRowAndReturnsThePostClaimState, which additionally
 // pins winner selection, the post-claim snapshot against the stored row and the
 // runner-up left alone; ClaimReadyIssue keeps its seat here through
 // testClaimReadyIssueLabelFilters.
 
 // testClaimReadyIssueLabelFilters: the claim path is FENCED by the label filters it is
-// given. --label-any (LabelsAny, OR-set) used to be dropped on the ready/claim path, so a
-// worker asking for its own lane could atomically claim another lane's work while
+// given. If the claim path dropped --label-any (LabelsAny, OR-set), a worker asking for
+// its own lane could atomically claim another lane's work while
 // believing it was fenced. Asserts the OR-set works alone, AND-combines with the Labels
 // AND-set and with --parent, and — the safety property — that an exhausted filter claims
 // NOTHING rather than falling back to unfenced ready work.
