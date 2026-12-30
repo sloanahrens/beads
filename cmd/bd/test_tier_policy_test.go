@@ -9,8 +9,8 @@ import (
 	"github.com/steveyegge/beads/internal/testtier"
 )
 
-// TestPrebuiltBDCarriesUnitTier is the unit-tier policy for subprocess tests
-// (be-b23). A test that spawns bd with an environment stripped of every
+// TestPrebuiltBDCarriesUnitTier is the unit-tier policy for subprocess tests. A
+// test that spawns bd with an environment stripped of every
 // BEADS_* and BD_* variable (several helpers here do that) must still hit the
 // tripwire, so a new unit-tier test cannot migrate a fresh store through a
 // subprocess either. scripts/test.sh links the tier into the prebuilt bd;

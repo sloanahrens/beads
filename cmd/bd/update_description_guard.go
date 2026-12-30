@@ -61,8 +61,8 @@ func descriptionUsesExternalInput(cmd *cobra.Command) bool {
 
 // validateDescriptionUpdate is the create-side guard: it refuses an empty body
 // that came from stdin or a file, but keeps an explicit inline empty
-// --description working. `bd update` uses validateUpdateDescription instead
-// (be-neiv), because on an update the inline spelling is itself the footgun.
+// --description working. `bd update` uses validateUpdateDescription instead,
+// because on an update the inline spelling is itself the footgun.
 func validateDescriptionUpdate(cmd *cobra.Command, description string, descChanged bool) error {
 	if !descChanged || description != "" || !descriptionUsesExternalInput(cmd) {
 		return nil

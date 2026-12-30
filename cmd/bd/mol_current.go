@@ -249,7 +249,7 @@ func findInProgressMolecules(ctx context.Context, s molReader, agent string) []*
 		return nil
 	}
 
-	// Batch-find parent molecules for all in_progress issues (bd-hn4q)
+	// Batch-find parent molecules for all in_progress issues
 	issueIDs := make([]string, len(inProgressIssues))
 	for i, issue := range inProgressIssues {
 		issueIDs[i] = issue.ID
@@ -375,7 +375,7 @@ func findHookedMolecules(ctx context.Context, s molReader, agent string) []*Mole
 // This replaces the previous N+1 pattern where findParentMolecule was called
 // in a loop, issuing GetDependencyRecords + GetIssue per level per issue.
 // Instead, this walks parent-child chains level-by-level using batch queries,
-// reducing O(N * depth) round-trips to O(depth). (bd-hn4q)
+// reducing O(N * depth) round-trips to O(depth).
 func findParentMolecules(ctx context.Context, s molReader, issueIDs []string) (map[string]string, error) {
 	if len(issueIDs) == 0 {
 		return nil, nil

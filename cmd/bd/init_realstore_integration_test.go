@@ -194,7 +194,7 @@ func TestInitAlreadyInitialized(t *testing.T) {
 		t.Fatalf("First init failed: %v", err)
 	}
 
-	// Initialize again with same prefix and --force flag (bd-emg: safety guard)
+	// Initialize again with same prefix and --force flag (safety guard)
 	// Without --force, init should refuse when database already exists
 	rootCmd.SetArgs(append([]string{"init", "--prefix", "test", "--quiet", "--force"}, reinitArgs...))
 

@@ -94,7 +94,7 @@ func generateUniqueTestID(t *testing.T, prefix string, index int) string {
 // resolved a real BEADS_DIR via raw os.Setenv (e.g. running actual CLI command
 // dispatch) doesn't leak it forward past this test. config.Initialize honors
 // BEADS_TEST_IGNORE_REPO_CONFIG on the BEADS_DIR source too, so such a leaked value
-// can no longer re-import the repo's own config (ga-e6h6i); tests that want the repo
+// can no longer re-import the repo's own config; tests that want the repo
 // config must unset the flag before calling this helper.
 func initConfigForTest(t *testing.T) {
 	t.Helper()
@@ -214,7 +214,7 @@ func testEnvNoPrompt() []string {
 }
 
 // captureStdout captures stdout output from fn and returns it as a string.
-// Uses stdioMutex to prevent races with concurrent os.Stdout redirection (bd-cqjoi).
+// Uses stdioMutex to prevent races with concurrent os.Stdout redirection.
 func captureStdout(t *testing.T, fn func() error) string {
 	t.Helper()
 
@@ -325,8 +325,7 @@ func findPrebuiltBDBinary() (string, error) {
 // whatever stale binary happened to sit in the checkout root — a two-day-old
 // one produced phantom TestCreateDepsAtomicity failures (features the source
 // under test had, the binary didn't). Tests must exercise the checkout's
-// source or an explicitly supplied binary, never an incidental artifact
-// (wy-4mtr0).
+// source or an explicitly supplied binary, never an incidental artifact.
 func buildBDForInitTests(t *testing.T) string {
 	t.Helper()
 	initTestBDOnce.Do(func() {

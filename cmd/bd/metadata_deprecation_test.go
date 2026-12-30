@@ -85,8 +85,8 @@ func runBDMerged(t *testing.T, binPath, dir string, args ...string) (string, err
 	return merged.String(), err
 }
 
-// TestJSONMergedOutputStaysPureWithDeprecatedMetadataPort is the reported bug
-// (be-g9x7): with a deprecated metadata.json dolt_server_port set, the
+// TestJSONMergedOutputStaysPureWithDeprecatedMetadataPort is the reported bug:
+// with a deprecated metadata.json dolt_server_port set, the
 // deprecation notice used to follow stdout into the merged stream, so a
 // consumer that reads `bd context --json` with stderr merged could not parse
 // the result. The whole merged stream must be one --json envelope, and its data

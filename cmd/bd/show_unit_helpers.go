@@ -35,7 +35,7 @@ func validateIssueClosable(id string, issue *types.Issue, actor string, force bo
 
 // validateIssueReassignable checks whether an assignee update may proceed:
 // plain `bd update -a` / `bd assign` must not silently overwrite another
-// actor's live in_progress claim (bd-98s5c) — it was the last unfenced
+// actor's live in_progress claim — it was the last unfenced
 // cross-actor takeover path after --claim, unclaim, and close were fenced.
 //
 // Call it only when the update actually carries an assignee change;
@@ -49,7 +49,7 @@ func validateIssueReassignable(id string, issue *types.Issue, actor, newAssignee
 }
 
 // validateIssueHookedSeat refuses a crew session's assignee or status change on
-// a bead a polecat seat has hooked (be-99xn). Only the "assignee" and "status"
+// a bead a polecat seat has hooked. Only the "assignee" and "status"
 // keys of updates are fenced. guarded (--if-assignee, --if-status or --claim)
 // names the holder, so the fence stands aside for gt's release helpers.
 func validateIssueHookedSeat(id string, issue *types.Issue, actor string, updates map[string]interface{}, guarded, force bool) error {

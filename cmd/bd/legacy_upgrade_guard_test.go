@@ -112,7 +112,7 @@ func TestLegacyUpgradeGuardMetadataLessSQLiteAndCurrentEmbeddedPrecedence(t *tes
 
 	// This case used to prove that an embeddeddolt root won over a stale SQLite
 	// artifact and a dolt/ directory and was admitted. Embedded Dolt was removed
-	// (be-xu2.2) and the guard no longer special-cases that root, so what remains
+	// and the guard no longer special-cases that root, so what remains
 	// to pin is that a legacy dolt/ directory is refused beside a stale artifact.
 	// (An embedded root on its own is refused by the open path, not by this guard.)
 	t.Run("legacy dolt directory is refused beside a stale sqlite artifact", func(t *testing.T) {

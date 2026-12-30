@@ -30,7 +30,7 @@ type molReader interface {
 	FindWispDependentsRecursive(ctx context.Context, ids []string) (map[string]bool, error)
 	// FindActiveHookBeads returns the set of issue/wisp IDs currently
 	// referenced as hook_bead by a non-closed issue (an agent's identity
-	// bead), so wisp GC can protect a hooked wisp regardless of --age (be-yqp).
+	// bead), so wisp GC can protect a hooked wisp regardless of --age.
 	FindActiveHookBeads(ctx context.Context) (map[string]bool, error)
 }
 

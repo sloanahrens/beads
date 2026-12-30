@@ -56,7 +56,7 @@ type CloneOptions struct {
 	Assignee  string            // Assign the root epic to this agent/user
 	Actor     string            // Actor performing the operation
 	Ephemeral bool              // If true, spawned issues are marked for bulk deletion
-	Prefix    string            // Override prefix for ID generation (bd-hobo: distinct prefixes)
+	Prefix    string            // Override prefix for ID generation (distinct prefixes)
 
 	// Dynamic bonding fields (for Christmas Ornament pattern)
 	ParentID string // Parent molecule ID to bond under (e.g., "patrol-x7k")
@@ -364,7 +364,7 @@ func extractRequiredVariables(subgraph *TemplateSubgraph) []string {
 
 	// VarDefs exists (from a cooked formula) - only declared variables matter.
 	// Variables in text but NOT in VarDefs are ignored - they're documentation
-	// handlebars meant for LLM agents, not formula input variables (gt-ky9loa).
+	// handlebars meant for LLM agents, not formula input variables.
 	var required []string
 	for _, v := range allVars {
 		def, exists := subgraph.VarDefs[v]
@@ -746,7 +746,7 @@ func cloneSubgraphInto(ctx context.Context, w molWriter, subgraph *TemplateSubgr
 	}
 
 	// Atomic attachment: link spawned root to target molecule within
-	// the same transaction (bd-wvplu: prevents orphaned spawns)
+	// the same transaction (prevents orphaned spawns)
 	if opts.AttachToID != "" {
 		root, ok := position[subgraph.Root.ID]
 		if !ok {

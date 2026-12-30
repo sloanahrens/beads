@@ -335,7 +335,7 @@ func TestTemplateSuite(t *testing.T) {
 		}
 	})
 
-	// --- LoadTemplateSubgraphWithManyChildren tests (bd-c8d5) ---
+	// --- LoadTemplateSubgraphWithManyChildren tests ---
 
 	t.Run("ManyChildren_4Children", func(t *testing.T) {
 		epic := h.createIssue("Proto Workflow", "Workflow with 4 steps", types.TypeEpic, 1)
@@ -504,7 +504,7 @@ func TestTemplateSuite(t *testing.T) {
 	})
 }
 
-// TestResolveProtoIDOrTitle tests proto lookup by ID or title (bd-drcx).
+// TestResolveProtoIDOrTitle tests proto lookup by ID or title.
 // Kept separate from TestTemplateSuite because title-based search is affected by shared data.
 func TestResolveProtoIDOrTitle(t *testing.T) {
 	t.Parallel()

@@ -550,7 +550,7 @@ func TestGatherReadyInputDirectoryLabelDefaultsOnlyWhenNoLabelsGiven(t *testing.
 }
 
 // TestReadyExplainFilterDerivesTheReadyDefault pins the third copy of the ready
-// default out of existence (bd-3fs.3). Both --explain routes used to inline
+// default out of existence. Both --explain routes used to inline
 // WorkFilter{Status: StatusOpen, SortPolicy: SortPolicyPriority} beside the two
 // builders bd-ehi had already collapsed into workapi.BuildReadyFilter, so a
 // change to what "ready" means would have moved the listing and left the

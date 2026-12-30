@@ -11,7 +11,7 @@ import (
 
 // TestOpenMigrationPlanningStore_RefusesEmbeddedPlanningWorkspace pins the
 // shape be-nqt gave migrate-personal, in the world after embedded Dolt was
-// removed (be-xu2.2): the planning workspace is opened by its own
+// removed: the planning workspace is opened by its own
 // metadata.json, exactly as create/--repo opens any foreign workspace, and an
 // embedded workspace's metadata meets the same fail-closed refusal as any
 // other — naming the removal.

@@ -44,7 +44,7 @@ func TestExtractPrefix(t *testing.T) {
 		{"no-number", "no"}, // Has hyphen, suffix not numeric, first hyphen
 		{"nonumber", ""},    // No hyphen
 		{"", ""},
-		// Multi-part non-numeric suffixes (bd-fasa regression tests)
+		// Multi-part non-numeric suffixes (regression tests)
 		{"vc-baseline-test", "vc"},
 		{"vc-92cl-gate-test", "vc"},
 		{"bd-multi-part-id", "bd"},

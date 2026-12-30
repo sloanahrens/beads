@@ -67,7 +67,7 @@ type ImportOptions struct {
 	// AllowStale imports rows even when their updated_at is older than the
 	// local issue's, overwriting newer local state. Required for the
 	// restore-an-older-snapshot recovery workflow, which the default stale
-	// guard otherwise silently no-ops per row (bd-6dnrw.9). Only settable
+	// guard otherwise silently no-ops per row. Only settable
 	// via explicit `bd import --allow-stale`; auto-import paths never set it.
 	AllowStale bool
 }
@@ -91,11 +91,11 @@ type ImportResult struct {
 	// UpdatedIssues lists existing local issues whose row the import
 	// rewrote (incoming strictly newer, content differs), with a
 	// field-level summary, so reverts of local state are visible instead
-	// of silent (bd-hj85c).
+	// of silent.
 	UpdatedIssues []ImportChange
 	// TieKeptLocalIDs lists incoming rows whose updated_at equals the
 	// local issue's but whose content differs. The upsert keeps the local
-	// row for these (second-granularity timestamp ties, bd-hj85c); their
+	// row for these (second-granularity timestamp ties); their
 	// aux data still merges.
 	TieKeptLocalIDs []string
 }
@@ -114,12 +114,12 @@ type importIssueLookup interface {
 	GetIssuesByIDs(ctx context.Context, ids []string) ([]*types.Issue, error)
 }
 
-// importRelationLookup is the OPTIONAL read seam behind the resume fast path
-// (wy-sbgucn). A re-run of an interrupted chunked import used to rewrite every
+// importRelationLookup is the OPTIONAL read seam behind the resume fast path.
+// A re-run of an interrupted chunked import used to rewrite every
 // row from the first chunk, so under any bounded wall clock (a timeout wrapper,
 // a session budget) each attempt re-spent its whole budget reaching the same
 // chunk and the import never converged — the rollback drill's "deterministic
-// chunk 44" (wy-9we0jf). The pre-filter now proves a tie row unchanged when its
+// chunk 44". The pre-filter now proves a tie row unchanged when its
 // columns, labels, comments and dependencies are all already stored, and leaves
 // it out of the write set. Proof needs the aux rows, hence these bulk loaders;
 // a store without them (the proxied unit of work, test fakes) keeps the old
@@ -142,7 +142,7 @@ func importIssuesCore(ctx context.Context, _ string, store storage.DoltStorage, 
 		return &ImportResult{Skipped: len(issues)}, nil
 	}
 
-	// The stale guard has two halves (bd-pkim8). This pre-filter reports the
+	// The stale guard has two halves. This pre-filter reports the
 	// rows that are already known stale (StaleSkippedIDs) and keeps their
 	// labels/comments/dependencies out of the batch entirely. It is a separate
 	// read, though, so a local update that commits between it and the batch
@@ -277,11 +277,11 @@ func assembleImportResult(issues []*types.Issue, staleSkippedIDs []string, chang
 // engine's per-batch cross-bucket filter skip-reported any regular<->wisp edge
 // whose endpoints were both rows of one mixed batch, whatever the transaction
 // layout (it now writes such an edge under SkipDependencyValidationErrors, and
-// wy-y52syc retires this deferral). Deferring such an edge opens
+// retires this deferral). Deferring such an edge opens
 // a ready window like a cycle member's deferred edge — and a common one, since
 // Kahn's order tends to place a blocker directly before its dependent, i.e. in
 // the same chunk; dropping it — the import's former policy — lost it for good,
-// and a re-run could never backfill it (wy-4276q8: every regular<->wisp
+// and a re-run could never backfill it (every regular<->wisp
 // `blocks` edge of a wyvern export was lost on restore). The dependency pass submits
 // row copies stripped to those deferred edges with ConflictSkip set, so an
 // existing row is never rewritten: a concurrent update landing between a
@@ -289,7 +289,7 @@ func assembleImportResult(issues []*types.Issue, staleSkippedIDs []string, chang
 // the edges (the resubmit-the-full-row alternative did exactly that,
 // silently and unrecoverably). Rows whose phase-1 write was itself
 // stale-rejected are excluded from the pass: a stale snapshot keeps its
-// labels, comments, AND dependencies out (bd-578h9.8).
+// labels, comments, AND dependencies out.
 //
 // Every per-row application is an idempotent upsert (conditional-update row
 // write, INSERT IGNORE labels, existence-checked comments, deterministic-id
@@ -415,7 +415,7 @@ func partitionChunkedImportDeps(ordered []*types.Issue) []deferredImportEdges {
 // regular/wisp bucket boundary and its target is first written in the SAME
 // chunk. Until wy-a648lq the engine's per-batch cross-bucket filter
 // skip-reported a regular<->wisp edge whose endpoints were both rows of one
-// mixed batch, and the import lost it (wy-4276q8); the engine now writes such
+// mixed batch, and the import lost it; the engine now writes such
 // an edge, and this deferral is kept only until wy-y52syc retires it. A
 // cross-bucket edge into an earlier chunk points at a committed row outside
 // the batch and rides inline like any other.
@@ -505,7 +505,7 @@ func wireDeferredImportDeps(ctx context.Context, store storage.DoltStorage, defe
 	depRows := make([]*types.Issue, 0, len(deferred))
 	for _, d := range deferred {
 		if _, stale := phase1Stale[d.issue.ID]; stale {
-			continue // stale snapshot: its deps stay out too (bd-578h9.8)
+			continue // stale snapshot: its deps stay out too
 		}
 		cp := *d.issue
 		cp.Dependencies = d.deps
@@ -533,7 +533,7 @@ func wireDeferredImportDeps(ctx context.Context, store storage.DoltStorage, defe
 	// a regular<->wisp edge whose target row was in the same mixed batch, and
 	// a deferred cross-bucket edge's target may itself carry deferred edges —
 	// a mixed batch could re-trigger exactly the skip this pass existed to
-	// avoid. (The engine now writes such an edge; wy-y52syc retires the split.)
+	// avoid. (The engine now writes such an edge; retires the split.)
 	// That filter short-circuited on a single-plane batch, so with every batch
 	// on one plane nothing can be filtered, and every target is a committed
 	// phase-1 row.
@@ -794,7 +794,7 @@ func (g importOrderGraph) cycleParticipant(start int, emitted []bool) int {
 
 // importChangePlan reports how the import batch relates to existing local
 // issues, so the import can surface what it changed instead of doing it
-// silently (bd-hj85c).
+// silently.
 type importChangePlan struct {
 	// Updates lists existing issues the batch will rewrite: incoming row
 	// strictly newer and row content differs.
@@ -806,8 +806,8 @@ type importChangePlan struct {
 	TieKeptLocal []string
 	// Unchanged lists incoming rows proven identical to the stored row —
 	// same updated_at, same columns, and every incoming label, comment and
-	// dependency already stored — and therefore left out of the write set
-	// (wy-sbgucn). This is what lets a re-run of an interrupted import skip
+	// dependency already stored — and therefore left out of the write set.
+	// This is what lets a re-run of an interrupted import skip
 	// the committed prefix instead of rewriting it.
 	Unchanged []string
 	// NewIDs lists incoming rows with no local match (would-create), deduped
@@ -1384,7 +1384,7 @@ func parseJSONLFile(path string) ([]*types.Issue, map[string]string, error) {
 // (parseImportRecords for `bd import` in both storage modes, parseJSONLFile
 // for bootstrap / init --from-jsonl / auto-import).
 //
-// The "wisp_plane" peek key is the EXPLICIT wisps-plane marker (bd-r9uce):
+// The "wisp_plane" peek key is the EXPLICIT wisps-plane marker:
 // export writes it for rows that live in the wisps table, precisely because
 // row flags cannot be trusted for the plane decision — a promoted no-history
 // wisp is a durable issues-table row that may still carry no_history=true

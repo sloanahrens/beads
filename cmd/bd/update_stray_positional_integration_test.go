@@ -1,6 +1,6 @@
 //go:build integration
 
-// Integration tier (be-b23): moved verbatim from the unit-tier sibling file.
+// Integration tier: moved verbatim from the unit-tier sibling file.
 // These tests run bd init against a fresh store, which migrates; the unit
 // tier's BD_TEST_TIER tripwire refuses that.
 package main

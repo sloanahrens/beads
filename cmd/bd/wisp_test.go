@@ -61,7 +61,7 @@ func makeWispTestCmd(dryRun bool) *cobra.Command {
 
 // TestWispCommandsRegisterNoRootOnlyFlag locks in that pouring a wisp always
 // materializes every step, so the former opt-out flag is gone from both
-// entrypoints (be-2gw.5). Re-registering it would restore the root-only
+// entrypoints. Re-registering it would restore the root-only
 // escape hatch GH#3872 removed.
 func TestWispCommandsRegisterNoRootOnlyFlag(t *testing.T) {
 	for _, c := range []*cobra.Command{wispCmd, wispCreateCmd} {

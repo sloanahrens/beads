@@ -34,7 +34,7 @@ func TestSearchCommand_HelpErrorHandling(t *testing.T) {
 
 			if query == "" {
 				// This is the code path being tested
-				_ = cmd.Help() // Intentionally ignore error (bd-gra)
+				_ = cmd.Help() // Intentionally ignore error
 				// In real code, os.Exit(1) follows, so Help() error doesn't matter
 			}
 		},
@@ -137,7 +137,7 @@ func TestSearchCommand_MissingQueryShowsHelp(t *testing.T) {
 			}
 
 			if query == "" {
-				// Use cobra's SetErr to capture stderr without redirecting os.Stderr (bd-cqjoi)
+				// Use cobra's SetErr to capture stderr without redirecting os.Stderr
 				cmd.PrintErrf("Error: search query is required\n")
 
 				if errBuf.String() == "" {

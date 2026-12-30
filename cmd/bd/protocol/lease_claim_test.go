@@ -243,13 +243,13 @@ func TestProtocol_LeaseFieldsExportToJSONL(t *testing.T) {
 
 // TestProtocol_LeaseFieldsRoundTripJSONL pins the other half of clause L1.2: the
 // lease fields must survive the round trip, not just the export. bd import once
-// dropped them (wy-urlct: the sole issue INSERT path, issueops.InsertIssueIntoTable,
+// dropped them (the sole issue INSERT path, issueops.InsertIssueIntoTable,
 // listed no lease columns), so an issue exported while claimed was imported as
 // in_progress with a NULL lease. Reclaim only recovers leased claims (L5.1),
 // which made such an issue unreclaimable by any
 // reaper: stranded forever under a worker that may be long dead — exactly the
 // recoverability the lease exists to provide. Leases now live in the ephemeral
-// leases table (bd-lrgn1) and import restores them via
+// leases table and import restores them via
 // issueops.RestoreLeaseOnImportInTx, so an import can restore a lease but
 // snapshot data can never clobber a live (unexpired) local lease — pinned by
 // TestProtocol_ImportNeverClobbersLiveLocalLease.
@@ -280,7 +280,7 @@ func TestProtocol_LeaseFieldsRoundTripJSONL(t *testing.T) {
 }
 
 // TestProtocol_ImportNeverClobbersLiveLocalLease pins the lease-restore guard
-// of clause L1.2 under the ephemeral leases table (bd-lrgn1): leases are
+// of clause L1.2 under the ephemeral leases table: leases are
 // node-local — only enforceable on the node that granted them — so a snapshot
 // imported over a LIVE (unexpired) local lease must leave the local lease
 // untouched, even when the snapshot's issue row is strictly newer and its

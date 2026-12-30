@@ -50,7 +50,7 @@ func TestMain(m *testing.M) {
 
 func testMainInner(m *testing.M) int {
 	os.Setenv("BEADS_TEST_MODE", "1")
-	// AD-01 (be-c5p): allow protocol tests to connect to the spawned test server.
+	// AD-01: allow protocol tests to connect to the spawned test server.
 	os.Setenv("BEADS_TEST_SERVER", "1")
 	// be-wr0k: narrow this run to one shard of the package's top-level tests
 	// before the container starts, so a bad spec never pays for Docker.
@@ -82,7 +82,7 @@ const shardEnv = "BD_TEST_SHARD"
 
 // applyTestShard turns BD_TEST_SHARD into a -test.run restriction on the
 // top-level tests, so that this package can be split across CI jobs that each
-// finish under the integration tier's alarm (be-wr0k). Selection is by name
+// finish under the integration tier's alarm. Selection is by name
 // hash, with no manifest to update as tests are added.
 //
 // An unset BD_TEST_SHARD changes nothing. A malformed one, or one combined with
@@ -287,7 +287,7 @@ func (w *workspace) env() []string {
 		"BEADS_TEST_MODE=1",
 		// This env is a whitelist, so the process-level opt-in does not reach
 		// the child. A workspace's own test server already serves beads_test,
-		// so creating its database still needs the opt-in (be-d4v).
+		// so creating its database still needs the opt-in.
 		"BD_ALLOW_NEW_DATABASE=1",
 	}
 	if w.doltPort != "" {
@@ -405,7 +405,7 @@ func (w *workspace) showJSON(id string) map[string]any {
 // cares about comment or dependent CONTENT rather than counts.
 //
 // bd show --json has been count-only by default since cfcc95799 ("count-only
-// JSON details with opt-in streamed payloads", be-ijck6q): materializing every
+// JSON details with opt-in streamed payloads"): materializing every
 // comment and dependent made show pathologically slow on hub beads, so the full
 // lists moved behind --include-comments / --include-dependents. The data is
 // still there — these flags are how you ask for it.

@@ -1543,7 +1543,7 @@ func TestBareParentWorktreeCoreCommandsWithoutRedirect(t *testing.T) {
 // the sharedServerEnvExtras are added back: a `bd init` here either fails before
 // it touches a store (the rejected backends) or is pointed at the shared test
 // server by serverInitArgs. Without them the accepted-backend subtests started a
-// detached server in the workspace and left it there (be-gnt).
+// detached server in the workspace and left it there.
 func initBackendTestEnv(t *testing.T, beadsDir string) []string {
 	t.Helper()
 	requireNoAutoStartedServer(t, beadsDir)

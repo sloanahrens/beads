@@ -162,7 +162,7 @@ func runTeamWizard(ctx context.Context, store storage.DoltStorage) error {
 }
 
 // getGitBranch returns the current git branch name
-// Uses symbolic-ref instead of rev-parse to work in fresh repos without commits (bd-flil)
+// Uses symbolic-ref instead of rev-parse to work in fresh repos without commits
 // Uses CWD repo context since this is for user's project configuration
 func getGitBranch() (string, error) {
 	rc, err := beads.GetRepoContext()

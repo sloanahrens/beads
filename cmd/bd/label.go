@@ -206,7 +206,7 @@ func splitLabelArg(arg string) []string {
 // Labels come last on the command line, so when several ID-position args fail
 // the caller almost certainly passed labels space-separated ("bd label add
 // bd-123 a b c"); the error hints at the comma-separated form instead of
-// silently skipping the bad args (bd-vu5kv).
+// silently skipping the bad args.
 func resolveLabelIssueIDs(ctx context.Context, subcommand string, issueIDs []string) ([]string, error) {
 	resolved := make([]string, 0, len(issueIDs))
 	for _, id := range issueIDs {

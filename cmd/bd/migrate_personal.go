@@ -22,7 +22,7 @@ import (
 // exactly as the create/--repo routing opens any foreign workspace: a bare
 // dolt.New assumed server mode, so an embedded planning repo — the default
 // shape `bd init` produces — failed with "Dolt server unreachable at
-// 127.0.0.1:0" (be-nqt).
+// 127.0.0.1:0".
 //
 // The store it returns is WRITTEN THROUGH: the migration creates every issue
 // in the planning workspace and then deletes them from the project. Those are
@@ -146,7 +146,7 @@ func runMigratePersonal(cmd *cobra.Command, args []string) error {
 	// DB. The copy is all-or-error — any failed step rolls back the planning-DB
 	// rows we created and aborts without deleting anything from the project DB,
 	// so a partial copy can never be mistaken for success and lose data
-	// (maphew review, be-e2nb).
+	// (maphew review).
 	//
 	// Phase 1a: create every issue row first, so same-prefix dependencies
 	// between two migrated issues resolve in phase 1b regardless of copy order.
@@ -197,7 +197,7 @@ func runMigratePersonal(cmd *cobra.Command, args []string) error {
 // (created in phase 1a of runMigratePersonal). Every step — including the reads
 // from src — is fatal on error so the caller can abort the migration before any
 // source data is deleted; a partial copy must never be mistaken for success
-// (maphew review, be-e2nb).
+// (maphew review).
 func copyIssueRelations(ctx context.Context, src, dst storage.DoltStorage, issue *types.Issue, actor string) error {
 	labels, err := src.GetLabels(ctx, issue.ID)
 	if err != nil {
@@ -227,7 +227,7 @@ func copyIssueRelations(ctx context.Context, src, dst storage.DoltStorage, issue
 		// ImportIssueComment writes a structured comment row preserving the
 		// original author and created_at. AddComment would instead record an
 		// event-style entry that GetIssueComments never returns, silently
-		// dropping the comment from the migrated issue (maphew review, be-e2nb).
+		// dropping the comment from the migrated issue (maphew review).
 		if _, err := dst.ImportIssueComment(ctx, issue.ID, c.Author, c.Text, c.CreatedAt); err != nil {
 			return fmt.Errorf("copy comment for %s: %w", issue.ID, err)
 		}

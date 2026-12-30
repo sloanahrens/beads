@@ -409,7 +409,7 @@ func BenchmarkLoadTemplateSubgraph_HierarchicalChildren(b *testing.B) {
 }
 
 // TestExtractRequiredVariables_IgnoresUndeclaredVars tests that handlebars in
-// description text that are NOT defined in VarDefs are ignored (gt-ky9loa).
+// description text that are NOT defined in VarDefs are ignored.
 func TestExtractRequiredVariables_IgnoresUndeclaredVars(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

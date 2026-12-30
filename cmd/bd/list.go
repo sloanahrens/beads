@@ -447,7 +447,7 @@ func init() {
 	// Template filtering: exclude templates by default
 	listCmd.Flags().Bool("include-templates", false, "Include template molecules in output")
 
-	// Gate filtering: exclude gate issues by default (bd-7zka.2)
+	// Gate filtering: exclude gate issues by default
 	listCmd.Flags().Bool("include-gates", false, "Include gate issues in output (normally hidden)")
 
 	// Infra type filtering: exclude agent/role/message by default
@@ -500,13 +500,13 @@ func init() {
 	listCmd.Flags().StringArray("metadata-field", nil, "Filter by metadata field (key=value, repeatable)")
 	listCmd.Flags().String("has-metadata-key", "", "Filter issues that have this metadata key set")
 
-	// Pager control (bd-jdz3)
+	// Pager control
 	listCmd.Flags().Bool("no-pager", false, "Disable pager output")
 
-	// Ready filter: show only issues ready to be worked on (bd-ihu31)
+	// Ready filter: show only issues ready to be worked on
 	listCmd.Flags().Bool("ready", false, "Show only ready issues (no active blockers, same semantics as bd ready)")
 
-	// Defensive row cap (be-x42v): exits 2 on overage, default disabled.
+	// Defensive row cap: exits 2 on overage, default disabled.
 	// ROUTED, not direct-only: both routes thread the cap now.
 	addMaxRowsFlag(listCmd)
 

@@ -8,7 +8,7 @@ import (
 )
 
 // TestNewDoltStoreFromConfig_NoMetadata pins the fail-closed result of the
-// embedded-Dolt removal (be-xu2.2) in the cgo build: an empty beads directory
+// embedded-Dolt removal in the cgo build: an empty beads directory
 // has no server-mode metadata, so newDoltStoreFromConfig refuses instead of
 // opening an embedded store.
 //

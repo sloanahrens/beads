@@ -4,7 +4,7 @@
 // workapi.WithFetchOneExtra. The CLI-layer behavioral tests this file once
 // carried (each initializing a rig, driving the command via exec.Command(bd),
 // and asserting exit code 2 plus the stderr source) were deleted with
-// embedded Dolt (be-xu2.2); they gated on BEADS_TEST_EMBEDDED_DOLT, which no
+// embedded Dolt; they gated on BEADS_TEST_EMBEDDED_DOLT, which no
 // longer exists.
 
 package main
@@ -19,14 +19,14 @@ import (
 // TestWithFetchOneExtra_LimitEqualsCap_BumpsBothForTruncationProbe verifies
 // the exact bump mechanism workapi.WithFetchOneExtra uses to reconcile the
 // >N-matches truncation probe (GH#3212) with a MaxRows cap equal to the
-// user's --limit (be-x42v.4 round-3 follow-up).
+// user's --limit (round-3 follow-up).
 //
 // The end-to-end LimitEqualsCap_TruncatesNotErrors subprocess test could only
 // assert the *absence* of the false cap error and the trimmed row count — it
 // couldn't observe the truncation *notice* text, which printTruncationHint
 // gates on ui.IsStderrTerminal() and is unconditionally suppressed for a
-// subprocess's piped stderr. That subprocess test went with embedded Dolt
-// (be-xu2.2). This unit test asserts the underlying signal directly: with
+// subprocess's piped stderr. That subprocess test went with embedded Dolt. This
+// unit test asserts the underlying signal directly: with
 // Limit==MaxRows, both must bump by one so the query still over-fetches by
 // one row (restoring len(results) > effectiveLimit detection) while
 // EnforceMaxRowsCap doesn't trip on that extra row.

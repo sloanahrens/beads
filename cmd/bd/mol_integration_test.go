@@ -570,7 +570,7 @@ func TestSquashWispMoleculeClearsRootEphemeral(t *testing.T) {
 }
 
 // =============================================================================
-// Spawn --attach Tests (bd-f7p1)
+// Spawn --attach Tests
 // =============================================================================
 
 // TestSpawnWithBasicAttach tests spawning a proto with one --attach flag
@@ -1044,7 +1044,7 @@ func TestSpawnVariableAggregation(t *testing.T) {
 }
 
 // TestWispFilteringFromExport verifies that wisp issues are filtered
-// from sync (bd-687g). Wisp issues are stored in the dolt_ignore table,
+// from sync. Wisp issues are stored in the dolt_ignore table,
 // excluded from push/pull, to prevent "zombie" resurrection after mol squash.
 func TestWispFilteringFromExport(t *testing.T) {
 	ctx := context.Background()
@@ -1108,7 +1108,7 @@ func TestWispFilteringFromExport(t *testing.T) {
 }
 
 // =============================================================================
-// Mol Current Tests (bd-nurq)
+// Mol Current Tests
 // =============================================================================
 
 // TestGetMoleculeProgress tests loading a molecule and computing progress
@@ -1309,7 +1309,7 @@ func TestFindParentMolecule(t *testing.T) {
 	}
 }
 
-// TestFindParentMoleculesBatch tests batch-finding molecule roots (bd-hn4q)
+// TestFindParentMoleculesBatch tests batch-finding molecule roots
 func TestFindParentMoleculesBatch(t *testing.T) {
 	ctx := context.Background()
 	dbPath := t.TempDir() + "/test.db"
@@ -2039,7 +2039,7 @@ func TestAdvanceToNextStepAllClaimed(t *testing.T) {
 }
 
 // =============================================================================
-// Dynamic Bonding Tests (bd-xo1o.1)
+// Dynamic Bonding Tests
 // =============================================================================
 
 // TestBondProtoMolWithRef tests dynamic bonding with custom child references
@@ -2208,11 +2208,11 @@ func TestBondProtoMolMultipleArms(t *testing.T) {
 }
 
 // =============================================================================
-// Parallel Detection Tests (bd-xo1o.4)
+// Parallel Detection Tests
 // =============================================================================
 
 // TestSpawnMoleculeEphemeralFlag verifies that spawnMolecule with ephemeral=true
-// creates issues with the Ephemeral flag set (bd-phin)
+// creates issues with the Ephemeral flag set
 func TestSpawnMoleculeEphemeralFlag(t *testing.T) {
 	ctx := context.Background()
 	dbPath := t.TempDir() + "/test.db"
@@ -2288,7 +2288,7 @@ func TestSpawnMoleculeEphemeralFlag(t *testing.T) {
 }
 
 // TestSpawnMoleculeFromFormulaEphemeral verifies that spawning from a cooked formula
-// with ephemeral=true creates issues with the Ephemeral flag set (bd-phin)
+// with ephemeral=true creates issues with the Ephemeral flag set
 func TestSpawnMoleculeFromFormulaEphemeral(t *testing.T) {
 	ctx := context.Background()
 	dbPath := t.TempDir() + "/test.db"

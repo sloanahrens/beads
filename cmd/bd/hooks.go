@@ -780,7 +780,7 @@ var hooksListCmd = &cobra.Command{
 }
 
 // guardHookWritePath refuses hook writes that would silently modify files
-// bd does not own (bd-5vdt8):
+// bd does not own:
 //   - a symlinked hook path: os.WriteFile follows the link (O_TRUNC) and
 //     rewrites the target inode — e.g. a repo-tracked script the hook
 //     points at, dirtying every clone that shares it
@@ -808,8 +808,8 @@ func guardHookWritePath(hookPath string, allowTracked bool) error {
 		return nil
 	}
 	// A tracked file is refused only when bd does NOT own it: writing into a
-	// foreign tracked file dirties every clone that shares it (the wy-81fnur
-	// incident). A bd-owned hook the user chose to commit (e.g. a team-shared
+	// foreign tracked file dirties every clone that shares it (the incident).
+	// A bd-owned hook the user chose to commit (e.g. a team-shared
 	// .beads/hooks/) is bd's to maintain — same policy as shared installs.
 	if isGitTrackedFile(hookPath) && !isBdOwnedHookFile(hookPath) {
 		return fmt.Errorf("%s is tracked by git and not a bd-managed hook; bd will not modify committed files it does not own\nUntrack it (git rm --cached) or move hooks to an untracked directory and re-run", hookPath)
@@ -930,7 +930,7 @@ func installHooksWithOptions(hookNames []string, force bool, shared bool, chain 
 				} else {
 					// Non-bd hook — this is the one write that modifies a file
 					// bd does not own. Preserve the original as a one-time
-					// .backup sidecar before injecting (bd-5vdt8).
+					// .backup sidecar before injecting.
 					backupPath := hookPath + ".backup"
 					if _, statErr := os.Lstat(backupPath); os.IsNotExist(statErr) {
 						// #nosec G306 -- keep executable so a rename restores a working hook

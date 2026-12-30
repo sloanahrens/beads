@@ -149,7 +149,7 @@ func findGateReadyMolecules(ctx context.Context, s molReader) ([]*GatedMolecule,
 		// Non-fatal: just continue without filtering
 		hookedIssues = nil
 	}
-	// Batch-find parent molecules for hooked issues (bd-hn4q)
+	// Batch-find parent molecules for hooked issues
 	hookedMolecules := make(map[string]bool)
 	if len(hookedIssues) > 0 {
 		hookedIDs := make([]string, len(hookedIssues))
@@ -164,7 +164,7 @@ func findGateReadyMolecules(ctx context.Context, s molReader) ([]*GatedMolecule,
 	}
 
 	// Step 4: For each closed gate, collect all dependents that are ready,
-	// then batch-find their parent molecules (bd-hn4q)
+	// then batch-find their parent molecules
 	type gateDependent struct {
 		gate      *types.Issue
 		dependent *types.Issue

@@ -13,7 +13,7 @@ import (
 	"github.com/steveyegge/beads/issueops"
 )
 
-// Metadata keys and the label the landing record owns (be-u20). They live in
+// Metadata keys and the label the landing record owns. They live in
 // the issue's metadata document, so `bd show --json` returns them as
 // metadata.landing and metadata.landing_rejection with no schema change.
 const (

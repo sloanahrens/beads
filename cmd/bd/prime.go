@@ -459,7 +459,7 @@ func formatMemoriesForPrime(compact bool) string {
 }
 
 // renderPrimeMemoryPlane renders the memory plane for injection — the shared
-// tail of the classic and proxied (bd-mm8wf) memory-read paths, so the two
+// tail of the classic and proxied memory-read paths, so the two
 // cannot drift in what a memory looks like once fetched.
 //
 // It takes the PLANE, not a config map: which rows are memories is

@@ -421,7 +421,7 @@ var sharedServerEmbeddedMismatchWarned bool
 // shared-server setting wins for this invocation (GH#2946/2949: stale embedded
 // metadata must not hide server-backed issue state), but bd never rewrites the
 // committed metadata.json — per-machine environment must not leak into shared
-// config (bd-6dnrw.5). Print guidance so the user resolves the conflict
+// config. Print guidance so the user resolves the conflict
 // explicitly.
 func warnSharedServerEmbeddedMismatch(cfg *configfile.Config) {
 	if cfg == nil || sharedServerEmbeddedMismatchWarned {
@@ -627,7 +627,7 @@ func prepareSelectedNoDBContext(beadsDir string) {
 
 // syncDeprecationNoticeMode tells the doltserver package whether this process
 // writes machine-readable output, so a human-facing deprecation notice never
-// lands in a stream a JSON consumer parses (be-g9x7: the metadata.json
+// lands in a stream a JSON consumer parses (the metadata.json
 // dolt_server_port warning followed stdout into a merged capture and made
 // `bd context --json` unparseable).
 //
@@ -956,7 +956,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 
-		// Block dangerous env var overrides that could cause data fragmentation (bd-hevyw).
+		// Block dangerous env var overrides that could cause data fragmentation.
 		if err := checkBlockedEnvVars(); err != nil {
 			return HandleError("%v", err)
 		}
@@ -1277,7 +1277,7 @@ var rootCmd = &cobra.Command{
 				// - import: auto-initializes database if missing
 				// - setup: creates editor integration files (no DB needed)
 				// - config subcommands that operate on config.yaml, git config,
-				//   or best-effort diagnostics only (GH#536, bd-934, bd-omc, bd-3rw)
+				//   or best-effort diagnostics only (GH#536)
 				if configCommandCanRunWithoutStore(cmd, args) {
 					// When --db is provided, resolve BEADS_DIR so yaml-only
 					// config writes target the correct directory (GH#3348).
@@ -1507,7 +1507,7 @@ var rootCmd = &cobra.Command{
 		// root command ever be re-run in-process (tests, a future server mode).
 		schema.SetForceAllowRemoteMigrate(forcedMigrate)
 
-		// Auto-migrate database on version bump (bd-jgxi).
+		// Auto-migrate database on version bump.
 		// Runs for ALL non-preview commands (including read-only ones) because
 		// the migration opens its own store connection, writes the version
 		// metadata, commits it, and closes BEFORE the main store is opened.
@@ -1537,7 +1537,7 @@ var rootCmd = &cobra.Command{
 			BeadsDir:          beadsDir,
 			LenientOpen:       isWorkingSetReconcileCommand(cmd),
 			// Bulk loads outlive the pool's 10s fast-fail on every server
-			// pause (wy-sbgucn); explicit env/config settings still win.
+			// pause; explicit env/config settings still win.
 			PoolReadTimeoutFallback: bulkLoadPoolReadTimeout(cmd),
 		}
 
@@ -2000,7 +2000,7 @@ func commandAllowsEmptyAutoExport(cmd *cobra.Command) bool {
 
 // blockedEnvVars lists environment variables that must not be set because they
 // could silently override the storage backend via viper's AutomaticEnv, causing
-// data fragmentation (bd-hevyw).
+// data fragmentation.
 var blockedEnvVars = []string{"BD_BACKEND", "BD_DATABASE_BACKEND"}
 
 // checkBlockedEnvVars returns an error if any blocked env vars are set.

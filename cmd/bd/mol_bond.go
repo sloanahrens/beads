@@ -665,7 +665,7 @@ func resolveOrDescribe(ctx context.Context, s molReader, operand string, vars ma
 // If it's an issue, loads the subgraph from DB. If it's a formula, cooks inline to subgraph.
 // Returns the subgraph, whether it was cooked from formula, and any error.
 //
-// The vars parameter is used for step condition filtering (bd-7zka.1).
+// The vars parameter is used for step condition filtering.
 // This implements gt-4v1eo: formulas are cooked to in-memory subgraphs (no DB storage).
 func resolveOrCookToSubgraph(ctx context.Context, s molReader, operand string, vars map[string]string) (*TemplateSubgraph, bool, error) {
 	// First, try to resolve as an existing issue
@@ -692,7 +692,7 @@ func resolveOrCookToSubgraph(ctx context.Context, s molReader, operand string, v
 
 	// Not found as issue — fall through to the formula registry. Same rationale
 	// as resolveOrDescribe above: let the parser decide. Pass vars for step
-	// condition filtering (bd-7zka.1).
+	// condition filtering.
 	subgraph, err := resolveAndCookFormulaWithVars(operand, nil, vars)
 	if err != nil {
 		if isFormulaUserError(err) {

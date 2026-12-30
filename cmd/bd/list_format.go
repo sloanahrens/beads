@@ -141,7 +141,7 @@ func formatAgentIssue(buf *strings.Builder, issue *types.Issue, blockedBy, block
 }
 
 // formatDependencyInfo formats dependency info for list output.
-// Parent-child deps are shown as "parent: X" (structural), separate from "blocked by" (blocking). (bd-hcxu)
+// Parent-child deps are shown as "parent: X" (structural), separate from "blocked by" (blocking).
 // Returns "(parent: X, blocked by: Y, blocks: Z)" or "" if no dependencies.
 func formatDependencyInfo(blockedBy, blocks []string, parent string) string {
 	if len(blockedBy) == 0 && len(blocks) == 0 && parent == "" {
