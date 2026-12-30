@@ -48,7 +48,7 @@ const DepJSONObject = `JSON_OBJECT(
 // empty strings in place would have kept one scan path, and was rejected: the
 // row would come back with blank free-form text and IsLitePartial=false, which
 // is indistinguishable from a genuinely textless row (the ambiguity
-// and CommentsOmitted already record). ScanIssueLiteFrom sets the flag.
+// CommentsOmitted already records). ScanIssueLiteFrom sets the flag.
 type CountsHydration struct {
 	SkipLabels bool
 	SkipCounts bool
@@ -216,7 +216,7 @@ func SearchCountsSQL(tables FilterTables, ids []string, whereSQL, orderBySQL, li
 	//   - by-IDs form: the page is an IN list, and EXPLAIN with the page ids as
 	//     literals shows it already seeks [issue_id, depends_on_external] with
 	//     the type test as a Filter over those few rows, so it keeps its
-	//     current shape (measured this rather than assumed it).
+	//     current shape (this was measured, not assumed).
 	//   - unfiltered predicate form: with no id set there is no index to seek,
 	//     and `WHERE type = 'blocks'` is itself an IndexedTableAccess on the
 	//     type index; the conditional form drops that bound and EXPLAIN shows a

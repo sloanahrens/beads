@@ -62,8 +62,8 @@ type searchProjection[T any] struct {
 	// merge branch (issues+wisps) needs this to re-sort the concatenation
 	// of two independently-ordered legs before trimming to filter.Limit —
 	// without it, the trim keeps whichever leg happens to come first in
-	// the concatenation regardless of sort rank (round-5
-	// follow-up). A projection with no sortable payload beyond the id
+	// the concatenation regardless of sort rank. A projection with no
+	// sortable payload beyond the id
 	// (idProjection scans bare IDs, no column data) can still order the one
 	// Go-side key — "id" IS its payload — and returns false for every other
 	// key, which leaves sort.SliceStable a no-op (concatenation order, the
@@ -252,7 +252,7 @@ func searchInTx[T any](ctx context.Context, tx DBTX, query string, filter types.
 			// the merge's trimToSearchLimit call below, or trimming just
 			// keeps "however many durable rows fit" and can silently drop
 			// a higher-ranked wisp in favor of a lower-ranked durable row
-			// (round-5 follow-up). Mirrors
+			// Mirrors
 			// finishSearchIssuesWithCounts's sortSearchIssuesWithCounts,
 			// which already sorts before its own trim.
 			sortMergedResults(results, proj.less, filter.SortBy, filter.SortDesc)
@@ -321,7 +321,7 @@ func goSideSortAndTrim[T any](results []T, id func(T) string, sortDesc bool, bou
 // before the caller-facing MaxRows cap check runs. Every searchInTx exit
 // path routes results returned to the caller through this before
 // EnforceMaxRowsCap — see the comment above the final merge check for why
-// (round-4 follow-up, mirrors finishReadyWorkWithCounts).
+// (mirrors finishReadyWorkWithCounts).
 func trimToSearchLimit[T any](results []T, limit int) []T {
 	if limit > 0 && len(results) > limit {
 		return results[:limit]
@@ -504,7 +504,7 @@ func searchTablePatternBT[T any](ctx context.Context, tx DBTX, query string, fil
 }
 
 // EffectiveSearchLimit returns the SQL LIMIT to apply given a caller-supplied
-// Limit and a defensive MaxRows cap. Semantics (architecture D1/R-03):
+// Limit and a defensive MaxRows cap. Semantics:
 //
 //   - limit=0, maxRows=0: returns 0 (no LIMIT clause; unlimited)
 //   - limit=N, maxRows=0: returns N (today's --limit behavior)

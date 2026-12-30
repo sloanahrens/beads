@@ -79,7 +79,7 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 	// Claimability of the assignee slot, judged in Go against oldIssue (the
 	// pre-image read above, inside this same transaction) rather than as a
 	// spelling-sensitive SQL predicate (same shape as
-	// unclaim.go fix): empty/unassigned, already this actor — including an
+	// the unclaim.go fix): empty/unassigned, already this actor — including an
 	// idempotent re-claim spelled under a different layer's separator
 	// convention — or assigned to a claim-pool alias. That last
 	// membership test is deliberately exact-string, unlike actorMatches right

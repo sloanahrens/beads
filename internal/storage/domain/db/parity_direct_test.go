@@ -146,7 +146,7 @@ func (s *testSuite) TestParityListStatusFilter() {
 }
 
 // Case 2: wisp inclusion — 5 permanent + 3 wisps (2 ephemeral, 1 NoHistory).
-// Pins the ready_work_union forced-IncludeEphemeral fix (item 2).
+// Pins the ready_work_union forced-IncludeEphemeral fix.
 func (s *testSuite) TestParityWispInclusion() {
 	base := s.parityBase()
 	for n := 1; n <= 5; n++ {
@@ -222,7 +222,7 @@ func (s *testSuite) TestParityListLimit() {
 // Case 4: ready with a blocked dependency graph — the case the proxied CLI
 // cannot express end-to-end (bd dep add has no proxied dispatch). The b<-a
 // edge is written through the DOMAIN dependency use case, pinning is_blocked
-// maintenance in DependencySQLRepository.Insert (item 3); the
+// maintenance in DependencySQLRepository.Insert; the
 // f<-g edge goes through the direct stack as the ground truth control.
 func (s *testSuite) TestParityReadyBlockedGraph() {
 	base := s.parityBase()
@@ -252,8 +252,8 @@ func (s *testSuite) TestParityReadyBlockedGraph() {
 	s.ElementsMatch(want, dom, "ready blocked graph: blocked/pinned/deferred excluded regardless of which stack wrote the edge")
 }
 
-// Case 4b: descendant expansion on blocking-edge insert (item 3
-// residual): a blocks edge added to a PARENT must also drop its parent-child
+// Case 4b: descendant expansion on blocking-edge insert: a blocks edge
+// added to a PARENT must also drop its parent-child
 // descendants out of ready, whichever stack writes the edge. Case 4 is flat,
 // so it cannot see this; the empirical probe on 27bbecbd1 showed the domain
 // path leaving the child is_blocked=0.

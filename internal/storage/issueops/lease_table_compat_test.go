@@ -110,7 +110,7 @@ func TestGetReadyWorkWithCountsInTxDegradesOnMissingLeases(t *testing.T) {
 // writeLeaseEntryPoint is one leases-table write path: an operation that
 // genuinely requires the table (as opposed to the read paths above, which
 // tolerate its absence). Each must surface ErrLeasesTableMissing instead of
-// the raw MySQL "table not found" it wraps (deliverable 2).
+// the raw MySQL "table not found" it wraps.
 type writeLeaseEntryPoint struct {
 	name  string
 	prime func(mock sqlmock.Sqlmock)

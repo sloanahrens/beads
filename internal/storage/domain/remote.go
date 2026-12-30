@@ -55,7 +55,7 @@ func (u *doltRemoteUseCaseImpl) UpdateRemote(ctx context.Context, name, url stri
 	}
 	// Dolt has no atomic remote update, so this is remove-then-add. Capture
 	// the old URL first so a failed add can restore the remote instead of
-	// leaving it deleted (P3).
+	// leaving it deleted.
 	var oldURL string
 	if remotes, err := u.remoteRepo.ListRemotes(ctx); err == nil {
 		for _, rem := range remotes {

@@ -233,7 +233,7 @@ func TestAddInTxRefusesAPrimaryKeyCollisionWithADifferentRow(t *testing.T) {
 
 // TestAddInTxRefusesAnInsertThatLeavesNoRowForTheID covers the other way the
 // read-back can fail: the insert reports success yet no row holds the id (the
-// shape of the NULL-key write removes). Reading that as "no collision"
+// shape of the old statement's NULL-key write). Reading that as "no collision"
 // would report an observation as stored that is not.
 func TestAddInTxRefusesAnInsertThatLeavesNoRowForTheID(t *testing.T) {
 	ctx := context.Background()
