@@ -344,10 +344,8 @@ func CheckBdInPath() DoctorCheck {
 			Status:  "warning",
 			Message: "'bd' command not found in PATH",
 			Detail:  "Claude hooks execute 'bd prime' and won't work without bd in PATH",
-			Fix: "Install bd globally:\n" +
-				"  • Homebrew: brew install beads\n" +
-				"  • Script: " + installScriptCommand + "\n" +
-				"  • Or add bd to your PATH",
+			Fix: "build bd from this fork with make build; never install upstream bd.\n" +
+				"  Then add bd to your PATH",
 		}
 	}
 
@@ -394,9 +392,7 @@ func CheckDocumentationBdPrimeReference(repoPath string) DoctorCheck {
 			Status:  "warning",
 			Message: "Documentation references 'bd prime' but command not found",
 			Detail:  "Files: " + strings.Join(filesWithBdPrime, ", "),
-			Fix: "Upgrade bd to get the 'bd prime' command:\n" +
-				"  • Homebrew: brew upgrade beads\n" +
-				"  • Script: " + installScriptCommand + "\n" +
+			Fix: "build bd from this fork with make build; never install upstream bd.\n" +
 				"  Or remove 'bd prime' references from documentation if using older version",
 		}
 	}

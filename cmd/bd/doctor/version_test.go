@@ -1,7 +1,6 @@
 package doctor
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,30 +68,6 @@ func TestIsValidSemver(t *testing.T) {
 	}
 }
 
-func TestUpgradeCommandForPath(t *testing.T) {
-	tests := []struct {
-		name     string
-		execPath string
-		expected string
-	}{
-		{"homebrew apple silicon", "/opt/homebrew/Cellar/beads/0.49.4/bin/bd", "brew upgrade beads"},
-		{"homebrew intel mac", "/usr/local/Cellar/beads/0.49.4/bin/bd", "brew upgrade beads"},
-		{"homebrew linux", "/home/linuxbrew/.linuxbrew/Cellar/beads/0.49.4/bin/bd", "brew upgrade beads"},
-		{"legacy tap formula", "/opt/homebrew/Cellar/bd/0.49.0/bin/bd", "brew upgrade beads"},
-		{"usr local bin symlink", "/usr/local/bin/bd", installScriptCommand},
-		{"go install", "/home/user/go/bin/bd", installScriptCommand},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := upgradeCommandForPath(tt.execPath)
-			if result != tt.expected {
-				t.Errorf("upgradeCommandForPath(%q)\n  got:  %q\n  want: %q", tt.execPath, result, tt.expected)
-			}
-		})
-	}
-}
-
 func TestCheckCLIVersionLocalOnly(t *testing.T) {
 	check := CheckCLIVersionLocalOnly("1.0.0")
 	if check.Status != StatusOK {
@@ -103,19 +78,14 @@ func TestCheckCLIVersionLocalOnly(t *testing.T) {
 	}
 }
 
-func TestCheckCLIVersionUsesFetcher(t *testing.T) {
-	orig := latestGitHubReleaseFetcher
-	latestGitHubReleaseFetcher = func() (string, error) {
-		return "", errors.New("boom")
-	}
-	t.Cleanup(func() { latestGitHubReleaseFetcher = orig })
-
+func TestCheckCLIVersionReportsNoForkReleases(t *testing.T) {
+	t.Parallel()
 	check := CheckCLIVersion("1.0.0")
 	if check.Status != StatusOK {
 		t.Fatalf("Status = %q, want %q", check.Status, StatusOK)
 	}
-	if !strings.Contains(check.Message, "unable to check for updates") {
-		t.Fatalf("Message = %q, want network fallback notice", check.Message)
+	if check.Message != "1.0.0 (this fork publishes no releases)" {
+		t.Fatalf("Message = %q, want %q", check.Message, "1.0.0 (this fork publishes no releases)")
 	}
 }
 
