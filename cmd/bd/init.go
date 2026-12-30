@@ -2443,7 +2443,7 @@ func runInitReinitPreflight(reinitLocal, discardRemote bool, prefix, destroyToke
 // since worktrees should share the database with the main repository.
 //
 // For redirects, checks the redirect target and errors if it already has a database.
-// This prevents accidentally overwriting an existing canonical database (GH#bd-0qel).
+// This prevents accidentally overwriting an existing canonical database.
 // normalizeIssuePrefix applies the prefix normalization rules shared by the
 // init path and the --init-if-missing mismatch guard: strip leading dots, drop
 // the trailing hyphen, convert dots to underscores, and prepend "bd_" when the

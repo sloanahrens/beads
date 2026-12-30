@@ -250,7 +250,7 @@ func TestProtocol_Interchange_UnknownFieldsTolerated(t *testing.T) {
 // skipped the header, but the `bd import` reader loop did not — a canonical
 // export with a provenance header aborted the WHOLE import with "title is
 // required", because the header line fell through to the issue path and
-// unmarshaled into an empty Issue. Fixed alongside this test (wy-ltox1).
+// unmarshaled into an empty Issue. Fixed alongside this test.
 func TestProtocol_Interchange_SchemaHeaderSkipped(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

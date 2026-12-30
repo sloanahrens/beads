@@ -16,7 +16,7 @@ case "${1:-}" in
 esac
 `
 
-// TestIntegrationTierEmitsJSON pins make test-integration's go test -json (be-1k6r).
+// TestIntegrationTierEmitsJSON pins make test-integration's go test -json.
 func TestIntegrationTierEmitsJSON(t *testing.T) {
 	t.Parallel()
 	if readRepoFile(t, "../Makefile") == "" || readRepoFile(t, "test.sh") == "" {

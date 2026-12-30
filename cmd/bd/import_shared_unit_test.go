@@ -643,7 +643,7 @@ func TestRunImportInnerRejectsRedirectedStdinWithoutSource(t *testing.T) {
 }
 
 // fakeImportRelationStore adds the optional bulk aux loaders the resume fast
-// path (wy-sbgucn) proves rows unchanged with.
+// path proves rows unchanged with.
 type fakeImportRelationStore struct {
 	fakeImportIssueLookupStore
 	comments map[string][]*types.Comment

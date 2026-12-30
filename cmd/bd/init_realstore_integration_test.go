@@ -570,7 +570,7 @@ func TestInitNonInteractiveAlwaysSetsRole(t *testing.T) {
 }
 
 // TestInitWithRedirect verifies that bd init creates the database in the redirect target,
-// not in the local .beads directory. (GH#bd-0qel)
+// not in the local .beads directory.
 // TestInitRedirect groups redirect-related init tests.
 func TestInitRedirect(t *testing.T) {
 	skipIfNoDolt(t)
@@ -662,7 +662,7 @@ func TestInitRedirect(t *testing.T) {
 	})
 
 	// Verifies that bd init errors when the redirect target already has a database,
-	// preventing accidental overwrites. (GH#bd-0qel)
+	// preventing accidental overwrites.
 	t.Run("ErrorWhenTargetHasExistingDB", func(t *testing.T) {
 		resetRedirectState(t)
 

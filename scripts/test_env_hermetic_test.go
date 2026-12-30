@@ -20,7 +20,7 @@ import (
 //
 // This test asserts two things: the two non-BD_-prefixed vars that decide
 // which Dolt a test process reaches or starts are explicitly unset —
-// GT_DOLT_PORT (be-9yi) and BEADS_TEST_EMBEDDED_DOLT (be-613) — and EVERY
+// GT_DOLT_PORT and BEADS_TEST_EMBEDDED_DOLT — and EVERY
 // BD_-prefixed env var is unset, not just a hand-enumerated few —
 // internal/config/config.go
 // binds v.SetEnvPrefix("BD") + v.AutomaticEnv(), so any "BD_<KEY>" env var

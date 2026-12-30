@@ -1,6 +1,6 @@
 //go:build integration
 
-// Integration tier (be-b23): starts a dolt sql-server and migrates a fresh
+// Integration tier: starts a dolt sql-server and migrates a fresh
 // schema, which the unit tier's BD_TEST_TIER tripwire refuses.
 package main
 

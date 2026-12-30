@@ -442,7 +442,7 @@ func TestImportFromLocalJSONL(t *testing.T) {
 		}
 		// The engine's per-batch cross-bucket filter would skip-report the
 		// regular -> wisp edge in a mixed batch, so the import defers it to a
-		// single-plane dependency pass instead (wy-4276q8).
+		// single-plane dependency pass instead.
 		if len(result.SkippedDependencies) != 0 {
 			t.Fatalf("SkippedDependencies = %#v, want none", result.SkippedDependencies)
 		}

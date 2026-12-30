@@ -122,7 +122,7 @@ func buildLifecycleTestBinary(t *testing.T) string {
 	t.Helper()
 	// Shared once-per-process binary (honors BEADS_TEST_BD_BINARY) instead of
 	// a per-test go build — the in-test link steps dominated cmd/bd's wall
-	// clock (wy-4mtr0).
+	// clock.
 	return buildBDForInitTests(t)
 }
 

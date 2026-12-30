@@ -33,8 +33,7 @@ import (
 // (internal/storage/schema/migration_repairs.go). Re-init is therefore
 // idempotent and recovers to the latest schema version.
 //
-// Would have caught the bd-1.0.x/1.1.0-rc.1 shared-server init brick
-// (ahdr-ovz / hq-oi0db).
+// Would have caught the bd-1.0.x/1.1.0-rc.1 shared-server init brick.
 func TestSchemaInitRecoversFromPartialNonlocalMigration(t *testing.T) {
 	skipIfNoDolt(t)
 	acquireTestSlot()

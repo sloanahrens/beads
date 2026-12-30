@@ -1565,7 +1565,7 @@ func init() {
 	}
 	// Prebuilt fast path (scripts/test.sh and CI export this), else build
 	// once. No repo-root ./bd reuse: a stale checkout-root binary silently
-	// substitutes itself for the source under test (wy-4mtr0).
+	// substitutes itself for the source under test.
 	if prebuilt := os.Getenv("BEADS_TEST_BD_BINARY"); prebuilt != "" {
 		if abs, err := filepath.Abs(prebuilt); err == nil {
 			if _, statErr := os.Stat(abs); statErr == nil {

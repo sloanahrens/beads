@@ -28,7 +28,7 @@ func TestCLI_Import_ForeignPrefix_E2E(t *testing.T) {
 	}
 
 	// Step 0: Locate the bd binary — shared once-per-process build (honors
-	// BEADS_TEST_BD_BINARY) instead of a per-test go build (wy-4mtr0).
+	// BEADS_TEST_BD_BINARY) instead of a per-test go build.
 	tmpDir := t.TempDir()
 	bdBinary := buildBDForInitTests(t)
 
