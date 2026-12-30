@@ -17,26 +17,6 @@ Before adding new feature surface area, read
 primitives and should not encode orchestration-layer policy, become a storage
 engine, or casually expand the database schema when metadata would work.
 
-## PR Safety for Agents
-
-Before triaging, reviewing, landing, closing, or otherwise maintaining PRs, read
-[PR_MAINTAINER_GUIDELINES.md](PR_MAINTAINER_GUIDELINES.md). The maintainer
-policy is to maximize community throughput: find useful contributor value,
-absorb or transform it locally when practical, preserve attribution, and use
-request-changes only as a last resort.
-
-Before implementing work, opening a PR, or merging/closing a PR, run the PR
-preflight:
-```bash
-scripts/pr-preflight.sh --search "<topic keywords>" --repo gastownhall/beads
-scripts/pr-preflight.sh <pr-number> --repo gastownhall/beads
-```
-
-External contributor PRs have priority. Review and build on their branch when
-possible, preserve their tests and attribution, and never close or supersede
-their PR silently. If a rewrite is unavoidable, explain why on the original PR
-and credit their design/tests.
-
 ## Visual Design Anti-Patterns
 
 **NEVER use emoji-style icons** (🔴🟠🟡🔵⚪) in CLI output. They cause cognitive overload.
