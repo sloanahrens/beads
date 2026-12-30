@@ -26,8 +26,10 @@ package schema
 // TestAllMigrationsSQLUsesDirectDDLForKnownCLIIncompatibilities — which need
 // no Dolt binary at all — are the guard that survives a CLI version bump.
 //
-// cli_prepared_ddl.go is what keeps a new migration from re-opening a bundle
-// that disagrees with the runtime committed schema.
+// The measurement those assertions stand in for: run AllMigrationsSQL() through
+// a CLI and diff information_schema against the runtime's committed schema; no
+// prepared statement the bundle carries may change that schema.
+// cli_prepared_ddl.go keeps a new migration from re-opening that gap.
 //
 // Every override below is written for the fresh bundle, where the whole main
 // series has run in order. A caller replaying the substitution over a drifted
@@ -112,9 +114,10 @@ func cliCompatibleMigrationSQL(name, sqlText string) string {
 	case "0066_add_events_journal_actor.up.sql":
 		// Direct DDL for the same reason as 0060: the source migration's
 		// PREPARE guard (INFORMATION_SCHEMA probe) makes it idempotent on
-		// upgraded databases, and the 2.2.x CLI no-ops the prepared ALTER
-		// (on the 2.2.x CLI AllMigrationsSQL() lands bd_events_journal
-		// WITHOUT actor; 2.3.1 lands it; CI pins 2.2.0). The table
+		// upgraded databases, and the 2.2.0 CLI no-ops the prepared ALTER
+		// (AllMigrationsSQL() on dolt 2.2.0 lands bd_events_journal WITHOUT
+		// actor; 2.2.3, which carries the #11345 fix, and 2.3.1 land it;
+		// CI pins 2.2.0). The table
 		// itself is always present here: 0064's prepared RENAME executes on
 		// 2.2.0 (same measurement), so a fresh bundle always needs the column.
 		return cliMigration0066AddEventsJournalActor

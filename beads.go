@@ -225,8 +225,8 @@ type IssueClaimer interface {
 // which promotes these methods so the assertion reaches them THROUGH the
 // decorator. (This is unlike the cmd/bd optional interfaces — StoreLocator,
 // BackupStore, Flattener, … — which are NOT part of DoltStorage, do not promote,
-// and so genuinely need storage.UnwrapStore.) No storage.UnwrapStore fallback is
-// needed: DoltStorage satisfies the narrow surface (drift guard), and
+// and so genuinely need storage.UnwrapStore.) No fallback is needed here:
+// DoltStorage satisfies the narrow surface (drift guard), and
 // HookFiringStore forwards it by promotion.
 func AsIssueClaimer(s Storage) (IssueClaimer, bool) {
 	c, ok := s.(IssueClaimer)

@@ -76,8 +76,9 @@ const autoPushTimeout = 30 * time.Second
 //
 // Auto-enabling when an "origin" remote exists would be unsafe at any
 // concurrency above one writer: git+ssh remotes have no chunk-level upload
-// atomicity, so concurrent pushes race on the remote manifest, leaving
-// never-uploaded chunks that later fetches propagate. Opt in to auto-push.
+// atomicity, so concurrent pushes race on the remote manifest and can leave
+// it referencing chunks that were never uploaded; any later fetch, clone or
+// push propagates the dangling reference. Opt in to auto-push.
 func isDoltAutoPushEnabled(_ context.Context) bool {
 	return config.GetBool("dolt.auto-push")
 }
