@@ -1487,7 +1487,7 @@ func TestIsLocalHost(t *testing.T) {
 }
 
 // TestRunExternalDoltStatus_Unreachable exercises the external-server
-// status path (bd-q35w) against an unreachable port. This covers the DSN
+// status path against an unreachable port. This covers the DSN
 // build, ping failure branch, and both output modes (text + JSON) without
 // needing a running Dolt server.
 func TestRunExternalDoltStatus_Unreachable(t *testing.T) {

@@ -624,7 +624,7 @@ func TestTreeNodeJSONIncludesEdgeFromParent(t *testing.T) {
 	}
 }
 
-// Tests for child→parent dependency detection (bd-nim5)
+// Tests for child→parent dependency detection
 // ============================================================================
 // Foreign Key Error Tests (GH#952 Issue 4)
 // ============================================================================

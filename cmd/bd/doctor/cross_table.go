@@ -8,7 +8,7 @@ import (
 
 // CheckCrossTableDuplicates detects IDs that exist in both the issues and
 // wisps tables. Such dups arise from the message→wisp dual-write window
-// (be-iabdi) and block every id-resolver lookup until removed.
+// and block every id-resolver lookup until removed.
 //
 // This check does not require CGO: it queries via MySQL wire protocol using
 // the same dolt-server connection as the fix package.

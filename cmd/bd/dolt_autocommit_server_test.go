@@ -74,7 +74,7 @@ func TestIssueOpsContextDefersByModeInServerMode(t *testing.T) {
 
 // TestTransactHonoringAutoCommitBlanksMessageInServerBatch: the blank message
 // is what makes StageAndCommit skip the version commit, and it must happen in
-// server mode too (bd-4wamg).
+// server mode too.
 func TestTransactHonoringAutoCommitBlanksMessageInServerBatch(t *testing.T) {
 	for _, tc := range []struct {
 		mode    string

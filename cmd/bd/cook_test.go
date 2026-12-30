@@ -15,7 +15,7 @@ import (
 )
 
 // =============================================================================
-// Cook Tests (gt-8tmz.23: Compile-time vs Runtime Cooking)
+// Cook Tests (Compile-time vs Runtime Cooking)
 // =============================================================================
 
 func TestRunCookRejectsInvalidEnumVariable(t *testing.T) {
@@ -377,7 +377,7 @@ func TestCompileTimeVsRuntimeMode(t *testing.T) {
 }
 
 // =============================================================================
-// Gate Bead Tests (bd-4k3c: Gate beads created during cook)
+// Gate Bead Tests (Gate beads created during cook)
 // =============================================================================
 
 // TestCreateGateIssue tests that createGateIssue creates proper gate issues
@@ -780,7 +780,7 @@ func TestCookFormulaToSubgraph_GateParentChild(t *testing.T) {
 }
 
 // =============================================================================
-// Standalone Expansion Tests (bd-qzb)
+// Standalone Expansion Tests
 // =============================================================================
 
 // TestCookFormulaToSubgraph_StandaloneExpansion tests that a materialized

@@ -46,8 +46,8 @@ type exportSource interface {
 	// unpromoted no-history wisp (wisps table) or a promoted one (durable
 	// issues-table row that may still carry the stray flag), and only table
 	// membership can tell them apart — import routes by the marker, so
-	// mis-stamping a durable row would re-plane it and drop its relations
-	// (bd-r9uce). Implementations must classify by table membership, never
+	// mis-stamping a durable row would re-plane it and drop its relations.
+	// Implementations must classify by table membership, never
 	// by flags, and both modes must agree (byte-identity oracle).
 	WispPlaneIDs(ctx context.Context, ids []string) (map[string]bool, error)
 }

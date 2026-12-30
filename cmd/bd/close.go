@@ -37,8 +37,8 @@ When closing multiple issues, provide one --reason for all IDs or repeat
 to the first ID, the second --reason to the second ID, regardless of where
 the flags appear in the command line.`,
 	// Refuse a missing ID in argument validation, before root's
-	// PersistentPreRunE can open the store, migrate, or auto-import
-	// (bd-m00pb); see updateCmd for the full rationale.
+	// PersistentPreRunE can open the store, migrate, or auto-import;
+	// see updateCmd for the full rationale.
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && !AllowLastTouchedFallback() {
 			return HandleErrorRespectJSON("no issue ID provided (the last-touched fallback only applies in interactive sessions; pass an explicit issue ID or set BD_LAST_TOUCHED_FALLBACK=1)")
@@ -405,7 +405,7 @@ func resolveCloseReasons(cmd *cobra.Command, args []string) ([]string, []string,
 	}
 
 	// Desire-path: "bd done <id> <message>" treats last positional arg as reason
-	// when no reason flag was explicitly provided (hq-pe8ce)
+	// when no reason flag was explicitly provided
 	if len(reasons) == 0 && cmd.CalledAs() == "done" && len(args) >= 2 {
 		reasons = []string{args[len(args)-1]}
 		args = args[:len(args)-1]

@@ -19,10 +19,10 @@ func TestMain(m *testing.M) {
 
 // testMainInner holds TestMain's body so its defer runs before the process
 // exits — os.Exit skips deferred calls, so TestMain itself must never defer
-// anything (be-5kkk6).
+// anything.
 func testMainInner(m *testing.M) int {
 	os.Setenv("BEADS_TEST_MODE", "1")
-	// AD-01 (be-c5p): allow doctor/fix tests through the dolt.New
+	// AD-01: allow doctor/fix tests through the dolt.New
 	// database-name firewall when they connect to the spawned test server.
 	os.Setenv("BEADS_TEST_SERVER", "1")
 	if err := testutil.EnsureDoltContainerForTestMain(); err != nil {

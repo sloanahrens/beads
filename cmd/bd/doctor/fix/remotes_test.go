@@ -37,7 +37,7 @@ func newIdentityTestStore(t *testing.T, dir, prefix string) (store *dolt.DoltSto
 	}
 
 	// Hash the test name: subtest names blow past Dolt's database-name
-	// length limit if used verbatim (bd-nxt5e).
+	// length limit if used verbatim.
 	h := sha256.Sum256([]byte(t.Name() + fmt.Sprintf("%d", time.Now().UnixNano())))
 	dbName := "fixident_" + hex.EncodeToString(h[:6])
 

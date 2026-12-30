@@ -349,7 +349,7 @@ func TestCheckGitHooks(t *testing.T) {
 
 			runInDir(t, tmpDir, func() {
 				if tc.hasGitDir {
-					// Copy cached git template (bd-ktng optimization)
+					// Copy cached git template (optimization)
 					initGitTemplate()
 					if gitTemplateErr != nil {
 						t.Fatalf("git template init failed: %v", gitTemplateErr)
@@ -729,7 +729,7 @@ func TestParseVersionParts(t *testing.T) {
 	}
 }
 
-// TestInteractiveFlagParsing verifies the --interactive flag is registered (bd-3xl)
+// TestInteractiveFlagParsing verifies the --interactive flag is registered
 func TestInteractiveFlagParsing(t *testing.T) {
 	// Verify the flag exists and has the right short form
 	flag := doctorCmd.Flags().Lookup("interactive")
@@ -744,7 +744,7 @@ func TestInteractiveFlagParsing(t *testing.T) {
 	}
 }
 
-// TestOutputFlagParsing verifies the --output flag is registered (bd-9cc)
+// TestOutputFlagParsing verifies the --output flag is registered
 func TestOutputFlagParsing(t *testing.T) {
 	flag := doctorCmd.Flags().Lookup("output")
 	if flag == nil {
@@ -758,7 +758,7 @@ func TestOutputFlagParsing(t *testing.T) {
 	}
 }
 
-// TestExportDiagnostics verifies the export functionality (bd-9cc)
+// TestExportDiagnostics verifies the export functionality
 func TestExportDiagnostics(t *testing.T) {
 	tmpDir := t.TempDir()
 	outputPath := filepath.Join(tmpDir, "diagnostics.json")
@@ -827,7 +827,7 @@ func TestExportDiagnostics(t *testing.T) {
 	}
 }
 
-// TestExportDiagnosticsInvalidPath verifies error handling (bd-9cc)
+// TestExportDiagnosticsInvalidPath verifies error handling
 func TestExportDiagnosticsInvalidPath(t *testing.T) {
 	result := doctorResult{
 		Path:      "/test/path",

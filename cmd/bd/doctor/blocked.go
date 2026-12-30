@@ -17,7 +17,7 @@ const BlockedConsistencyCheckName = "Blocked State"
 const blockedFixHint = "Run: bd doctor --fix"
 
 // CheckBlockedConsistencyWithStore reports issues and wisps whose denormalized
-// is_blocked flag disagrees with the dependency graph (bd-6dnrw.37). is_blocked
+// is_blocked flag disagrees with the dependency graph. is_blocked
 // is derived state maintained by the local write paths and by a post-pull
 // recompute scoped to the merge diff; a recompute that failed after its merge
 // committed, or a conflicted pull resolved by hand, can leave it stale, and a

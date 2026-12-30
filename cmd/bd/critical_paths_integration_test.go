@@ -107,7 +107,7 @@ func TestBurnWisps(t *testing.T) {
 			t.Fatalf("Failed to create wisp: %v", err)
 		}
 
-		// burnWisps deletes atomically within a single transaction (bd-6py7):
+		// burnWisps deletes atomically within a single transaction:
 		// a nonexistent ID makes DeleteIssue fail, rolling back the whole batch,
 		// so the valid wisp is NOT deleted.
 		if _, err := burnWisps(ctx, s, []string{"nonexistent-id", wisp.ID}, "test"); err == nil {

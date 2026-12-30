@@ -125,7 +125,7 @@ Examples:
 
 		// Prune remote-tracking refs before GC: they still anchor the entire
 		// pre-flatten chain, and with them in place GC reclaims nothing on any
-		// workspace that has ever pushed or fetched (bd-agctw).
+		// workspace that has ever pushed or fetched.
 		sizeBefore := storeSizeBytes(ctx)
 		pruned, tags := pruneRemoteRefsForGC(ctx)
 		if !jsonOutput {

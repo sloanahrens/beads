@@ -490,7 +490,7 @@ func CheckFreshClone(repoPath string) DoctorCheck {
 			// metadata.json omits the port, causing credentials lookup to miss when
 			// the actual server runs on a different port (e.g. 3306 for
 			// externally-hosted Dolt). That mismatch produced spurious
-			// "Fresh clone detected" warnings (bd-tzo9).
+			// "Fresh clone detected" warnings.
 			password := cfg.GetDoltServerPasswordForPort(port)
 			dbName := cfg.GetDoltDatabase()
 			result := checkFreshCloneDB(host, port, user, password, dbName, cfg.GetDoltServerTLS())

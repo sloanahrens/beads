@@ -115,7 +115,7 @@ func TestListExplicitDBPathRebindsTargetContext(t *testing.T) {
 		"HOME="+t.TempDir(),
 		"XDG_CONFIG_HOME="+t.TempDir(),
 		"BEADS_TEST_MODE=1",
-		// AD-01 (be-c5p): the subprocess connects to a testdb_*-named DB on
+		// AD-01: the subprocess connects to a testdb_*-named DB on
 		// the test container; pass the firewall opt-in so dolt.New allows it.
 		"BEADS_TEST_SERVER=1",
 		"BEADS_DIR="+callerBeadsDir,

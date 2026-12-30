@@ -8,7 +8,7 @@ import (
 )
 
 // CheckCloneLocalFKs detects clone-local (dolt_ignored) tables whose foreign
-// keys into the tracked plane have been severed by a hard reset (bd-7bpkd):
+// keys into the tracked plane have been severed by a hard reset:
 // DOLT_RESET('--hard') swaps the tracked table's backing object and silently
 // drops the untracked table's constraint — enforcement stops, the loss
 // survives server restarts, and orphan rows accumulate from the first squash

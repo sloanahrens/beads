@@ -372,7 +372,7 @@ func TestTryIncrementalExport_ThresholdExceededFallsBack(t *testing.T) {
 
 	// One more change than the lowered threshold, written as a single batch
 	// rather than one CreateIssue per row: long runs of sequential writes over
-	// one held connection tripped read timeouts (be-fgd).
+	// one held connection tripped read timeouts.
 	h.mustCreateBatch(t, ctx, threshold+1, "thr-")
 	c2 := h.mustCommit(t, ctx, "flood")
 

@@ -233,7 +233,7 @@ func TestCheckMailThreadIntegrity_ValidThreads(t *testing.T) {
 	// On Dolt/MySQL, pragma_table_info is not available, so the check
 	// returns StatusOK with "N/A" message. This is expected behavior —
 	// the check functions will be updated to use Dolt-compatible queries
-	// in later subtasks (bd-o0u.2+).
+	// in later subtasks.
 	if check.Status != StatusOK {
 		t.Errorf("Status = %q, want %q: %s", check.Status, StatusOK, check.Message)
 	}

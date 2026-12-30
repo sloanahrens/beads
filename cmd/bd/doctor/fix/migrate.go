@@ -52,7 +52,7 @@ func DatabaseVersionWithBdVersion(path string, bdVersion string) error {
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
 		// No database - create a new Dolt store. Creation is this branch's
 		// explicit purpose, so opt out of the dolt.New create-guard
-		// (bd-kjfsq: without CreateIfMissing the guard fails the fix with
+		// (without CreateIfMissing the guard fails the fix with
 		// "database not found" on exactly the fresh clones it exists for).
 		fmt.Println("  → No database found, creating Dolt store...")
 
@@ -65,7 +65,7 @@ func DatabaseVersionWithBdVersion(path string, bdVersion string) error {
 		defer func() { _ = store.Close() }()
 
 		// Create local marker directory so FindDatabasePath can discover the
-		// database. Server mode doesn't create it automatically (bd-u8rda).
+		// database. Server mode doesn't create it automatically.
 		if mkErr := os.MkdirAll(dbPath, 0o750); mkErr != nil {
 			fmt.Printf("  Warning: failed to create dolt marker dir: %v\n", mkErr)
 		}

@@ -21,7 +21,7 @@ func TestCheckClassicArtifacts_NoArtifacts(t *testing.T) {
 	}
 }
 
-// TestScanForArtifacts_JSONLInDoltDir — JSONL artifact scanning removed (bd-9ni.2)
+// TestScanForArtifacts_JSONLInDoltDir — JSONL artifact scanning removed
 func TestScanForArtifacts_JSONLInDoltDir(t *testing.T) {
 	t.Skip("JSONL artifact scanning removed as part of JSONL removal (bd-9ni.2)")
 }
@@ -370,7 +370,7 @@ func TestScanForArtifacts_SkipsGitInternalsButScansBeadsWorktrees(t *testing.T) 
 	}
 }
 
-// TestScanForArtifacts_NonEmptyInteractionsJSONL — JSONL artifact scanning removed (bd-9ni.2)
+// TestScanForArtifacts_NonEmptyInteractionsJSONL — JSONL artifact scanning removed
 func TestScanForArtifacts_NonEmptyInteractionsJSONL(t *testing.T) {
 	t.Skip("JSONL artifact scanning removed as part of JSONL removal (bd-9ni.2)")
 }

@@ -231,7 +231,7 @@ func TestGitHooksWithExistingHooks_E2E(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONLWithUncommittedChanges_E2E — removed: UntrackedJSONL function removed (bd-9ni.2)
+// TestUntrackedJSONLWithUncommittedChanges_E2E — removed: UntrackedJSONL function removed
 func TestUntrackedJSONLWithUncommittedChanges_E2E(t *testing.T) {
 	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
 }

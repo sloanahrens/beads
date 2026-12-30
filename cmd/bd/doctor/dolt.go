@@ -44,7 +44,7 @@ func openDoltDB(beadsDir string) (*sql.DB, *configfile.Config, error) {
 	// still takes precedence inside GetDoltServerPasswordForPort. Without this,
 	// externally-hosted Dolt servers that keep credentials in
 	// ~/.config/beads/credentials fail doctor checks with "Access denied" while
-	// regular CRUD commands succeed (bd-h5k7).
+	// regular CRUD commands succeed.
 	password := cfg.GetDoltServerPasswordForPort(port)
 
 	connStr := doltutil.ServerDSN{
@@ -691,7 +691,7 @@ func probeForCorrectDatabase(conn *doltConn) string {
 // checkOrphanTestServers reports leaked test-only dolt sql-server processes
 // system-wide (see doltserver.CountOrphanedTestServers): a test suite's
 // shared server that survived its owning process (e.g. a SIGKILLed `go
-// test` run), still holding a port and ~200MB of memory (be-4c2). This is
+// test` run), still holding a port and ~200MB of memory. This is
 // independent of the current project's backend or connection state, so it
 // runs in every branch of runDoltHealthChecksInternal.
 func checkOrphanTestServers() DoctorCheck {
@@ -778,8 +778,7 @@ func checkSharedServerHealth(beadsDir string) DoctorCheck {
 // dolt server log tail shows "root hash doesn't exist" and the affected
 // databases hold no recoverable data (empty journal, empty oldgen). The
 // repair (backup + reinitialize) is destructive, so it only runs via
-// bd doctor --fix with explicit confirmation — never automatically
-// (bd-6dnrw.6).
+// bd doctor --fix with explicit confirmation — never automatically.
 func CheckCorruptManifest(path string) DoctorCheck {
 	beadsDir := ResolveBeadsDirForRepo(path)
 	if !IsDoltBackend(beadsDir) {

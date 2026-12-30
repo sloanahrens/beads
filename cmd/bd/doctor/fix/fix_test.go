@@ -115,7 +115,7 @@ func TestGitHooks_Validation(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONL_Validation — removed: UntrackedJSONL function removed (bd-9ni.2)
+// TestUntrackedJSONL_Validation — removed: UntrackedJSONL function removed
 func TestUntrackedJSONL_Validation(t *testing.T) {
 	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
 }

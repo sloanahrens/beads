@@ -12,8 +12,8 @@ import (
 
 // doltNewGuardFiles are the test files whose dolt.New calls must create their
 // database. In server mode dolt.New refuses to CREATE DATABASE unless
-// Config.CreateIfMissing is set, and these tests open a fresh path each time
-// (be-vf7n). A call that is not a fresh create must be listed in
+// Config.CreateIfMissing is set, and these tests open a fresh path each time.
+// A call that is not a fresh create must be listed in
 // doltNewReopenSites instead.
 var doltNewGuardFiles = []string{
 	"config_test.go",

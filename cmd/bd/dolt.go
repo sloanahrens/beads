@@ -211,14 +211,13 @@ type persistedRemoteProber interface {
 // "no remote configured" case that may exit 0. isRemoteNotFoundErr alone is a
 // loose string match that also fires on deleted/renamed remote-side repos,
 // missing remote branches, and typoed remote names — real sync failures that
-// must keep a non-zero exit so agents and CI notice (bd-6dnrw.7). Only an
+// must keep a non-zero exit so agents and CI notice. Only an
 // actually-empty dolt_remotes table makes the skip safe; if the remotes can't
 // be listed, treat the failure as real. An empty table alone is still not
 // proof in server mode: a freshly auto-started sql-server can report empty
 // dolt_remotes at cold start even though remotes are persisted on disk
 // (GH#2118) — the same reason the remote-migrate gate reads repo_state.json
-// directly — so the on-disk probe must agree before the skip fires
-// (bd-578h9.10).
+// directly — so the on-disk probe must agree before the skip fires.
 func isConfirmedNoRemote(ctx context.Context, st remoteLister, err error) bool {
 	if !isRemoteNotFoundErr(err) {
 		return false
@@ -1061,7 +1060,7 @@ func renderLocalDoltStatus(state *doltserver.State, serverDir string) {
 //     the server lifecycle is owned by something outside bd (e.g. an
 //     orchestrator or systemd unit), so no bd PID file exists. Without
 //     this branch, status reports "not running" even when bd CRUD
-//     commands successfully connect to the server (be-0eyj).
+//     commands successfully connect to the server.
 //
 // When false, the caller falls back to the PID-file path that reports
 // PID, port, log path, and data directory for bd-managed servers.
@@ -1229,7 +1228,7 @@ servers are preserved.`,
 
 // staleDatabasePrefixes lists database name prefixes that
 // `bd dolt clean-databases` will drop. This is the cleanup side of the
-// test/prod split. Two sibling lists must converge with it (be-avn):
+// test/prod split. Two sibling lists must converge with it:
 //   - internal/storage/dolt/store.go:testDatabasePrefixes (firewall side)
 //   - .gc/system/packs/dolt/formulas/mol-dog-stale-db.toml (city formula)
 //
@@ -2196,7 +2195,7 @@ func openDoltServerConnection() (*sql.DB, func(), error) {
 
 // doltServerPidFile returns the path to the PID file for the managed dolt server.
 // logDoltConfigChange appends an audit entry to .beads/dolt-config.log.
-// Includes the beadsDir path for debugging worktree config pollution (bd-la2cl).
+// Includes the beadsDir path for debugging worktree config pollution.
 func logDoltConfigChange(beadsDir, key, value string) {
 	logPath := filepath.Join(beadsDir, "dolt-config.log")
 	actor := os.Getenv("BEADS_ACTOR")

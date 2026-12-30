@@ -12,7 +12,7 @@ import (
 	"github.com/steveyegge/beads/internal/testutil"
 )
 
-// Template git repository optimization (bd-ktng):
+// Template git repository optimization:
 // Instead of spawning `git init` per test, create a single template repo
 // and copy its .git/ directory for each test.
 

@@ -13,7 +13,7 @@ import (
 var depKeyTables = []string{"dependencies", "wisp_dependencies"}
 
 // DepKeyAnomalies summarizes one table's leftovers from the #4259 rekey
-// backfill (bd-6dnrw.17): rows whose surrogate id is not the deterministic
+// backfill: rows whose surrogate id is not the deterministic
 // depid.New(issue_id, target) — per-clone-random keys that break bd dolt pull —
 // and rows with no target at all (NULL in all three typed columns), which the
 // backfill deliberately leaves untouched.
@@ -70,7 +70,7 @@ func ScanDependencyKeys(ctx context.Context, db *sql.DB) ([]DepKeyAnomalies, err
 	return out, nil
 }
 
-// DependencyKeys repairs rekey-backfill leftovers (bd-6dnrw.17): mis-keyed
+// DependencyKeys repairs rekey-backfill leftovers: mis-keyed
 // rows are re-keyed to their deterministic id, and rows with no target are
 // removed — they point at nothing, so their natural identity (and therefore
 // their deterministic key) is unknowable, and ck_dep_one_target forbids

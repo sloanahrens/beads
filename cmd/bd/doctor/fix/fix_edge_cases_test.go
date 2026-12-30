@@ -242,7 +242,7 @@ func TestGitHooks_EdgeCases(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONL_EdgeCases — removed: UntrackedJSONL function removed (bd-9ni.2)
+// TestUntrackedJSONL_EdgeCases — removed: UntrackedJSONL function removed
 func TestUntrackedJSONL_EdgeCases(t *testing.T) {
 	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
 }

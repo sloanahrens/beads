@@ -559,7 +559,7 @@ func runDiagnostics(path string) doctorResult {
 		result.OverallOK = false
 	}
 
-	// Check 7b: Multi-repo custom types discovery (bd-9ji4z)
+	// Check 7b: Multi-repo custom types discovery
 	multiRepoTypesCheck := convertWithCategory(doctor.CheckMultiRepoTypes(path), doctor.CategoryData)
 	result.Checks = append(result.Checks, multiRepoTypesCheck)
 	// Don't fail overall check for multi-repo types, just informational
@@ -577,7 +577,7 @@ func runDiagnostics(path string) doctorResult {
 	}
 
 	// Check 7e1: Corrupt-manifest state (GH#3290). Detection only; the
-	// destructive backup+reinit repair runs solely via doctor --fix (bd-6dnrw.6).
+	// destructive backup+reinit repair runs solely via doctor --fix.
 	corruptManifestCheck := convertDoctorCheck(doctor.CheckCorruptManifest(path))
 	result.Checks = append(result.Checks, corruptManifestCheck)
 	if corruptManifestCheck.Status == statusError {
@@ -591,7 +591,7 @@ func runDiagnostics(path string) doctorResult {
 		result.OverallOK = false
 	}
 
-	// Check 7f1: Dolt remote URL collision with git origin (be-7eu1d)
+	// Check 7f1: Dolt remote URL collision with git origin
 	doltOriginCheck := convertWithCategory(doctor.CheckDoltRemoteGitOrigin(path), doctor.CategoryDolt)
 	result.Checks = append(result.Checks, doltOriginCheck)
 
@@ -626,7 +626,7 @@ func runDiagnostics(path string) doctorResult {
 	}
 
 	// Check 10b: Rekey-backfill leftovers — randomly-keyed or targetless
-	// dependency rows that survive the #4259 migration backfill (bd-6dnrw.17).
+	// dependency rows that survive the #4259 migration backfill.
 	depKeyCheck := convertWithCategory(doctor.CheckDependencyKeysWithStore(sharedStore), doctor.CategoryMetadata)
 	result.Checks = append(result.Checks, depKeyCheck)
 	if depKeyCheck.Status == statusError || depKeyCheck.Status == statusWarning {
@@ -634,7 +634,7 @@ func runDiagnostics(path string) doctorResult {
 	}
 
 	// Check 10c: is_blocked consistency — derived flags a skipped post-pull
-	// recompute can leave stale (bd-6dnrw.37). `bd ready` trusts is_blocked, so
+	// recompute can leave stale. `bd ready` trusts is_blocked, so
 	// staleness silently hides ready work; the full recompute repairs it.
 	// Warn-only (does not fail OverallOK): this is a new check shipping in a
 	// patch, and is_blocked is self-healing via 'bd doctor --fix' / the next
@@ -793,7 +793,7 @@ func runDiagnostics(path string) doctorResult {
 	result.Checks = append(result.Checks, orphanedDepsCheck)
 	// Don't fail overall check for orphaned deps, just warn
 
-	// Check 21b: Clone-local FKs severed by hard resets (bd-7bpkd)
+	// Check 21b: Clone-local FKs severed by hard resets
 	cloneLocalFKCheck := convertDoctorCheck(doctor.CheckCloneLocalFKs(path))
 	result.Checks = append(result.Checks, cloneLocalFKCheck)
 	// Don't fail overall check for severed clone-local FKs, just warn

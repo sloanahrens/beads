@@ -32,7 +32,7 @@ func fixTestServerPort() int {
 // without Docker stay green. A CI job that sets BEADS_FIX_REQUIRE_DOLT=1
 // (after pulling the Dolt image) turns the missing container into a hard
 // failure instead — the guard that keeps this suite from silently going dark
-// again (bd-nxt5e: every DB-backed test here skipped for months, locally and
+// again (every DB-backed test here skipped for months, locally and
 // in CI, with nothing noticing). Once the container IS up, dolt.New failures
 // must be t.Fatal, never t.Skip.
 func requireFixDoltContainer(t *testing.T) {
@@ -86,7 +86,7 @@ func newFixTestStore(t *testing.T, dir string, prefix string) *dolt.DoltStore {
 
 	// Create store connected to the same database. CreateIfMissing is
 	// required: the per-test database does not exist yet, and dolt.New's
-	// create-guard refuses to create it implicitly (bd-nxt5e — its absence
+	// create-guard refuses to create it implicitly (its absence
 	// made every test using this helper skip).
 	dbPath := filepath.Join(beadsDir, "beads.db")
 	store, err := dolt.New(ctx, &dolt.Config{

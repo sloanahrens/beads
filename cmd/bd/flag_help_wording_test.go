@@ -23,7 +23,7 @@ func TestIncludeInfraHelpNamesEphemeralAndWisp(t *testing.T) {
 	}
 }
 
-// be-ayek: the usage-metrics subsystem was deleted (be-xu2.21), so --machine
+// be-ayek: the usage-metrics subsystem was deleted, so --machine
 // turns nothing metrics-related off. Its help must not promise that effect, and
 // must still list the ones machine mode has.
 func TestMachineFlagHelpDoesNotPromiseMetrics(t *testing.T) {
@@ -43,7 +43,7 @@ func TestMachineFlagHelpDoesNotPromiseMetrics(t *testing.T) {
 
 // be-3qk: --repo takes a filesystem PATH, not a rig/repository name; the
 // wording that said "Target repository" sent an agent's bead into a
-// bootstrapped local database named after a rig (be-z03).
+// bootstrapped local database named after a rig.
 func TestCreateRepoFlagHelpSaysPath(t *testing.T) {
 	use := createCmd.Flags().Lookup("repo").Usage
 	if !strings.Contains(strings.ToLower(use), "path") {
