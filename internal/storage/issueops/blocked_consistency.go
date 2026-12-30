@@ -29,7 +29,7 @@ var ErrBlockedRecomputeDirtyGraph = errors.New("is_blocked recompute needs a cle
 
 // GuardBlockedRecomputeWorkingSet refuses a full is_blocked recompute when the
 // committable graph tables (issues, dependencies) have uncommitted working-set
-// changes (bd-6dnrw.37). The recompute derives is_blocked from the current graph
+// changes. The recompute derives is_blocked from the current graph
 // and stages only `issues`, so running it dirty would either sweep unrelated
 // issue edits into the repair commit or commit flags derived from uncommitted
 // dependency edits that are not part of the same commit. Run it as the first
@@ -83,7 +83,7 @@ func dirtyBlockedRecomputeGraphTables(ctx context.Context, tx DBTX) ([]string, e
 // set, plus the identity of every changed row in each dirty table.
 //
 // It exists so a caller that retries the guard can tell a STUCK working set
-// from a BUSY one (wy-wub2s). The guard's error says only "issues is dirty",
+// from a BUSY one. The guard's error says only "issues is dirty",
 // which is equally true of a fleet committing thousands of rows a minute and of
 // a table left permanently dirty by constraint violations no writer will ever
 // commit. Those need opposite operator responses — wait, versus resolve by hand
@@ -232,7 +232,7 @@ func writeDiffSignatureValue(b *strings.Builder, v any) {
 // always-available full repair: it does not depend on a merge advancing HEAD,
 // so it can recover an is_blocked column left stale by a post-merge recompute
 // that failed after its merge committed, or by a conflicted pull the operator
-// resolved by hand (bd-6dnrw.37). It is idempotent — on a consistent database
+// resolved by hand. It is idempotent — on a consistent database
 // it changes nothing and returns 0.
 func RecomputeAllIsBlockedInTx(ctx context.Context, tx DBTX) (int64, error) {
 	issueIDs, err := allIDs(ctx, tx, "issues")
@@ -259,8 +259,8 @@ func RecomputeAllIsBlockedInTx(ctx context.Context, tx DBTX) (int64, error) {
 // construction, so an IN-batch adds nothing but statement count, and the
 // batched templates' OR-of-correlated-EXISTS shape cannot be decorrelated by
 // the engine — per-outer-row subquery execution made the full repair cost
-// ~80+ statement-seconds on fast hardware and >600s on small cloud CPUs
-// (bd-t9ypt). The id lists are still captured for the journal snapshot, and
+// ~80+ statement-seconds on fast hardware and >600s on small cloud CPUs.
+// The id lists are still captured for the journal snapshot, and
 // len(wispIDs) doubles as the "wisps table exists and has rows" signal.
 func recomputeIsBlockedCounting(ctx context.Context, tx DBTX, issueIDs, wispIDs []string) (int64, error) {
 	if len(issueIDs) == 0 && len(wispIDs) == 0 {
@@ -362,7 +362,7 @@ func unmarkAllBlockedSQL(table, alias, depTable string) string {
 // of the disjunction correlates with the outer row ONLY through
 // d.issue_id = <alias>.id, so membership of the outer id in the union of each
 // branch's issue_ids is the same predicate — but the engine evaluates this
-// form once as hash lookups instead of per outer row (bd-t9ypt). The lockstep
+// form once as hash lookups instead of per outer row. The lockstep
 // test pins the two forms to each other.
 //
 //nolint:gosec // G201: depTable is constant; waitsForGateBlockedSQL is a constant template.
@@ -401,7 +401,7 @@ func shouldBeBlockedIDsUnionSQL(depTable string) string {
 
 // CountIsBlockedInconsistenciesInTx reports how many issue and wisp rows carry a
 // stale is_blocked flag — rows a full recompute would flip. It is the read-only
-// detection behind the bd doctor "Blocked State" check (bd-6dnrw.37); the
+// detection behind the bd doctor "Blocked State" check; the
 // repair is RecomputeAllIsBlockedInTx.
 //
 // The two share no SQL but are pinned together by the blocked-consistency
@@ -442,7 +442,7 @@ func CountIsBlockedInconsistenciesInTx(ctx context.Context, tx DBTX) (int64, err
 //
 // is_blocked is 0 or 1, so the branches are mutually exclusive and the count is
 // their sum. Built on the uncorrelated shouldBeBlockedIDsUnionSQL for the same
-// reason as the full repair (bd-t9ypt): the correlated disjunction form ran per
+// reason as the full repair: the correlated disjunction form ran per
 // outer row and cost whole-table scans per branch. table/alias/depTable are
 // hardcoded constants supplied by the only two callers.
 //

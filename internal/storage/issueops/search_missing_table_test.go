@@ -47,7 +47,7 @@ var searchEntryPoints = []searchEntryPoint{
 // wisp plane does not own -- wisp_labels during hydration -- was answered as
 // "there are no wisps".
 //
-// leases is deliberately absent from this list (unlike before be-2ex):
+// leases is deliberately absent from this list (unlike before):
 // searchTableInTxT now retries with the lease overlay stripped instead of
 // erroring, so a missing leases table no longer reaches this tolerance check
 // at all. See TestSearchInTxEphemeralDegradesOnMissingLeases below.
@@ -84,7 +84,7 @@ func TestSearchInTxEphemeralBrokenWispPlaneIsAnError(t *testing.T) {
 // be-2ex a missing leases table on the wisps-only leg surfaced as a hard
 // error (see TestSearchInTxEphemeralBrokenWispPlaneIsAnError's history);
 // searchTableInTxT now retries with the lease overlay stripped instead, so
-// this leg behaves like every other lease-joining read path (be-cm3).
+// this leg behaves like every other lease-joining read path.
 //
 // SearchIssueIDsInTx is not covered here: its idProjection never joins
 // leases (search.go's idProjection literal leaves joinLeases false), so a

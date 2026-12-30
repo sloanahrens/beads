@@ -3,7 +3,7 @@ package sqlbuild
 import "testing"
 
 // TestGlobToLikePattern exercises globToLikePattern directly against the
-// package that actually calls it from BuildIssueFilterClauses (be-ucslk4).
+// package that actually calls it from BuildIssueFilterClauses.
 // This used to be pinned only against a byte-identical but unreachable copy
 // in internal/storage/issueops, so an escaping regression in this — the
 // live — implementation could ship unseen.

@@ -138,7 +138,7 @@ func alreadyConverged(ctx context.Context, db DBConn, databaseName string, selec
 // The existence probe is not decoration. A Dolt session that issues a FAILING
 // statement stays pinned to its pre-statement catalog snapshot, so a USE of a
 // not-yet-created database would poison this pooled connection for the rest of
-// its life (be-bv7x). Probe with a query that always succeeds, then act.
+// its life. Probe with a query that always succeeds, then act.
 func selectTargetDatabase(ctx context.Context, db DBConn, databaseName string, selector DatabaseSelector) (bool, string, error) {
 	var current sql.NullString
 	if err := db.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&current); err != nil {

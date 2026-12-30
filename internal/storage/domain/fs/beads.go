@@ -102,7 +102,7 @@ func (r *beadsDirFSRepositoryImpl) WriteBeadsGitignore(ctx context.Context) erro
 	}
 	// Existing file: append-only. A wholesale rewrite to the template
 	// destroys local rules (e.g. export negations) the user added — the
-	// gitignore is shared state, not bd-owned (bd-kaaz3).
+	// gitignore is shared state, not bd-owned.
 	missing := missingTemplatePatternLines(string(existing), r.templates.BeadsGitignore)
 	if len(missing) == 0 {
 		return nil

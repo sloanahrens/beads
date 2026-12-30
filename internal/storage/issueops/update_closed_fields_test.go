@@ -29,8 +29,8 @@ func clauseValues(t *testing.T, clauses []string, args []interface{}) map[string
 	return out
 }
 
-// TestManageClosedAtMatchesCloseSemantics pins the close-crossing defaults
-// (ga-kjkv1): closeIssueInTx always writes close_reason and closed_by_session,
+// TestManageClosedAtMatchesCloseSemantics pins the close-crossing defaults:
+// closeIssueInTx always writes close_reason and closed_by_session,
 // including the empty values a caller supplying neither produces, so a generic
 // update that crosses into closed must write them too. Without this a re-close
 // after a generic reopen keeps the PREVIOUS close's session and `bd show`
@@ -131,7 +131,7 @@ func TestManageClosedAtMatchesCloseSemantics(t *testing.T) {
 	}
 }
 
-// TestValidateClosedAtCoherence pins ruling 2's matrix (ga-kjkv1): an explicit
+// TestValidateClosedAtCoherence pins ruling 2's matrix: an explicit
 // closed_at write is allowed only when it leaves the row satisfying the
 // closed-iff-closed_at invariant types.Issue.Validate enforces. The repair path
 // — stamping closed_at on a row that is or becomes closed — stays open.

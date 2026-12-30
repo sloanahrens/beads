@@ -1,6 +1,6 @@
 package issueops
 
-// The candidate prefilter (be-gxe3): a mark or unmark statement is only run for
+// The candidate prefilter: a mark or unmark statement is only run for
 // the ids that can possibly change, so its five correlated EXISTS subqueries
 // never run for a closed, pinned or already-converged row. These tests pin
 // which ids reach which statement; the SQL itself executes in the dolt tier

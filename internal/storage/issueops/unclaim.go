@@ -19,7 +19,7 @@ import (
 // Ownership: only the current assignee may release its own claim. A mismatched
 // actor is rejected with storage.ErrNotOwner rather than a silent no-op, so a
 // second agent cannot yank a claim it does not hold. Ownership is compared
-// under actorMatches (ga-5ksp5), so two spellings of the same Gas Town
+// under actorMatches, so two spellings of the same Gas Town
 // identity (e.g. a dotted alias vs its session-name form) both count as the
 // owner — see canonicalActor. Pass force=true to bypass the ownership check
 // (admin/reaper use, threaded from `bd unclaim --force`).
@@ -56,7 +56,7 @@ func UnclaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string, for
 	// Validate ownership unless the caller forced the release. Without force, a
 	// process may only release its own claim. Compared under actorMatches, not
 	// verbatim, so a caller naming its own identity under a different layer's
-	// spelling (ga-5ksp5) is not refused as a stranger.
+	// spelling is not refused as a stranger.
 	if !force && !actorMatches(oldIssue.Assignee, actor) {
 		return fmt.Errorf("%w: %s is held by %s; coordinate with the holder — pass --force only if their claim is abandoned (crashed agent, expired lease)",
 			storage.ErrNotOwner, id, oldIssue.Assignee)
@@ -66,7 +66,7 @@ func UnclaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string, for
 
 	// Atomic UPDATE: clear assignee, reset status to open, clear started_at,
 	// and rewrite row_lock. The predicate CASes on row_lock rather than
-	// assignee (ga-5ksp5): ownership was already authorized above (or bypassed
+	// assignee: ownership was already authorized above (or bypassed
 	// by force) against the row read into oldIssue, and row_lock is rewritten
 	// by every path that mutates status/assignee/started_at (see the
 	// freshRowLock invariant in lease.go) — so requiring it to still equal
@@ -135,7 +135,7 @@ func finishUnclaimInTx(ctx context.Context, tx DBTX, eventTable string, id strin
 
 // UnclaimIssueIfAssigneeInTx atomically releases a claim only while the issue is
 // still assigned to expectedAssignee — the compare-and-swap inverse of
-// ClaimIssueInTx: a Go-side actorMatches precheck (ga-5ksp5) plus a conditional
+// ClaimIssueInTx: a Go-side actorMatches precheck plus a conditional
 // UPDATE CASed on row_lock, with RowsAffected as the verdict, so a stale
 // releaser can never clobber a claim that has since moved to (or been
 // re-taken by) someone else. "Still assigned to expectedAssignee" is judged
@@ -172,7 +172,7 @@ func UnclaimIssueIfAssigneeInTx(ctx context.Context, tx DBTX, id string, actor s
 
 	// Compare-and-swap precheck: a mismatched holder — including an
 	// already-released issue (empty assignee) — is a loud, typed no-op. Judged
-	// under actorMatches (ga-5ksp5), not verbatim equality, so expectedAssignee
+	// under actorMatches, not verbatim equality, so expectedAssignee
 	// spelled under a different layer's separator convention than the stored
 	// assignee still counts as a match. The read and the UPDATE below run in
 	// the same transaction, so this check and the CAS WHERE clause see the
@@ -183,7 +183,7 @@ func UnclaimIssueIfAssigneeInTx(ctx context.Context, tx DBTX, id string, actor s
 
 	now := time.Now().UTC()
 
-	// Atomic UPDATE CASed on row_lock rather than assignee (ga-5ksp5): the
+	// Atomic UPDATE CASed on row_lock rather than assignee: the
 	// Go-side check above already authorized the swap under actorMatches
 	// against the row read into oldIssue, and row_lock is rewritten by every
 	// path that mutates status/assignee/started_at (see the freshRowLock

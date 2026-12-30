@@ -887,7 +887,7 @@ func assertFired(t *testing.T, got, want []firedHook) {
 // half of the batch firing rule the parity table pins for closeBatchItem. Both
 // compositions reach the same recording close verb, so both had the same defect
 // and both need their own case: a fix applied to one of them passes the other's
-// tests untouched (ga-2yaqp.1).
+// tests untouched.
 //
 // The batch mixes a row that is already closed with one that is not, which is
 // the shape a replayed teardown produces. Only the row that actually closed is

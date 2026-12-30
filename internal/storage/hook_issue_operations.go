@@ -77,7 +77,7 @@ func (o *hookIssueOperations) Close(ctx context.Context, request issueops.CloseR
 // path (hookTrackingLifecycleTransaction.ReopenIssueWithResult). Close and
 // Update stay unconditional on success, also matching their legacy paths —
 // unlike the BATCH close verbs, which fire on Changed so that a replayed
-// teardown does not re-run on_close per item (hookBatchCloser, ga-2yaqp.1).
+// teardown does not re-run on_close per item (hookBatchCloser).
 func (o *hookIssueOperations) Reopen(ctx context.Context, request issueops.ReopenRequest) (issueops.ReopenResult, error) {
 	result, err := o.inner.Reopen(ctx, request)
 	if err == nil && result.Changed {

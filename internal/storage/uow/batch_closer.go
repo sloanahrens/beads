@@ -104,7 +104,7 @@ func closeBatchItem(ctx context.Context, uw UnitOfWork, request publicops.CloseB
 	// The close verbs announce every success, re-close included, because a
 	// SINGLE close must. A batch item must not: a teardown replayed against an
 	// already-closed convoy would run the workspace's on_close script once per
-	// item on every pass (ga-2yaqp.1). The mark is taken here rather than at the
+	// item on every pass. The mark is taken here rather than at the
 	// top of the function so it covers the close and nothing else.
 	mark := markBatchNotifications(uw)
 	if isWisp {

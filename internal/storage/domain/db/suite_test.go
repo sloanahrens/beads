@@ -59,7 +59,7 @@ func (s *testSuite) SetupSuite() {
 		"capture baseline commit hash",
 	)
 
-	// events is dolt_ignored since 0062 (bd-red8u): it lives only in the
+	// events is dolt_ignored since 0062: it lives only in the
 	// working set, so the baseline commit above does not contain it and the
 	// per-test DOLT_RESET below swaps out the issues table it references —
 	// after which the surviving untracked table's fk_events_issue silently

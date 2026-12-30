@@ -108,7 +108,7 @@ func TestReverseDependentsNewlyUnblockedByCloseSQL(t *testing.T) {
 				}
 			}
 			// PLAN GUARD: Dolt plans the per-column OR of target predicates as a
-			// full table scan (be-1jdi), so the branches must never collapse back
+			// full table scan, so the branches must never collapse back
 			// into one OR'd predicate.
 			if strings.Contains(got, " OR ") {
 				t.Errorf("candidate read ORs target predicates instead of UNION ALL branches:\n%s", got)

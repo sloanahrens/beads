@@ -40,7 +40,7 @@ func IsAllowedUpdateField(key string) bool {
 // produces. The update funnels write a column only when the caller names its
 // key, so without these defaults a generic close inherits whatever the previous
 // close left: a re-close after a generic reopen keeps the old session and
-// `bd show` reports the new close as the old session's work (ga-kjkv1). Each
+// `bd show` reports the new close as the old session's work. Each
 // default is suppressed by its own explicit key, so a caller that names the
 // column still wins — the CLI's own closed_by_session pass-through included.
 //
@@ -191,8 +191,8 @@ func ManageStartedAt(oldIssue *types.Issue, updates map[string]interface{}, setC
 // (ClaimIssueInTx, bd update --claim, bd ready --claim) and heartbeat — never by
 // a generic update. A bare `bd update -s in_progress -a <who>` is an interactive
 // hand-dole claim: nobody is heartbeating it, so arming a lease here just turns
-// the claim into reclaim-bait that reverts to open after the TTL (bd-9hpgf,
-// GH#4716). This helper therefore only ever CLEARS lease columns:
+// the claim into reclaim-bait that reverts to open after the TTL (GH#4716).
+// This helper therefore only ever CLEARS lease columns:
 //
 //   - the update moves the row out of the claimed state (not in_progress, or
 //     unassigned): any lease is stale — clear it.
@@ -238,7 +238,7 @@ func ManageLeaseOnUpdate(oldIssue *types.Issue, updates map[string]interface{}) 
 	}
 
 	// newAssignee == oldIssue.Assignee is deliberately verbatim, not
-	// actorMatches (ga-v2k49): a generic update that hand-doles the same
+	// actorMatches: a generic update that hand-doles the same
 	// identity back under a different layer's spelling genuinely rewrites the
 	// assignee column's bytes, so clearing the lease here (as any other
 	// transfer would) is defensible rather than a false positive — it costs

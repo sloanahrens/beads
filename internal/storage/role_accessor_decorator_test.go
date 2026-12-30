@@ -455,7 +455,7 @@ func (*samplesRoleSentinel) List(context.Context, samplesops.ListRequest) (sampl
 // role.
 //
 // THE PASS-THROUGH ROLES are asserted the other way round on purpose, in one
-// paragraph rather than four near-identical ones (bd-8ri3m). Reads fire no
+// paragraph rather than four near-identical ones. Reads fire no
 // completion hooks, so IssueReader, IssueRelations, Counter, StatsReporter,
 // CycleDetector, EdgeReader, BlockingAnnotator, TreeWalker, GraphCounter,
 // ReadyCounter, Querier and InitVerifier deliberately return the inner surface

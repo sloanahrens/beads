@@ -36,17 +36,17 @@ func GetStaleIssuesInTx(ctx context.Context, tx DBTX, filter types.StaleFilter) 
 	}
 
 	// Heartbeats live in the ephemeral leases table and no longer stamp
-	// issues.updated_at (bd-lrgn1), so an actively-worked claim can carry an
+	// issues.updated_at, so an actively-worked claim can carry an
 	// old updated_at: an issue with a heartbeat since the cutoff is not stale.
 	query, args := staleIssuesQuery(statusClause, labelClause, true, filter, cutoff, labelArgs)
 
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil && leasesTableMissing(err) {
-		// Un-migrated database (pre-0055, be-cm3): the NOT EXISTS heartbeat
+		// Un-migrated database (pre-0055): the NOT EXISTS heartbeat
 		// guard reads the leases table directly (not via sqlbuild.LeaseJoin,
 		// so degradeLeaseSQL doesn't apply here). No leases table means no
 		// heartbeats exist at all, so drop the guard and retry instead of
-		// failing `bd stale` outright (be-2ex).
+		// failing `bd stale` outright.
 		query, args = staleIssuesQuery(statusClause, labelClause, false, filter, cutoff, labelArgs)
 		rows, err = tx.QueryContext(ctx, query, args...)
 	}

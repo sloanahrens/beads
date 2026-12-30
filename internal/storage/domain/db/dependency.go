@@ -196,7 +196,7 @@ func (r *dependencySQLRepositoryImpl) Insert(ctx context.Context, dep *types.Dep
 	// parent-child adds (not monotonic: an already-closed child can satisfy an
 	// any-children waits-for gate), a full mark/unmark Recompute. Skipping the
 	// expansion left descendants stale when a blocking edge landed on their
-	// ancestor (bd-6dnrw.44 item 3).
+	// ancestor (item 3).
 	srcIsWisp := opts.UseWispsTable
 	var affectedIssues, affectedWisps []string
 	var aerr error

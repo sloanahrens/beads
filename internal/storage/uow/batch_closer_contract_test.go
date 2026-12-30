@@ -72,7 +72,7 @@ func newUOWBatchCloserFixture(t *testing.T, provider UnitOfWorkProvider, prefix 
 		CreateWisp:    kit.CreateWisp,
 		AddDependency: kit.AddDependency,
 		// Local, because the shared kit exposes no comment hook. Folding it in
-		// is an S0 follow-up (bd-kue5t); editing the frozen kit from this slice
+		// is an S0 follow-up; editing the frozen kit from this slice
 		// would collide with the five running beside it.
 		AddComment: func(ctx context.Context, issueID, actor, text string) error {
 			return RunTx(ctx, provider, func(ctx context.Context, uw UnitOfWork) (string, error) {

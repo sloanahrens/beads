@@ -169,8 +169,8 @@ func newUOWIssueOperationsFixture(t *testing.T, ctx context.Context) conformance
 // scanRawSQLValue copies one raw SQL column into a destination pointer,
 // covering the destination types the role conformance contracts scan into.
 //
-// The set of supported destinations is part of the frozen scaffolding surface
-// (bd-kue5t): every uow role wiring reaches its scalar reads through here, so a
+// The set of supported destinations is part of the frozen scaffolding surface:
+// every uow role wiring reaches its scalar reads through here, so a
 // role slice that needs a new destination type routes the addition through a
 // follow-up commit against that bead rather than adding a second scanner of its
 // own.

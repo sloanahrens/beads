@@ -11,18 +11,18 @@ import (
 )
 
 // auxRekeyPass names one clone-local convergence pass over the aux tables.
-// Each pass is gated three ways (bd-578h9): markerVersion is the ignored
+// Each pass is gated three ways: markerVersion is the ignored
 // (clone-local) migration that records the pass's completion — the rewrite
 // runs only while it is still pending, and ignoredSource.migrate records it
 // later in the same MigrateUp pass; shippedMainVersion is the main-source
 // schema version that shipped in the same release, distinguishing the
 // lineage's first pass-aware migration from a fresh clone of an
-// already-converged lineage (skip the rewrite, record the marker —
-// bd-578h9.4); sentinelKey is the clone-local in-progress sentinel
+// already-converged lineage (skip the rewrite, record the marker);
+// sentinelKey is the clone-local in-progress sentinel
 // (local_metadata, dolt-ignored) set before the first UPDATE and cleared
 // after the last table, so a crashed pass resumes on the next MigrateUp even
 // though the main cursor already advanced past shippedMainVersion in the
-// crashed pass (bd-578h9.16).
+// crashed pass.
 type auxRekeyPass struct {
 	markerVersion      int
 	shippedMainVersion int
@@ -173,8 +173,8 @@ var auxRekeyTables = []auxRekeyTable{
 	},
 }
 
-// rekeyAuxRowIDs converges the primary keys that migration 0037 randomized
-// (bd-6dnrw.2). 0037 backfilled the CHAR(36) ids of events, comments,
+// rekeyAuxRowIDs converges the primary keys that migration 0037 randomized.
+// 0037 backfilled the CHAR(36) ids of events, comments,
 // issue_snapshots and compaction_snapshots with per-clone-random UUID()s, so
 // legacy clones that migrated independently hold the same logical rows under
 // different keys and their merges duplicate or refuse. This rewrites every
@@ -234,8 +234,7 @@ func rekeyAuxRowIDsPending(ctx context.Context, db DBConn, mainVersionBefore int
 	}
 	// The fresh-clone skip must not fire on a lineage whose previous pass
 	// crashed mid-rekey: that pass already advanced the main cursor past the
-	// shipped version, but its sentinel proves the rewrite never finished
-	// (bd-578h9.16).
+	// shipped version, but its sentinel proves the rewrite never finished.
 	if mainVersionBefore >= pass.shippedMainVersion && !resume {
 		return false, nil
 	}

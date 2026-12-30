@@ -29,7 +29,7 @@ func orphanDependencyPredicate(table string) string {
 
 // PruneOrphanDependenciesInTx removes (or, under dryRun, counts) dependency
 // rows in `dependencies` and `wisp_dependencies` whose issue or target no
-// longer exists (be-cgr). The sources of pruned edges that still exist get
+// longer exists. The sources of pruned edges that still exist get
 // their blocked state recomputed in the same transaction, so a row that was
 // held blocked by a vanished target is released with the edge.
 //

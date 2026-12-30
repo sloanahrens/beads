@@ -28,7 +28,7 @@ func ListRemoteRefs(ctx context.Context, db DBConn) ([]string, error) {
 // PruneRemoteRefs deletes every cached remote-tracking ref and returns the
 // names deleted. After a history squash (Flatten/Compact) these refs still
 // anchor the pre-squash commit chain, so DOLT_GC treats the entire old history
-// as reachable and reclaims nothing (bd-agctw). Pruning is safe on a squashed
+// as reachable and reclaims nothing. Pruning is safe on a squashed
 // workspace: the refs are local caches only — nothing is deleted on the remote
 // itself — and the next push or fetch re-creates them at the new tip.
 //

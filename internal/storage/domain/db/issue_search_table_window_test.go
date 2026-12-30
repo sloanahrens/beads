@@ -11,9 +11,9 @@ import (
 // TestIssueSearchUnionWindow's Go-side-sort membership cases: #5587 fixed the
 // union seam, and these pin the routes that never reach it — SkipWisps and an
 // empty/missing wisps table — where searchTable/scanFilterIDs and the counts
-// twin's finishSearchCountsPage trimmed to the limit with no sort anywhere
-// (bd-69c1a), and a reversed id sort additionally kept the byte-FIRST rows
-// because sqlbuild.Less ignored sortDesc for "id" (bd-jao3t).
+// twin's finishSearchCountsPage trimmed to the limit with no sort anywhere, and
+// a reversed id sort additionally kept the byte-FIRST rows
+// because sqlbuild.Less ignored sortDesc for "id".
 //
 // Subtest ORDER is load-bearing: the durable-only cases run first, while the
 // wisps table is still empty, so the wisps-empty probe route is genuinely

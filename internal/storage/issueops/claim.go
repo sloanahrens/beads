@@ -54,7 +54,7 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 	// close on the same row is forced to conflict rather than silently
 	// cell-merge. The lease itself is granted separately below, in the
 	// ephemeral leases table — claims commit (status/assignee are
-	// history-worthy) but lease grants and heartbeats do not (bd-lrgn1).
+	// history-worthy) but lease grants and heartbeats do not.
 	rowLockClause, rowLockArgs := RowLockClause()
 
 	// An issue is claimable from "open" plus any configured custom status whose
@@ -67,7 +67,7 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 	}
 	statusPlaceholders, statusArgs := buildSQLInClause(claimableStatuses)
 
-	// Pool-aware claim (bd-bguz6): a dispatcher may pre-assign issues to a
+	// Pool-aware claim: a dispatcher may pre-assign issues to a
 	// pool pseudo-assignee (e.g. "fable-crew"). Aliases listed in the
 	// claim.pools config are claimable by any actor through the same CAS;
 	// issues assigned to a real actor keep their anti-steal protection.
@@ -78,10 +78,10 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 
 	// Claimability of the assignee slot, judged in Go against oldIssue (the
 	// pre-image read above, inside this same transaction) rather than as a
-	// spelling-sensitive SQL predicate (ga-v2k49, same shape as ga-5ksp5's
+	// spelling-sensitive SQL predicate (same shape as
 	// unclaim.go fix): empty/unassigned, already this actor — including an
 	// idempotent re-claim spelled under a different layer's separator
-	// convention (ga-wzl83) — or assigned to a claim-pool alias. That last
+	// convention — or assigned to a claim-pool alias. That last
 	// membership test is deliberately exact-string, unlike actorMatches right
 	// beside it: a pool alias (e.g. "fable-crew") is a literal claim.pools
 	// config value, not a Gas Town identity that gets respelled per layer, so
@@ -140,7 +140,7 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 			return nil, fmt.Errorf("failed to get current claim state: %w", err)
 		}
 		// Idempotent: if already claimed in_progress by the same actor —
-		// including a spelling difference across layers (ga-wzl83) — treat as
+		// including a spelling difference across layers — treat as
 		// success. This supports agent retry workflows where claim may be
 		// called multiple times after transient failures (GH#8).
 		if actorMatches(assignee, actor) && currentStatus == types.StatusInProgress {
@@ -173,13 +173,13 @@ func ClaimIssueInTx(ctx context.Context, tx DBTX, id string, actor string) (*Cla
 				// Do not name a release command here — not `bd unclaim`, not
 				// `bd unclaim --force`. Refusal copy that names one gets
 				// pattern-matched by batch agents into an unclaim+claim
-				// steamroller of live claims (wy-yuclk). Point at the holder;
+				// steamroller of live claims. Point at the holder;
 				// bd reclaim is safe to name because it only recovers claims
 				// whose lease has already expired.
 				//
 				// This copy deliberately omits the parseable " by <assignee>"
 				// tail, so ParseClaimConflict recovers the holder from the
-				// typed field rather than the prose (bd-at6rc).
+				// typed field rather than the prose.
 				refusal = fmt.Errorf("%w: already assigned to %q — coordinate with the holder; if their claim is abandoned (crashed agent), lease expiry will surface it for bd reclaim", storage.ErrAlreadyClaimed, assignee)
 			default:
 				refusal = fmt.Errorf("%w%s%s", storage.ErrAlreadyClaimed, storage.ClaimedByFragment, assignee)
@@ -317,7 +317,7 @@ func ClaimPoolAliasesInTx(ctx context.Context, tx DBTX) ([]string, error) {
 // ParseClaimPools parses a raw claim.pools config value (comma-separated,
 // whitespace-trimmed) into the pool alias list. Shared by the claim CAS
 // (ClaimPoolAliasesInTx, and its domain/db dual) and the cmd-layer reassign
-// fence (bd-98s5c), so the alias set can never drift between --claim and
+// fence, so the alias set can never drift between --claim and
 // -a/--assignee — the two verbs must agree on which holders are pools.
 func ParseClaimPools(raw string) []string {
 	var pools []string

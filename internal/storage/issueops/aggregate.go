@@ -147,7 +147,7 @@ func ValidateScalarUpdates(ctx context.Context, tx DBTX, updates map[string]inte
 //
 // The no-op and self-transfer exits (request.Patch.Assignee.Value against
 // before.Assignee, and before.Assignee against request.Actor) are judged
-// under actorMatches, not verbatim equality (ga-5ksp5): the same Gas Town
+// under actorMatches, not verbatim equality: the same Gas Town
 // identity arrives here spelled differently depending on which layer
 // produced the string (a dotted alias vs its session-name form — see
 // canonicalActor), and a byte-for-byte comparison would wrongly fence a
@@ -161,7 +161,7 @@ func AuthorizeAssigneeTransferWithPools(before *types.Issue, request publicops.U
 	if !request.Patch.Assignee.Set || actorMatches(request.Patch.Assignee.Value, before.Assignee) || request.ExpectedAssignee != nil || request.ForceAssigneeTransfer || before.Status != types.StatusInProgress || before.Assignee == "" || actorMatches(before.Assignee, request.Actor) {
 		return nil
 	}
-	// Exact-string membership, deliberately not actorMatches (ga-v2k49, same
+	// Exact-string membership, deliberately not actorMatches (same
 	// reason as claim.go's identical pool checks): a pool alias is a literal
 	// claim.pools config value, not a Gas Town identity that gets respelled
 	// per layer, so there is no cross-spelling variant to reconcile.
@@ -297,8 +297,8 @@ func ApplyLabelPatch(ctx context.Context, tx DBTX, current *types.Issue, patch p
 			target[label] = struct{}{}
 		}
 	}
-	// An empty-string entry is DROPPED rather than written or refused
-	// (bd-yby99.29). A label row carrying '' is junk that renders as nothing
+	// An empty-string entry is DROPPED rather than written or refused.
+	// A label row carrying '' is junk that renders as nothing
 	// and matches nothing, so the two useful answers were dropping it and
 	// refusing it; dropping keeps a stray empty entry from failing an
 	// otherwise-good multi-label edit.

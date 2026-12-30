@@ -10,7 +10,7 @@ import (
 // blocking fix-class): ExecuteUpdate's --claim path decided whether to stage
 // a mutation by comparing claimed.OldIssue.Assignee to attempt.Actor
 // verbatim, so a holder re-claiming under a respelled identity (dotted vs
-// sanitized separator, ga-wzl83's repro shape) staged a phantom issues+events
+// sanitized separator, repro shape) staged a phantom issues+events
 // mutation for a CAS that ClaimIssueInTx itself correctly treated as a no-op.
 // claimAdvancedTheRow is the extracted decision, tested directly the same
 // way ManageLeaseOnUpdate is above: no SQL involved, ClaimIssueInTx's own
@@ -32,7 +32,7 @@ func TestClaimAdvancedTheRow(t *testing.T) {
 			oldAssignee: "alice", actor: "alice", want: false,
 		},
 		{
-			// ga-v2k49's own repro shape (ga-wzl83): the same identity, spelled
+			// ga-v2k49's own repro shape: the same identity, spelled
 			// under two layers' different separator conventions.
 			name: "idempotent reclaim by the holder, cross-spelling", oldStatus: types.StatusInProgress,
 			oldAssignee: "gastown__mayor", actor: "gastown.mayor", want: false,

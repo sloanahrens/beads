@@ -62,7 +62,7 @@ func emptyCountsRows() *sqlmock.Rows {
 //
 // leases is deliberately absent here: unlike the wisp-plane tables, a
 // missing leases table is not "broken" for the mega-query — scanCountsRowsInTx
-// (be-cm3) retries with the lease overlay stripped instead of erroring. See
+// retries with the lease overlay stripped instead of erroring. See
 // TestScanCountsRowsDegradesOnMissingLeases in lease_table_compat_test.go.
 var countsMegaQueryTables = []string{"wisp_labels", "wisp_comments"}
 
@@ -191,7 +191,7 @@ var countsEntryPoints = []countsEntryPoint{
 		wantTolerated: "count=1",
 	},
 	{
-		// leases is deliberately absent here (unlike before be-2ex): the
+		// leases is deliberately absent here (unlike before): the
 		// wisps leg routes through searchTableInTxT, which now retries with
 		// the lease overlay stripped instead of erroring. See
 		// TestGetReadyWorkInTxDegradesOnMissingLeases below.

@@ -527,7 +527,7 @@ func (r *recorder) drain() []mutationEntry { e := r.entries; r.entries = nil; re
 // this package. They need it because the close verbs are shared: a single close
 // and a batch item reach the same recordingIssueUC method, and the two have
 // different firing rules — the single close announces an idempotent re-close,
-// the batch verbs do not (ga-2yaqp.1). Gating inside the verb would change both.
+// the batch verbs do not. Gating inside the verb would change both.
 //
 // So the composition marks the buffer before the item's close and rewinds to
 // that mark when the close turned out to have persisted nothing. Rewinding
@@ -1101,7 +1101,7 @@ func (u *recordingIssueUC) ClaimReadyWisp(ctx context.Context, filter types.Work
 // than inside them, because these are the SAME methods a single close reaches.
 // closeBatchItem and uowApplyRun.applyClose rewind the recorded notification
 // when the item persisted nothing, matching hookBatchCloser and hookBatchApplier
-// on the other plumbing (ga-2yaqp.1) — otherwise a teardown replayed against an
+// on the other plumbing — otherwise a teardown replayed against an
 // already-closed convoy runs on_close once per item on every pass. Gate here
 // and the single close would lose its re-close firing with it.
 //

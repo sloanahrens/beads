@@ -8,7 +8,7 @@ import (
 // The real-world message shape is pinned against a live Dolt merge by
 // TestCrossUpgradeBoundaryMerge (internal/storage/dolt); this covers the
 // matcher/extractor consistency contract: any casing IsAncestorPKMismatch
-// accepts must also yield the table name (bd-578h9.17).
+// accepts must also yield the table name.
 func TestAncestorPKMismatch_CasingConsistency(t *testing.T) {
 	for _, msg := range []string{
 		"cannot merge because table dependencies has different primary keys",

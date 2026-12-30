@@ -129,7 +129,7 @@ func RunTxResultWithin[T any](ctx context.Context, p UnitOfWorkProvider, maxElap
 
 // RunTxEphemeral is RunTxResult for work whose writes touch ONLY ephemeral
 // (dolt_ignored) state — today the leases table, whose writes must mint no
-// Dolt commit and no history (bd-lrgn1; ported to proxied mode by bd-aq0ql).
+// Dolt commit and no history (ported to proxied mode by).
 // On success the attempt is committed with the SQL-only form (Tx.Commit with
 // an empty message ⇒ plain COMMIT, no DOLT_COMMIT), which persists the
 // working set but records nothing in dolt_log — the proxied analog of the

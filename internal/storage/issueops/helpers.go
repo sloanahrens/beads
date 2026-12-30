@@ -32,7 +32,7 @@ import (
 // no_history=true but NO marker is a promoted no-history wisp — a durable
 // issues-table row whose stray flag must not re-plane it into the wisps
 // table on re-insert, which is how export→import→export silently dropped
-// such rows' relations (bd-r9uce).
+// such rows' relations.
 func IsWisp(issue *types.Issue) bool {
 	if issue.WispPlaneOverride != nil {
 		return *issue.WispPlaneOverride
@@ -56,10 +56,10 @@ func TableRouting(issue *types.Issue) (issueTable, eventTable string) {
 // evaluated in order, so the comparison column must not be reassigned until
 // all other columns have been decided.
 //
-// Leases are NOT issues columns (bd-lrgn1): they live in the ephemeral
+// Leases are NOT issues columns: they live in the ephemeral
 // leases table and are restored by RestoreLeaseOnImportInTx, which enforces
 // the never-clobber-a-live-local-lease rule (protocol L1.2: lease fields MUST
-// round-trip the JSONL interchange, wy-urlct). row_lock rides along because
+// round-trip the JSONL interchange). row_lock rides along because
 // any write that can change status/assignee must rewrite it to collide with a
 // concurrent reclaim/close on the same row (see freshRowLock in lease.go).
 var issueUpsertColumns = []string{
@@ -73,11 +73,11 @@ var issueUpsertColumns = []string{
 // issueUpsertAssignments renders the ON DUPLICATE KEY UPDATE clause. With
 // rejectStaleUpdate, each assignment keeps the stored value unless the
 // incoming row is strictly newer (VALUES(updated_at) > updated_at) — the
-// transactional import stale guard (bd-pkim8). Strictly-older AND
+// transactional import stale guard. Strictly-older AND
 // equal-timestamp rows keep every stored column: updated_at is DATETIME with
 // second granularity, so two distinct updates in the same second tie, and an
 // incoming tie row with an empty field (e.g. notes) must not wipe the
-// populated local value (bd-hj85c). Re-importing an identical snapshot stays
+// populated local value. Re-importing an identical snapshot stays
 // idempotent either way — the rewrite would have written identical values.
 // Tie rows are deliberately NOT short-circuited by the staleRejected
 // pre-check in InsertIssueIfNew, so their aux data (labels/comments/deps,

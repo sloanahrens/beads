@@ -60,7 +60,7 @@ func expectCurrentDatabase(mock sqlmock.Sqlmock, name any) {
 }
 
 // expectDatabaseExistsProbe mocks the always-succeeding existence probe that
-// must precede any USE (be-bv7x: a failing statement pins a Dolt session to
+// must precede any USE (a failing statement pins a Dolt session to
 // its pre-statement catalog snapshot for the rest of its pooled life).
 func expectDatabaseExistsProbe(mock sqlmock.Sqlmock, name string, exists bool) {
 	n := 0
@@ -370,7 +370,7 @@ func TestMigrateUpWithLockKeepsLockWithBootstrapHeal(t *testing.T) {
 // TestAlreadyConvergedFallsThroughOnAMissingDatabase is the fresh-bootstrap
 // case. The database does not exist yet, so the probe must decline WITHOUT
 // issuing the USE that would fail — a failing statement pins a Dolt session to
-// its pre-statement catalog snapshot for the rest of its pooled life (be-bv7x)
+// its pre-statement catalog snapshot for the rest of its pooled life
 // — and hand the open to the locked path, whose bare CREATE DATABASE
 // arbitrates creation and issues the #5012 heal capability.
 func TestAlreadyConvergedFallsThroughOnAMissingDatabase(t *testing.T) {

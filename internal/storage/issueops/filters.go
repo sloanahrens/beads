@@ -8,7 +8,7 @@ import (
 // FilterTables configures table names for BuildIssueFilterClauses,
 // allowing the same filter logic to target both issues and wisps tables.
 // The implementation lives in internal/storage/sqlbuild, shared with the
-// domain/db stack (bd-6dnrw.46).
+// domain/db stack.
 type FilterTables = sqlbuild.FilterTables
 
 var (

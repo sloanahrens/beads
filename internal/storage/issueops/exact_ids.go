@@ -9,7 +9,7 @@ import (
 // ExactIDSetInTx returns the subset of ids that name a row EXACTLY in either
 // plane (issues or wisps), reading the whole list as one query set.
 //
-// It exists for `bd show`'s id resolution (be-mfu5). Before it, every id in a
+// It exists for `bd show`'s id resolution. Before it, every id in a
 // list went through its own store lookup — a partial-id search plus a row read
 // — before the detail read even started, which is about 15-20 ms an id on the
 // gt database. This read answers the same question for the whole list: an id
@@ -43,7 +43,7 @@ func ExactIDSetInTx(ctx context.Context, tx DBTX, ids []string) (map[string]stru
 	// answer on such a database is a whole-call error rather than the per-id
 	// failure the resolver would have reported. Refusing here sends the id
 	// down the resolver, which keeps that failure outcome exactly as it was
-	// (be-2wkz's requireLeasesTableInTx is the same rule on the detail side).
+	// (requireLeasesTableInTx is the same rule on the detail side).
 	if err := requireLeasesTableInTx(ctx, tx); err != nil {
 		return nil, fmt.Errorf("exact id set: %w", err)
 	}

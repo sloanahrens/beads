@@ -23,7 +23,7 @@ import (
 // CountDependencies, CountIssueComments, IterDependentsWithMetadata,
 // GetIssueComments), with the id equality widened to a chunked IN list and the
 // per-id aggregates folded into GROUP BY. Output equality with the per-id path
-// is what `bd show --json` depends on (be-2wkz), so a statement here that
+// is what `bd show --json` depends on, so a statement here that
 // drifts from its sibling is a bug, not an optimization.
 //
 // The chunk size is the package's queryBatchSize, so the statement count is
@@ -94,8 +94,7 @@ func GetIssueDetailsBatchInTx(ctx context.Context, tx DBTX, req storage.IssueDet
 // overlay on such a database, because the listings it serves treat a missing
 // overlay as a display detail. This read replaces `bd show`'s per-issue one,
 // where the overlay is read straight into the row the command prints, so a
-// silent degrade here would answer differently from the path it stands in for
-// (be-2wkz, be-bz4).
+// silent degrade here would answer differently from the path it stands in for.
 func requireLeasesTableInTx(ctx context.Context, tx DBTX) error {
 	rows, err := tx.QueryContext(ctx, "SELECT 1 FROM leases LIMIT 1")
 	if err != nil {
@@ -246,7 +245,7 @@ func readBatchCounts(ctx context.Context, tx DBTX, ids []string, out *storage.Is
 
 // readBatchCommentCounts fills the comment count for every id from the plane
 // its single-id sibling reads: a wisp id counts `wisp_comments`, every other id
-// counts `comments`, the same routing GetIssueComments applies (be-bpkt). The
+// counts `comments`, the same routing GetIssueComments applies. The
 // wisp partition decides, so the statement count is one per table per chunk.
 func readBatchCommentCounts(ctx context.Context, tx DBTX, permIDs, wispIDs []string, out *storage.IssueDetailsBatch) error {
 	if err := addGroupedCounts(ctx, tx, "comments", "issue_id", permIDs, out.CommentCounts); err != nil {
@@ -334,7 +333,7 @@ func addDependentCounts(ctx context.Context, tx DBTX, table string, ids []string
 // timestamps are not ordered by SQL on either side, so the row's created_at
 // rides along on the dependent and the shared assembly breaks the tie in Go
 // (workapi.orderDependents) — that is what makes the two reads agree, rather
-// than a tiebreaker this statement's sibling does not carry (be-2wkz). The
+// than a tiebreaker this statement's sibling does not carry. The
 // lease overlay the iterator selects is omitted rather than dropped: none of
 // the five fields this projection keeps comes from it.
 func readBatchDependents(ctx context.Context, tx DBTX, ids []string, out *storage.IssueDetailsBatch) error {

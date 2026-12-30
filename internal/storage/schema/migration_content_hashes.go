@@ -37,7 +37,7 @@ func validateMigrationRef(ref string) error {
 //
 // Dolt requires a literal ref in AS OF: bind parameters (including inside CONCAT)
 // fail server-side with `unbound variable "v1" in query`, so the validated ref is
-// interpolated into the SQL text (bd-6dnrw.27).
+// interpolated into the SQL text.
 func ReadMigrationContentHashes(ctx context.Context, db DBConn, ref string) (map[int]string, error) {
 	var (
 		rows *sql.Rows

@@ -824,7 +824,7 @@ func loadStatusByIDInTx(ctx context.Context, tx DBTX, ids []string) (map[string]
 					return nil, fmt.Errorf("scan status: %w", err)
 				}
 				if _, exists := sourceByID[id]; exists {
-					// Prefer wisps-table status on cross-table dup (be-iabdi).
+					// Prefer wisps-table status on cross-table dup.
 					// Tables iterate issues→wisps so the second encounter is always wisps.
 					sourceByID[id] = issueTable
 					statusByID[id] = status

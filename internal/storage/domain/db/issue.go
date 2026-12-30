@@ -416,7 +416,7 @@ func (r *issueSQLRepositoryImpl) Claim(ctx context.Context, id, actor string, op
 	// itself is granted into the ephemeral leases table below, after the CAS.
 	rowLockClause, rowLockArgs := issueops.RowLockClause()
 
-	// Mirror the primary path's pool-aware predicate (bd-bguz6): aliases in
+	// Mirror the primary path's pool-aware predicate: aliases in
 	// the claim.pools config are claimable by any actor. This dual must stay
 	// in lockstep with issueops.ClaimIssueInTx — the lease comment above is
 	// the scar from the last time it drifted.
@@ -426,15 +426,15 @@ func (r *issueSQLRepositoryImpl) Claim(ctx context.Context, id, actor string, op
 	}
 
 	// Claimability of the assignee slot, judged in Go against oldIssue rather
-	// than as a spelling-sensitive SQL predicate (ga-v2k49, mirroring the
+	// than as a spelling-sensitive SQL predicate (mirroring the
 	// same-day fix to issueops.ClaimIssueInTx — this dual must stay in
 	// lockstep, per the comment above): empty/unassigned, already this actor
-	// — including a spelling difference across layers (ga-wzl83) — or a
+	// — including a spelling difference across layers — or a
 	// claim-pool alias. issueops.ActorMatches is the exported form of the
 	// primary path's package-local actorMatches, kept for exactly this dual.
 	assigneeOK := oldIssue.Assignee == "" || issueops.ActorMatches(oldIssue.Assignee, actor) || slices.Contains(pools, oldIssue.Assignee)
 
-	// Same lockstep for the source statuses (bd-pq7m2): claimable from "open"
+	// Same lockstep for the source statuses: claimable from "open"
 	// plus custom active-category statuses, like the primary path — not a
 	// hardcoded status = 'open'.
 	claimableStatuses, err := issueops.ClaimableSourceStatusesInTx(ctx, r.runner)
@@ -450,7 +450,7 @@ func (r *issueSQLRepositoryImpl) Claim(ctx context.Context, id, actor string, op
 
 	// Conditional UPDATE, attempted only while assigneeOK — otherwise there
 	// is nothing this actor could win, so skip straight to the rows==0
-	// disambiguation below (matches the primary path's ga-v2k49 fix). CASed
+	// disambiguation below (matches the primary path's fix). CASed
 	// on row_lock rather than re-checking assignee in SQL: row_lock is
 	// rewritten by every path that mutates status/assignee/started_at (see
 	// the freshRowLock invariant in issueops/lease.go), so requiring it to
@@ -827,7 +827,7 @@ type issueScanner interface {
 }
 
 // scanIssue delegates to the classic scan so both stacks hydrate issues with
-// identical semantics (bd-6dnrw.44 item 12, extract-don't-duplicate per .46).
+// identical semantics (item 12, extract-don't-duplicate per .46).
 // The shared scan reads created_at/updated_at as strings with format
 // fallbacks where a hand-rolled sql.NullTime scan hard-fails on any driver
 // that hands timestamps back as text.
@@ -1242,7 +1242,7 @@ func (r *issueSQLRepositoryImpl) UnclaimIssueIfAssignee(ctx context.Context, id,
 // only-current-owner classification (storage.ErrAlreadyClaimed /
 // ErrNotClaimable) — so classic `bd reclaim` staleness semantics see proxied
 // heartbeats identically. Deliberately NO Dolt commit: the leases table is
-// dolt_ignored (bd-lrgn1), and the cmd layer commits this transaction with
+// dolt_ignored, and the cmd layer commits this transaction with
 // uow.RunTxEphemeral (plain SQL COMMIT, nothing in dolt_log).
 func (r *issueSQLRepositoryImpl) HeartbeatIssue(ctx context.Context, id, actor string) error {
 	if issueops.IsActiveWispInTx(ctx, r.runner, id) {

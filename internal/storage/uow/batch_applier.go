@@ -284,7 +284,7 @@ func (r *uowApplyRun) runUpdate(ctx context.Context, request publicops.UpdateReq
 			return publicops.UpdateResult{}, err
 		}
 	}
-	// ActorMatches (not a verbatim compare, ga-v2k49): see the identical
+	// ActorMatches (not a verbatim compare): see the identical
 	// comment on issueOperations.Update's claimChanged in issue_operations.go
 	// — this is that expression's independent twin, which must reach the same
 	// answer despite having no shared code path with it.
@@ -329,7 +329,7 @@ func (r *uowApplyRun) applyClose(ctx context.Context, index int, item *publicops
 	// Marked after the ExpectedVersion update above, so a rewind drops this
 	// item's close and not that update's notification. See closeBatchItem: the
 	// shared close verbs announce every success, and a batch item must announce
-	// only what it actually persisted (ga-2yaqp.1).
+	// only what it actually persisted.
 	mark := markBatchNotifications(r.uw)
 	if useWisp {
 		closed, err = r.uw.IssueUseCase().CloseWispChecked(ctx, id, params, r.plan.Actor, item.Force)

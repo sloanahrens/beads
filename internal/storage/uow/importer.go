@@ -104,8 +104,8 @@ func (o *importer) ImportBatch(ctx context.Context, request publicops.ImportBatc
 			result.MemoriesImported++
 		}
 
-		// config.yaml is authoritative for issue_prefix on the import flow
-		// (be-llaf); a read or write failure here degrades to "not synced"
+		// config.yaml is authoritative for issue_prefix on the import flow;
+		// a read or write failure here degrades to "not synced"
 		// rather than failing the batch, matching the classic path.
 		if request.SyncIssuePrefix != "" {
 			stored, _ := uw.ConfigUseCase().GetConfig(ctx, "issue_prefix")

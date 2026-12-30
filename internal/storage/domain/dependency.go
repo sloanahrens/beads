@@ -348,7 +348,7 @@ func (u *dependencyUseCaseImpl) RemoveWispDependency(ctx context.Context, wispID
 // It is the source-routed twin of AddDependencies, and exists for the same
 // reason: `bd dep remove` takes whatever id the caller names, and pinning the
 // removal to the durable table means failing to remove an edge whose source is
-// a wisp while reporting that it was never there (bd-yby99.17). The delete IS
+// a wisp while reporting that it was never there. The delete IS
 // the verdict, the way the store-backed body reads it off RemoveDependencyInTx
 // rather than from a separate lookup.
 func (u *dependencyUseCaseImpl) RemoveDependencyBySource(ctx context.Context, sourceID, dependsOnID, actor string) (bool, error) {
@@ -409,7 +409,7 @@ func (u *dependencyUseCaseImpl) reparent(ctx context.Context, childID, newParent
 	// swap of one edge. Diffing the whole existing set against the target set
 	// is the same rule the store-backed backends apply in
 	// issueops.ApplyParentPatch; that body cannot be called from here because
-	// internal/storage/issueops imports this package (bd-yby99.26).
+	// internal/storage/issueops imports this package.
 	existing := map[string]struct{}{}
 	for _, dep := range res.Outgoing[childID] {
 		if dep.Type == types.DepParentChild {

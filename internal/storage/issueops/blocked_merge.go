@@ -22,7 +22,7 @@ var doltCommitHashRE = regexp.MustCompile(`^[0-9a-v]{32}$`)
 const mergeRecomputeSeedCap = 1000
 
 // isBlockedRecomputePendingKey marks a post-merge is_blocked recompute that
-// failed AFTER its merge was already committed (bd-578h9.11). Without it the
+// failed AFTER its merge was already committed. Without it the
 // retry is unreachable: the next pull's fromCommit is the new HEAD, so the
 // head==fromCommit skip reads the failed window as "nothing merged" and stale
 // is_blocked persists silently. The marker's value is the failed attempt's
@@ -61,10 +61,10 @@ func pendingIsBlockedRecompute(ctx context.Context, tx *sql.Tx) string {
 // RecomputeIsBlockedAfterMergeInTx recomputes the denormalized is_blocked
 // column for every issue and wisp whose blocked state may have changed between
 // fromCommit and the current working set — typically the HEAD before a
-// `bd dolt pull` and the merged result it produced (bd-6dnrw.3, PR 4107
+// `bd dolt pull` and the merged result it produced (PR 4107
 // follow-up). The diff targets WORKING, not HEAD: an auto-resolved or
 // cascade-repaired merge sits in the working set without a merge commit until
-// a later DOLT_COMMIT, so HEAD alone misses it (bd-6dnrw.39).
+// a later DOLT_COMMIT, so HEAD alone misses it.
 //
 // is_blocked is maintained only by the local write paths (create/close/
 // delete/dep/promote/bulk ops), so a merge that brings in another clone's
@@ -131,7 +131,7 @@ func recomputeIsBlockedAfterMergeScoped(ctx context.Context, tx *sql.Tx, fromCom
 	if head == fromCommit {
 		// HEAD did not advance — but a merge whose conflicts or constraint
 		// violations bd auto-resolved lands in the WORKING SET without a merge
-		// commit (bd-6dnrw.39), so an unchanged HEAD alone does not mean
+		// commit, so an unchanged HEAD alone does not mean
 		// nothing merged. Skip only when issues/dependencies are clean too;
 		// on a status read error fall through to the diff, which answers the
 		// same question row-by-row.

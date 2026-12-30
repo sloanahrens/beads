@@ -185,7 +185,7 @@ func TestDoltServerTxCommitPropagatesNothingToCommit(t *testing.T) {
 }
 
 // TestDoltServerTxEphemeralCommitSkipsPendingCheck pins that the empty-message
-// EPHEMERAL form (bd-aq0ql) bypasses the HasPendingChanges guard entirely: it
+// EPHEMERAL form bypasses the HasPendingChanges guard entirely: it
 // already never mints a Dolt commit, so a dolt_status round-trip would be pure
 // overhead on the lease-heartbeat path.
 func TestDoltServerTxEphemeralCommitSkipsPendingCheck(t *testing.T) {

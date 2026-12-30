@@ -42,7 +42,7 @@ func TestGetIssueInTxUnrelatedErrorPropagates(t *testing.T) {
 // TestScanCountsRowsInTxDegradesOnMissingLeases covers `bd list` / `bd
 // query`: sqlbuild.SearchCountsSQL always embeds LeaseJoin("i") in the FROM
 // clause, so a pre-0055 database must make scanCountsRowsInTx retry instead
-// of failing the mega-query outright (the exact bd-cm3 repro: `bd list
+// of failing the mega-query outright (the exact repro: `bd list
 // --limit 1` against a v53-schema fixture).
 func TestScanCountsRowsInTxDegradesOnMissingLeases(t *testing.T) {
 	_, mock, tx := beginMockTx(t)
@@ -110,7 +110,7 @@ func TestGetReadyWorkWithCountsInTxDegradesOnMissingLeases(t *testing.T) {
 // writeLeaseEntryPoint is one leases-table write path: an operation that
 // genuinely requires the table (as opposed to the read paths above, which
 // tolerate its absence). Each must surface ErrLeasesTableMissing instead of
-// the raw MySQL "table not found" it wraps (be-cm3 deliverable 2).
+// the raw MySQL "table not found" it wraps (deliverable 2).
 type writeLeaseEntryPoint struct {
 	name  string
 	prime func(mock sqlmock.Sqlmock)

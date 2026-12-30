@@ -132,7 +132,7 @@ func TestHookBatchApplierFiresPerLandedItem(t *testing.T) {
 		{
 			// Changed is the fact a script cares about, not "no error".
 			// hookBatchCloser tested a nil per-item Err here and ran the
-			// workspace's on_close script on every replayed pass (ga-2yaqp.1);
+			// workspace's on_close script on every replayed pass;
 			// its own table pins the same rule now.
 			name: "an item that changed nothing fires nothing",
 			applier: &fakeBatchApplier{result: issueops.ApplyBatchResult{Items: []issueops.ItemResult{
