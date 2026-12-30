@@ -31,9 +31,8 @@ only if a feature ever needs SQL `REGEXP`; revisit this policy then.
 ## Where the tag must be set
 
 Every path that builds or tests code: `Makefile` (`BUILD_TAGS := gms_pure_go`),
-`.goreleaser.yml`, `scripts/install.sh`, `install.ps1`, and the workflows
-(`pr.yml`, `pr-risk.yml`, `main.yml`, `release.yml`, `nightly.yml`,
-`cross-version-smoke.yml`, `regression.yml`).
+`.goreleaser.yml`, and the workflows (`pr.yml`, `pr-risk.yml`, `main.yml`,
+`release.yml`, `nightly.yml`, `cross-version-smoke.yml`, `regression.yml`).
 
 For a shell script the canonical way is to source `.buildflags`: it defaults
 `CGO_ENABLED=1` (a caller's explicit `CGO_ENABLED=0` wins) and puts

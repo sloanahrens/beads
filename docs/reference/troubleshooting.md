@@ -844,9 +844,7 @@ any path argument, including `--db` and config values.
 ### macOS: Gatekeeper blocking execution
 
 1. Verify the downloaded binary checksum matches the release `checksums.txt`.
-2. If you used `scripts/install.sh`, note that macOS ad-hoc re-signing is
-   opt-in (`BEADS_INSTALL_RESIGN_MACOS=1`).
-3. Approve the binary:
+2. Approve the binary:
 
 ```bash
 # Remove quarantine attribute
