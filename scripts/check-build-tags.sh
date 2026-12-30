@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-build-tags.sh — source-time guard for ICU regression.
 #
-# Scans tracked scripts, CI workflows, and git hooks. Fails when a
+# Scans tracked scripts and git hooks. Fails when a
 # `go build|test|run|generate|install` invocation neither:
 #   (a) carries -tags=...gms_pure_go itself, nor
 #   (b) appears in a file that sources .buildflags beforehand, nor
@@ -16,13 +16,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Candidate files: shell scripts, workflows, the Makefile.
+# Candidate files: shell scripts and the Makefile.
 mapfile -t candidates < <(
     git ls-files \
         '*.sh' \
-        '.github/workflows/*.yml' \
-        '.github/workflows/*.yaml' \
-        '.github/scripts/*' \
         'Makefile' 2>/dev/null || true
 )
 

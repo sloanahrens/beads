@@ -60,22 +60,6 @@ func conformanceExitCode(err error) int {
 	return -1
 }
 
-func TestConformanceWorkflowHasOuterTimeoutBudget(t *testing.T) {
-	path := filepath.Join(sourceRepoRoot(t), ".github", "workflows", "conformance.yml")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	want := "  conformance:\n" +
-		"    name: Storage backend conformance (Dolt server)\n" +
-		"    timeout-minutes: 45\n" +
-		"    runs-on: ubuntu-latest\n"
-	if !strings.Contains(text, want) {
-		t.Fatalf("conformance job does not declare the maintained 45-minute outer budget:\n%s", text)
-	}
-}
-
 type conformanceRun struct {
 	output string
 	calls  [][]string

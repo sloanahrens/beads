@@ -152,8 +152,6 @@ Consider setting up GitHub Actions to automate this:
 3. Build package
 4. Publish to PyPI
 
-See `.github/workflows/` in the parent project for examples.
-
 ## Resources
 
 - [Python Packaging Guide](https://packaging.python.org/tutorials/packaging-projects/)

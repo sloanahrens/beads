@@ -133,9 +133,8 @@ subprocess test fail. If either stays green, coverage is theater.
 
 ### Review discipline
 
-`.github/CODEOWNERS` points `cmd/bd/init*.go` at maintainers and
-references this ADR in the review-requirement comment. Future reviewers
-are reminded to walk the matrix when a new flag or data source lands.
+Future reviewers are reminded to walk the matrix when a new flag or data source
+lands.
 
 ## Alternatives considered
 

@@ -17,8 +17,8 @@ const DoltDockerImage = "dolthub/dolt-sql-server:2.7.5"
 // BEADS_TEST_SKIP=dolt for tests that also depend on the shared
 // containerized Dolt SQL server. The test is skipped locally when dolt is
 // missing but fatally fails under GitHub Actions (GITHUB_ACTIONS=true). CI
-// is expected to install dolt; a missing binary there means the workflow is
-// broken, not that the test should be skipped.
+// is expected to install dolt; a missing binary there means CI is broken, not
+// that the test should be skipped.
 func RequireDoltBinary(t *testing.T) {
 	t.Helper()
 	if hasTestSkipForDoltBinary("dolt") {
@@ -44,7 +44,7 @@ func requireDoltBinaryPresent(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("dolt"); err != nil {
 		if os.Getenv("GITHUB_ACTIONS") == "true" {
-			t.Fatalf("dolt binary missing under GITHUB_ACTIONS: %v — the CI workflow must install dolt (see .github/workflows/ci.yml)", err)
+			t.Fatalf("dolt binary missing under GITHUB_ACTIONS: %v — CI must install dolt", err)
 		}
 		t.Skipf("dolt binary not found: %v", err)
 	}

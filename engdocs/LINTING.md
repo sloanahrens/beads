@@ -2,8 +2,7 @@
 
 Last reviewed: 2026-12-02
 
-Freshness source: `.golangci.yml`, `scripts/ci/pr-lint.sh`, `Makefile`,
-`.github/workflows/pr.yml`, and `.github/workflows/main.yml`.
+Freshness source: `.golangci.yml`, `scripts/ci/pr-lint.sh`, and `Makefile`.
 
 This document explains the required Go lint gate for this codebase.
 
@@ -15,10 +14,6 @@ v2.10.1 and one `.golangci.yml`.
 - **Here (Forgejo):** the landing gate runs `make gate`, whose first stage is
   `make ci-pr-lint` (see [forgejo-gate.md](forgejo-gate.md)). With
   `BD_LINT_NEW_FROM_MERGE_BASE` unset the wrapper sweeps the whole tree.
-- **Upstream (GitHub Actions, not run in this fork):** `.github/workflows/pr.yml`
-  scopes lint to the diff against the merge base (`only-new-issues`, and the
-  wrapper with `BD_LINT_NEW_FROM_MERGE_BASE`); `.github/workflows/main.yml`
-  sweeps the whole tree on every push to `main`.
 
 Run the wrapper locally with:
 

@@ -5,8 +5,7 @@ set -euo pipefail
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 docs_dir="$repo_dir/docs"
-# Pinned so local preview and CI parse the same tool (keep in sync with
-# .github/scripts/docs-render-check.sh).
+# Pinned so local preview and CI parse the same tool.
 MINT_VERSION="${MINT_VERSION:-4.2.687}"
 args=("$@")
 if [[ ${#args[@]} -eq 0 ]]; then
