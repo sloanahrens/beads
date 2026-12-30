@@ -1247,15 +1247,6 @@ func assertJobRunsExactly(t *testing.T, job ciWorkflowJob, want string) {
 	t.Errorf("job has no step that runs exactly %q", want)
 }
 
-func contains(items []string, want string) bool {
-	for _, item := range items {
-		if item == want {
-			return true
-		}
-	}
-	return false
-}
-
 // TestWorkflowsInstallPinnedDolt keeps the Dolt CLI under test pinned. Every
 // workflow used to install it by piping dolthub/dolt's releases/latest
 // install.sh, so the binary under test changed whenever upstream published —
