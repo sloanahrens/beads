@@ -127,8 +127,7 @@ func TestSelectOrphanTestServerPIDs(t *testing.T) {
 	}
 }
 
-// TestSelectDeadOwnerServerPIDs pins down the owner-marker selection path
-// (be-4c2): a candidate is only reaped when IT ITSELF recorded an owner PID
+// TestSelectDeadOwnerServerPIDs pins down the owner-marker selection path: a candidate is only reaped when IT ITSELF recorded an owner PID
 // and that specific PID is confirmed dead — never merely because it sits
 // under some directory naming convention. This is what lets a server whose
 // owning test process was SIGKILLed get reaped on a later, unrelated run's

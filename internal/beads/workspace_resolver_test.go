@@ -255,7 +255,7 @@ func TestFindBeadsDir_AgreesWithResolveOnWalkBound(t *testing.T) {
 		// want is the .beads discovery must land on, "" for none.
 		want func(town string) string
 		// brokenRedirect is true when the walk must fail closed rather than
-		// find no workspace at all (be-929).
+		// find no workspace at all.
 		brokenRedirect bool
 	}{
 		{

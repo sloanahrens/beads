@@ -54,7 +54,7 @@ func NotTemplate() IssueValidator {
 // an error if either trigger fires, unless force is true.
 //
 // Both triggers are load-bearing because consumers disagree on which one they
-// write and read (ga-z3vht). Gas Town pins by status — it enumerates pins with
+// write and read. Gas Town pins by status — it enumerates pins with
 // List(ListOptions{Status: StatusPinned}) across 21 sites (hook_check.go,
 // prime_output.go, molecule_step.go, up.go) — while Gas City reads the boolean
 // (compute_awake_set.go). Checking only one strips the other consumer's
@@ -77,7 +77,7 @@ func NotPinned(force bool) IssueValidator {
 // handed: a dotted alias like "gastown.mayor" gets its dot replaced wherever
 // a dot is unsafe for that context — "__" in a session name, "_" in a Dolt
 // table/database name, "-" elsewhere — and bd only ever sees the resulting
-// string, never the substitution itself (ga-wzl83). None of ".", "_", "-"
+// string, never the substitution itself. None of ".", "_", "-"
 // carries meaning in an identity string: each is always a positional
 // separator between a rig and a role/agent name, never part of either name.
 // Collapsing a run of them to one canonical separator lets two spellings of
@@ -89,7 +89,7 @@ func NotPinned(force bool) IssueValidator {
 // gascity's session-name encoding (session_name.go) substitutes "--" for a
 // rig-qualified agent's "/" — a DIFFERENT identity from one substituting "_"
 // or "__" for a dotted alias's "." — so it decodes to a literal "/" instead
-// of collapsing into the generic "_" separator (ga-2vy9p2). Any other run,
+// of collapsing into the generic "_" separator. Any other run,
 // including "__" and longer or mixed runs, still collapses to "_": those
 // keep meaning nothing but "here was some separator". A raw "/" already
 // passes through unchanged (it hits the default case below), which is what
@@ -154,14 +154,14 @@ func ActorMatches(assignee, actor string) bool {
 // Authority is identity-by-string: actor is compared to assignee under
 // CanonicalActor, so two principals sharing one canonical actor name both
 // pass — including the same principal spelled two different ways by two
-// different layers of Gas Town (ga-wzl83). bd has no identity layer, so this
+// different layers of Gas Town. bd has no identity layer, so this
 // matches the existing semantics of the actor field — the guard removes
 // silent cross-actor closes without adding new identity guarantees.
 //
 // This guards against the silent-success bug where actor A closes a bead that
 // was concurrently re-claimed by actor B: storage accepts the close (id-only
 // WHERE clause), so without this check bd reports "✓ Closed" even though A had
-// no authority over the bead. (be-035)
+// no authority over the bead.
 func AssigneeMatches(actor string, force bool) IssueValidator {
 	return func(id string, issue *types.Issue) error {
 		if issue == nil || force {
@@ -175,7 +175,7 @@ func AssigneeMatches(actor string, force bool) IssueValidator {
 }
 
 // AssigneeNotStolen validates that a plain assignee update does not silently
-// overwrite another actor's live claim (bd-98s5c). newAssignee is the value
+// overwrite another actor's live claim. newAssignee is the value
 // the write would set (may be "" for an unassign — fenced the same way, since
 // stripping a live claim is what bd unclaim refuses without --force).
 //
@@ -198,7 +198,7 @@ func AssigneeMatches(actor string, force bool) IssueValidator {
 //     the overwhelmingly common non-conflicting paths.
 //
 // Like AssigneeMatches, authority is identity-by-string — compared under
-// CanonicalActor rather than verbatim (ga-wzl83), so this removes silent
+// CanonicalActor rather than verbatim, so this removes silent
 // cross-actor takeovers without adding new identity guarantees, and without
 // falsely treating the current holder as a stranger when actor or
 // newAssignee names it under a different layer's spelling of the same
@@ -222,7 +222,7 @@ func AssigneeNotStolen(actor, newAssignee string, poolAliases func() []string, f
 }
 
 // HookedSeatNotChanged refuses a crew actor's assignee or status change on a
-// bead a polecat seat has hooked (be-kch2). The hook is the work that seat is
+// bead a polecat seat has hooked. The hook is the work that seat is
 // running: re-slinging it to another identity or moving its status lets the
 // run finish with its result dropped unread, because bd accepts the write.
 // newAssignee and newStatus are the values the write would set; nil means the

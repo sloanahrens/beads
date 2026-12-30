@@ -323,7 +323,7 @@ func contains(slice []string, item string) bool {
 }
 
 // TestApplyAdvice_SelfMatchingPrevention verifies that advice doesn't match
-// steps it inserted (gt-8tmz.16).
+// steps it inserted.
 func TestApplyAdvice_SelfMatchingPrevention(t *testing.T) {
 	// An advice rule with a broad pattern that would match its own insertions
 	// if self-matching weren't prevented.

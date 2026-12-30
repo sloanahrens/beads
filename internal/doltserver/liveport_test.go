@@ -15,7 +15,7 @@ import (
 // startLiveListener opens a TCP listener on an OS-assigned localhost port and
 // keeps it open for the rest of the test. The listener is a plain
 // net.Listener on purpose: liveness is a TCP-accept question, so no Dolt
-// server or MySQL handshake is needed (be-60t).
+// server or MySQL handshake is needed.
 func startLiveListener(t *testing.T) (net.Listener, int) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

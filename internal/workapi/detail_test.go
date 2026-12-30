@@ -796,7 +796,7 @@ func (s depReadSource) CountDependencies(context.Context, string, bool) (int64, 
 // TestBuildIssueDetailsDependenciesUnread: a failed dependency read must say so.
 // The view still ships, but an empty list and a 0 count are also what an issue
 // with no dependencies looks like, so without the flag a caller reads a failed
-// read as "no dependencies" (gt-rxlpuq). A not-found and a dependency whose
+// read as "no dependencies". A not-found and a dependency whose
 // target has no row are quiet omissions and leave the flag absent.
 func TestBuildIssueDetailsDependenciesUnread(t *testing.T) {
 	ctx := context.Background()
@@ -819,7 +819,7 @@ func TestBuildIssueDetailsDependenciesUnread(t *testing.T) {
 		{"count read reports not-found", depReadSource{deps: healthyDeps, countErr: notFoundErr}, false},
 		// The store skips a dependency whose target has no row: the list comes
 		// back short while the count still includes the edge, and neither read
-		// errors (be-bbe2). That is a quiet omission, not an unread.
+		// errors. That is a quiet omission, not an unread.
 		{"target has no row is a quiet omission", depReadSource{count: 1}, false},
 		{"both dependency reads answer", depReadSource{deps: healthyDeps, count: healthyCount}, false},
 	} {

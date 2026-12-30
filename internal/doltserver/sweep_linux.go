@@ -98,8 +98,7 @@ func SweepOrphanedTestServers(suiteTempRoots ...string) []int {
 // sql-server processes look like leaked test debris (deleted cwd, or a
 // dead recorded test owner). Unlike SweepOrphanedTestServers, this never
 // kills anything — it is meant for visibility (bd doctor) so build-up is
-// visible before it becomes several ~200MB processes squatting on ports
-// (be-4c2).
+// visible before it becomes several ~200MB processes squatting on ports.
 func CountOrphanedTestServers() int {
 	return countOrphanCandidates(gatherDoltServerCandidates(), isProcessAlive)
 }

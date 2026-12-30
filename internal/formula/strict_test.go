@@ -47,7 +47,7 @@ gate = { type = "gh:run", await_id = "ci", timeout = "1h" }
 	}
 }
 
-// The engine cut (be-2gw.4) removed these keys. A formula that still uses one
+// The engine cut removed these keys. A formula that still uses one
 // must be refused by strict decode, not silently run without it.
 func TestDecodeTOMLStrict_RefusesRemovedEngineKeys(t *testing.T) {
 	src := `formula = "mol-cut"
@@ -147,7 +147,7 @@ gate = { type = "conditional", condition = "no_response_1" }
 	}
 }
 
-// TestDecodeTOMLStrict_LoopKeyIsUnknown pins the engine cut (be-2gw.6): the
+// TestDecodeTOMLStrict_LoopKeyIsUnknown pins the engine cut: the
 // `loop` step key is gone from Step, so a formula that still authors one is a
 // cook error rather than a silently dropped body.
 func TestDecodeTOMLStrict_LoopKeyIsUnknown(t *testing.T) {

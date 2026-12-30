@@ -22,7 +22,7 @@ func setupIntegrationTestMain(root string) (func(), error) {
 	}
 
 	os.Setenv("BEADS_TEST_MODE", "1")
-	// AD-01 (be-c5p): allow integration tests to connect to the test container.
+	// AD-01: allow integration tests to connect to the test container.
 	os.Setenv("BEADS_TEST_SERVER", "1")
 
 	if err := testutil.EnsureDoltContainerForTestMain(); err != nil {

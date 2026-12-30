@@ -74,7 +74,7 @@ var YamlOnlyKeys = map[string]bool{
 	"prime.max-memories":     true,
 	"prime.max-memory-chars": true,
 
-	// Validation settings (bd-t7jq)
+	// Validation settings
 	// Values: "warn" | "error" | "none"
 	"validation.on-create": true,
 	"validation.on-close":  true,

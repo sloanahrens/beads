@@ -26,7 +26,7 @@ import (
 // than the divergence, because the disagreement is the only signal there is.
 
 // testTransactionUpdateRecordsHistory pins Transaction.UpdateIssue to the same
-// history the store-level UpdateIssue records (ga-1huib.7).
+// history the store-level UpdateIssue records.
 //
 // The oracle is DoltStorage.UpdateIssue on the SAME store: both backends route
 // it through issueops.UpdateIssueInTx, so an "updated" event for a real field
@@ -71,7 +71,7 @@ func testTransactionUpdateRecordsHistory(t *testing.T, f Factory) {
 }
 
 // testTransactionSearchIncludeDependencies pins Transaction.SearchIssues to
-// honoring IssueFilter.IncludeDependencies (ga-1huib.8).
+// honoring IssueFilter.IncludeDependencies.
 //
 // A silently dropped filter field is worse than a missing one: a missing field
 // is a compile error, a dropped one returns plausible wrong data. Two controls
@@ -143,7 +143,7 @@ func testTransactionSearchIncludeDependencies(t *testing.T, f Factory) {
 }
 
 // testTransactionSearchKeysetWalk pins Transaction.SearchIssues to honoring the
-// IssueFilter.AfterCreatedAt/AfterID keyset position (ga-v1nuj).
+// IssueFilter.AfterCreatedAt/AfterID keyset position.
 //
 // This is the LIVENESS case of the family. Every other dropped filter field
 // costs the caller a wrong row set; a dropped keyset position costs it the loop:
@@ -275,7 +275,7 @@ func testTransactionSearchKeysetWalk(t *testing.T, f Factory) {
 }
 
 // testTransactionSearchFilterParity pins the rest of the filter surface
-// Transaction.SearchIssues accepted and dropped (ga-v1nuj).
+// Transaction.SearchIssues accepted and dropped.
 //
 // Same shape as the keyset case and the same oracle rule: each leg's expected
 // row set is what the STORE-LEVEL SearchIssues answers for the identical filter

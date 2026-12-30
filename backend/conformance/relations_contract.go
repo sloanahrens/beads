@@ -512,7 +512,7 @@ func RunRelationsLeavesTheCallersRequestAlone(t *testing.T, ctx context.Context,
 // with no placeholder row and no error" (relations.go:12-17).
 //
 // Both seeds are "external:" references, the shape issueops.IsExternalDepTarget
-// names. A bare id from another repository is refused at write (be-39t0), so
+// names. A bare id from another repository is refused at write, so
 // the external form is the only spelling such an edge can take. DependencyEditor
 // accepts both (RunDependencyEditorAcceptsAnExternalTarget,
 // ...AcceptsAForeignRepoTarget), which is what makes an unanswerable edge a state

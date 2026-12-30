@@ -395,8 +395,7 @@ func TestIsPathInSafeBoundary(t *testing.T) {
 		// reboots, unlike /tmp) and must be accepted despite matching the /var
 		// unsafePrefixes entry above. Go's own test/build tooling can root
 		// GOTMPDIR-influenced temp dirs here even when os.TempDir() itself still
-		// reports /tmp, so the os.TempDir()-based carve-out above doesn't cover it
-		// (be-odye4).
+		// reports /tmp, so the os.TempDir()-based carve-out above doesn't cover it.
 		{"var/tmp root", "/var/tmp", true},
 		{"var/tmp GOTMPDIR-style subdir", "/var/tmp/gotmp/TestSomething1234/001/.beads", true},
 	}
@@ -494,7 +493,7 @@ func TestIsPathInSafeBoundary_SharedSymlinkEscape(t *testing.T) {
 }
 
 // TestIsPathInSafeBoundary_VarTmpSymlinkEscape proves the /var/tmp carve-out
-// (be-odye4) applies the same symlink-safe resolution as /Users/Shared: /var/tmp
+// applies the same symlink-safe resolution as /Users/Shared: /var/tmp
 // is world-writable (drwxrwxrwt) on Linux/BSD, so a co-located user could plant a
 // symlink under it whose target escapes to a rejected system directory. Skipped
 // when /var/tmp is absent or not writable, so it never fails spuriously.

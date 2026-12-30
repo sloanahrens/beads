@@ -61,7 +61,7 @@ func TestIncludeEphemeralIsThePlaneBitAndNothingElse(t *testing.T) {
 }
 
 // TestParentScopeAdmitsTheWispPlane pins the plane decision for a --parent
-// scope (be-8ws). The durable-only suppression is a statement about the
+// scope. The durable-only suppression is a statement about the
 // DEFAULT listing — show durable work — and a parent scope is not that
 // listing: it names ONE bead and asks for its children. When that bead is
 // ephemeral its children are wisps, whose parent-child edges live in

@@ -54,7 +54,7 @@ type Issue struct {
 	ClosedBySession string     `json:"closed_by_session,omitempty"` // Claude Code session that closed this issue
 
 	// ===== Leasing (claim TTL + heartbeat; migrations 0054/0055) =====
-	// Hydrated from the ephemeral, node-local leases table (bd-lrgn1), not
+	// Hydrated from the ephemeral, node-local leases table, not
 	// from issues columns. NULL when there is no active lease on this node.
 	// row_lock is an internal serialization mechanism (an issues column); it is
 	// surfaced read-only to Go callers as RowVersion in the Concurrency group
@@ -125,8 +125,7 @@ type Issue struct {
 	// from the export stream's explicit "wisp" plane marker so a promoted
 	// no-history wisp — a durable issues-table row that (pre-fix, or in wild
 	// data) still carries no_history=true — is never re-planed into the wisps
-	// table, after which default export would treat it as wisp-plane state
-	// (bd-r9uce). Never serialized, never persisted; nil means "infer from
+	// table, after which default export would treat it as wisp-plane state. Never serialized, never persisted; nil means "infer from
 	// flags", which is the behavior everywhere outside import.
 	WispPlaneOverride *bool `json:"-"`
 
@@ -139,7 +138,7 @@ type Issue struct {
 	Sender    string   `json:"sender,omitempty"`     // Who sent this (for messages)
 	Ephemeral bool     `json:"ephemeral,omitempty"`  // If true, not synced via git
 	NoHistory bool     `json:"no_history,omitempty"` // If true, stored in wisps table but NOT GC-eligible
-	WispType  WispType `json:"wisp_type,omitempty"`  // Classification for TTL-based compaction (gt-9br)
+	WispType  WispType `json:"wisp_type,omitempty"`  // Classification for TTL-based compaction
 
 	// StorageClass is the create-selected marker for the record's history and
 	// replication contract. Persistence plane transitions preserve it except
@@ -862,7 +861,7 @@ func ValidMolTypeNames() string {
 	return joinNamesWithOr(validMolTypes)
 }
 
-// WispType categorizes ephemeral wisps for TTL-based compaction (gt-9br)
+// WispType categorizes ephemeral wisps for TTL-based compaction
 type WispType string
 
 // WispType constants - see WISP-COMPACTION-POLICY.md for TTL assignments
@@ -1145,7 +1144,7 @@ type IssueWithCounts struct {
 	DependencyCount int     `json:"dependency_count"`
 	DependentCount  int     `json:"dependent_count"`
 	CommentCount    int     `json:"comment_count"`
-	Parent          *string `json:"parent,omitempty"` // Computed parent from parent-child dep (bd-ym8c)
+	Parent          *string `json:"parent,omitempty"` // Computed parent from parent-child dep
 }
 
 // IssueDetails extends Issue with labels, dependencies, dependents, and comments.
@@ -1173,7 +1172,7 @@ type IssueDetails struct {
 	// Comments was left nil (count-only mode, no --include-comments). Without
 	// it, a positive CommentCount with no Comments key reads as a client bug,
 	// and a caller checking only `.comments` sees `null`/absent and concludes
-	// "no comments" — both wrong (ga-clgh). Never set alongside a populated
+	// "no comments" — both wrong. Never set alongside a populated
 	// Comments slice or a zero count: a true empty stays plain omission.
 	CommentsOmitted *bool `json:"comments_omitted,omitempty"`
 

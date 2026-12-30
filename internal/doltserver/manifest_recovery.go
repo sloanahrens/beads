@@ -209,7 +209,7 @@ func detectCorruptManifest(beadsDir, doltDir string) ([]string, error) {
 // reported by DetectCorruptManifest: each corrupt .dolt/ directory is backed
 // up with a timestamped suffix and the database is reinitialized in place.
 // Destructive — callers must only invoke this on explicit user request
-// (bd doctor --fix), never automatically (bd-6dnrw.6).
+// (bd doctor --fix), never automatically.
 //
 // Returns the list of backup paths created. If the preconditions do not
 // hold, returns (nil, nil).

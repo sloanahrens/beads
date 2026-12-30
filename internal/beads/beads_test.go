@@ -268,7 +268,7 @@ func TestFindDatabasePath_BEADS_DB_DirectoryTrailingSlash(t *testing.T) {
 }
 
 // TestHasBeadsProjectFiles verifies that HasBeadsProjectFiles correctly
-// distinguishes between project directories and daemon-only directories (bd-420)
+// distinguishes between project directories and daemon-only directories
 func TestHasBeadsProjectFiles(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -342,7 +342,7 @@ func TestHasBeadsProjectFiles(t *testing.T) {
 }
 
 // TestHasWorkspaceMarker pins the split that ends the guard-vs-discovery
-// disagreement (be-n2s). A directory can be an initialized workspace for
+// disagreement. A directory can be an initialized workspace for
 // discovery — HasBeadsProjectFiles is true — while carrying no marker a
 // create-safety decision may trust. Both halves are asserted together so the
 // two cannot silently collapse back into one: the database-only rows must stay
@@ -444,7 +444,7 @@ func writeTestFiles(t *testing.T, dir string, names ...string) {
 }
 
 // TestFindBeadsDirSkipsDaemonRegistry verifies that FindBeadsDir skips
-// directories containing only daemon registry files (bd-420)
+// directories containing only daemon registry files
 func TestFindBeadsDirSkipsDaemonRegistry(t *testing.T) {
 	// Save original state
 	originalEnv := os.Getenv("BEADS_DIR")
@@ -489,7 +489,7 @@ func TestFindBeadsDirSkipsDaemonRegistry(t *testing.T) {
 }
 
 // TestFindBeadsDirValidatesBeadsDirEnv verifies that BEADS_DIR env var
-// is validated for project files (bd-420)
+// is validated for project files
 func TestFindBeadsDirValidatesBeadsDirEnv(t *testing.T) {
 	// Save original state
 	originalEnv := os.Getenv("BEADS_DIR")
@@ -539,7 +539,7 @@ func TestFindBeadsDirValidatesBeadsDirEnv(t *testing.T) {
 
 // TestFindBeadsDirWarnsOnRejectedBeadsDirEnv covers be-qm8.2.1: a BEADS_DIR
 // that names no workspace is still skipped and discovery still falls back to
-// the cwd workspace (bd-420), but the substitution is announced on stderr with
+// the cwd workspace, but the substitution is announced on stderr with
 // the reason and the directory discovery used. A valid BEADS_DIR is silent and
 // returned as before.
 func TestFindBeadsDirWarnsOnRejectedBeadsDirEnv(t *testing.T) {
@@ -618,7 +618,7 @@ func TestFindBeadsDirWarnsOnRejectedBeadsDirEnv(t *testing.T) {
 }
 
 // TestFindBeadsDirWarnsOnRejectedBeadsDirEnvOnce verifies the rejection line
-// is said once per process, not once per FindBeadsDir call (be-qm8.2.1).
+// is said once per process, not once per FindBeadsDir call.
 func TestFindBeadsDirWarnsOnRejectedBeadsDirEnvOnce(t *testing.T) {
 	tmpDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

@@ -16,7 +16,7 @@ func HasProjectFiles(beadsDir string) bool {
 
 // HasWorkspaceMarker reports whether beadsDir carries an explicit workspace
 // marker: metadata.json or config.yaml. See beads.HasWorkspaceMarker for why
-// creation guards key on this half only (be-n2s).
+// creation guards key on this half only.
 func HasWorkspaceMarker(beadsDir string) bool {
 	for _, name := range []string{"metadata.json", "config.yaml"} {
 		if _, err := os.Stat(filepath.Join(beadsDir, name)); err == nil {

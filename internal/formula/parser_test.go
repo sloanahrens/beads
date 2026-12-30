@@ -915,7 +915,7 @@ func TestFormulaType_IsValid(t *testing.T) {
 	}
 }
 
-// TestValidate_NeedsField tests validation of the needs field (bd-hr39)
+// TestValidate_NeedsField tests validation of the needs field
 func TestValidate_NeedsField(t *testing.T) {
 	// Valid needs reference
 	formula := &Formula{

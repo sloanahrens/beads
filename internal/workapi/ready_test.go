@@ -9,7 +9,7 @@ import (
 )
 
 // TestBuildReadyFilterPropagatesLabelPatternAndRegex moved here from cmd/bd's
-// ready_input_test.go with the builder it covers (bd-ehi).
+// ready_input_test.go with the builder it covers.
 func TestBuildReadyFilterPropagatesLabelPatternAndRegex(t *testing.T) {
 	filter, err := BuildReadyFilter(issueops.ReadyRequest{
 		LabelPattern: "tech-*",

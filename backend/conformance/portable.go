@@ -431,7 +431,7 @@ func testImportIssueComment(t *testing.T, f Factory) {
 }
 
 // testAddIssueCommentBurstOrder pins the ordering contract that content-derived
-// aux ids (bd-ri8bd) broke: comments read back in (created_at ASC, id ASC)
+// aux ids broke: comments read back in (created_at ASC, id ASC)
 // order, created_at holds whole seconds, and the id is now a content digest
 // rather than a time-ordered UUIDv7 — so without help, comments written
 // back-to-back inside one second come back in hash order. AddIssueComment fixes

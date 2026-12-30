@@ -179,7 +179,7 @@ func (p *Parser) ParseFile(path string) (*Formula, error) {
 
 	formula.Source = absPath
 
-	// Set source tracing info on all steps (gt-8tmz.18)
+	// Set source tracing info on all steps
 	SetSourceInfo(formula)
 
 	p.cache[absPath] = formula
@@ -590,7 +590,7 @@ func ApplyDefaults(formula *Formula, values map[string]string) map[string]string
 }
 
 // SetSourceInfo sets SourceFormula and SourceLocation on all steps in a formula.
-// Called after parsing to enable source tracing during cooking (gt-8tmz.18).
+// Called after parsing to enable source tracing during cooking.
 func SetSourceInfo(formula *Formula) {
 	setSourceInfoRecursive(formula.Steps, formula.Formula, "steps")
 	// Also set source info on template steps for expansion formulas

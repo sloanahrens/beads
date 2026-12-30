@@ -22,7 +22,7 @@ type Config struct {
 	// Deletions configuration
 	DeletionsRetentionDays int `json:"deletions_retention_days,omitempty"` // 0 means use default (3 days)
 
-	// Dolt connection mode configuration (bd-dolt.2.2)
+	// Dolt connection mode configuration
 	// "embedded" (default for standalone) runs Dolt in-process.
 	// "server" connects to an external dolt sql-server (required for orchestrator / multi-writer).
 	DoltMode           string `json:"dolt_mode,omitempty"`            // "embedded" (default) or "server"

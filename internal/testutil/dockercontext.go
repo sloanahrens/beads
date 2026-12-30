@@ -16,7 +16,7 @@ import (
 // to unix:///var/run/docker.sock. On machines where the daemon is reached via
 // a context (OrbStack, Docker Desktop's desktop-linux, remote daemons) that
 // socket does not exist, so every container-gated test SKIPs with "Docker not
-// available" even though docker works fine in the invoking shell (bd-84kos).
+// available" even though docker works fine in the invoking shell.
 //
 // Call it BEFORE the HOME swap. No-op when DOCKER_HOST is already set (an
 // explicit choice always wins) or when the endpoint cannot be resolved.

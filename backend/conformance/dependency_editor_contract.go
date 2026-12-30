@@ -551,7 +551,7 @@ func RunDependencyEditorAcceptsAnExternalTarget(t *testing.T, ctx context.Contex
 // something this database holds.
 //
 // The seed is the external: spelling of that target. A bare id from another
-// repository is refused at write (be-39t0), so the id-prefix comparison against
+// repository is refused at write, so the id-prefix comparison against
 // the source is no longer a route the library can reach. The case asserts the
 // editor accepts the target and writes the edge; the column it lands in is
 // pinned by RunDependencyEditorWritesTheTargetIntoItsTypedColumn, where a

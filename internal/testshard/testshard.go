@@ -1,6 +1,6 @@
 // Package testshard splits a package's top-level tests into shards so that an
 // integration suite past the CI alarm can run as several jobs that each stay
-// under it (be-wr0k).
+// under it.
 //
 // A shard is named "i/n" (index i counts from 0, and n is at least 1): the
 // selected tests are those whose name hashes to i modulo n. There

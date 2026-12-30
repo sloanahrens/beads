@@ -88,7 +88,7 @@ func ResolvePartialID(ctx context.Context, store PartialIDResolverStore, input s
 	}
 
 	// Normalize input:
-	// 1. If it has the full prefix with hyphen (bd-a3f8e9), use as-is
+	// 1. If it has the full prefix with hyphen, use as-is
 	// 2. If it starts with any known/allowed prefix, use as-is (config-aware cross-prefix)
 	// 3. If it has ANY prefix (heuristic fallback), use as-is for cross-prefix lookup
 	// 4. Otherwise, add prefix with hyphen (handles both bare hashes and prefix-without-hyphen cases)
