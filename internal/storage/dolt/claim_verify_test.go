@@ -14,7 +14,7 @@ import (
 	"github.com/steveyegge/beads/internal/types"
 )
 
-// Tests for claim-family verify-after-write (bd-zccb9, wyvern incident
+// Tests for claim-family verify-after-write (wyvern incident
 // wy-ejph3): under a degraded server the write's exit status is not truth in
 // either direction, so claim outcomes are resolved against the database by
 // re-read. Failure injection happens at the write-func seam — the write funcs
@@ -261,7 +261,7 @@ func TestClaimUnclaimVerifiedEndToEnd(t *testing.T) {
 // idempotent-reclaim branch (issueops.ClaimIssueInTx: same actor,
 // already in_progress, succeeds without rewriting the stored spelling) does
 // not then fail its own verify-after-write re-read when the reclaim names the
-// held identity under a different spelling (be-vc51, ga-2vy9p2). Without the
+// held identity under a different spelling. Without the
 // fix, claimedAs's postcondition compares the re-read assignee to the
 // requested spelling byte-for-byte, so a CAS-authorized respelled reclaim
 // fails loudly with "did not land" even though it holds the issue.

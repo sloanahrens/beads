@@ -59,7 +59,7 @@ func TestCreateIssueCommitsInitialRelationalData(t *testing.T) {
 		t.Fatalf("committed comment count = %d, want 1", commentCount)
 	}
 
-	// events is dolt_ignored since migration 0062 (bd-red8u): the audit rows
+	// events is dolt_ignored since migration 0062: the audit rows
 	// must be durable in the working set but never part of committed history.
 	var labelEventCount int
 	if err := store.db.QueryRowContext(ctx,

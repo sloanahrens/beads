@@ -10,7 +10,7 @@ import (
 )
 
 // ResolveSocketTransport implements a socket-first / TCP-fallback policy for
-// Dolt server connections (gt-28itz). These tests stub dialProbe so they run
+// Dolt server connections. These tests stub dialProbe so they run
 // without a live Dolt server.
 
 type probeCall struct {

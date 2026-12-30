@@ -368,7 +368,7 @@ func (s *DoltStore) GetDependencyTree(ctx context.Context, issueID string, maxDe
 
 // DetectCycles finds circular dependencies.
 // Queries both dependencies and wisp_dependencies tables to detect cross-table
-// cycles (e.g., permanent A -> wisp B -> permanent A). (bd-xe27)
+// cycles (e.g., permanent A -> wisp B -> permanent A).
 func (s *DoltStore) DetectCycles(ctx context.Context) ([][]*types.Issue, error) {
 	var result [][]*types.Issue
 	err := s.withReadTx(ctx, func(tx *sql.Tx) error {

@@ -68,10 +68,10 @@ const DefaultSQLPort = 3307
 //   - doctortest_ : older `bd doctor` fixture name (kept for back-compat).
 //   - benchdb_    : per-bench scratch DBs (cmd/bd/template_test.go
 //     newTemplateBenchmarkStore, format `benchdb_<unixnano>`). Added by
-//     AD-01 (be-c5p).
+//     AD-01.
 //
 // This list is the firewall side of the test/prod split. Two sibling lists
-// must converge with it (be-avn): cmd/bd/dolt.go:staleDatabasePrefixes (used
+// must converge with it: cmd/bd/dolt.go:staleDatabasePrefixes (used
 // by `bd dolt clean-databases`) and the formula-side `gc dolt cleanup`
 // stale-prefix list. Any prefix added here must be mirrored to those lists,
 // or stale fixtures will leak past clean-up.
@@ -526,7 +526,7 @@ const (
 	// Config.PoolReadTimeout/PoolWriteTimeout (BEADS_DOLT_POOL_READ_TIMEOUT /
 	// BEADS_DOLT_POOL_WRITE_TIMEOUT, dolt.pool-read-timeout /
 	// dolt.pool-write-timeout); the defaults themselves are deliberately
-	// unchanged (bd-vz0y9).
+	// unchanged.
 	defaultPoolReadTimeout  = 10 * time.Second
 	defaultPoolWriteTimeout = 10 * time.Second
 )
@@ -699,7 +699,7 @@ func isRetryableError(err error) bool {
 	}
 	// Same snapshot race, other phrasing: an information_schema walk reaches a
 	// database created after the session's snapshot and reports
-	// "could not resolve initial root for database X" (be-pv7).
+	// "could not resolve initial root for database X".
 	if strings.Contains(errStr, "could not resolve initial root") {
 		return true
 	}
@@ -1118,7 +1118,7 @@ func (s *DoltStore) pinStoreBranch(ctx context.Context, conn execer) error {
 // read queries that are known to legitimately run long, e.g. dolt_history_*
 // system-table scans on issues with many revisions — the pooled 10s client
 // timeout otherwise surfaces as an intermittent MySQL i/o timeout / invalid
-// connection error (ga-ahnxx) well before the query would have finished on
+// connection error well before the query would have finished on
 // its own. Note this only removes the client-side ceiling: the Dolt server's
 // own read_timeout_millis (often configured short to bound orphaned-connection
 // pileup — see the comment next to it) still applies server-side and can
@@ -1508,7 +1508,7 @@ func applyConfigDefaults(cfg *Config) {
 	if cfg.ServerPort != 0 && cfg.ServerPortSource == doltserver.PortSourceUnset {
 		// The caller (e.g. `bd init --server-port`, or initGlobalDatabaseConfig's
 		// copy-forward of it) already set an explicit port before this function
-		// ran. That assertion outranks the ambient env vars below (be-wf9a.1).
+		// ran. That assertion outranks the ambient env vars below.
 		cfg.ServerPortSource = doltserver.PortSourceCallerExplicit
 	}
 	envPort := os.Getenv("BEADS_DOLT_SERVER_PORT")
@@ -1519,7 +1519,7 @@ func applyConfigDefaults(cfg *Config) {
 	// authoritative (e.g. PortSourcePortFile from applyResolvedConfig's own
 	// doltserver.DefaultConfig fallback above) — bd's own port-file
 	// bookkeeping must not silently outrank an explicit env override
-	// (be-9tju; regression of the hq-27t bug class). A genuinely
+	// (regression of the hq-27t bug class). A genuinely
 	// caller-explicit ServerPort (PortSourceCallerExplicit, stamped above)
 	// still wins: IsAuthoritative() is true for it.
 	if envPort != "" && (cfg.ServerPort == 0 || !cfg.ServerPortSource.IsAuthoritative()) {
@@ -1717,7 +1717,7 @@ var dialProbe = func(network, addr string, timeout time.Duration) error {
 // /tmp/mysql.sock is created only on some server start paths and is frequently
 // absent while the server is fully reachable on its TCP port — when that
 // happens, every socket-mode bd operation (and `gt mq submit`, cross-rig bead
-// reads that route through bd) fails hard with no fallback (gt-28itz). This
+// reads that route through bd) fails hard with no fallback. This
 // mirrors the conservative socket-first/TCP-fallback semantics already used on
 // the gt-CLI side (internal/cmd/dolt_dsn.go localDoltSocketPath/buildDoltDSN).
 //
@@ -1791,7 +1791,7 @@ func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
 	}
 	serverDir := doltserver.ResolveServerDir(resolvedBeadsDir)
 
-	// Socket-first / TCP-fallback (gt-28itz): a configured unix socket that
+	// Socket-first / TCP-fallback: a configured unix socket that
 	// isn't currently connectable must not block operations when the server is
 	// reachable over TCP. Normalizing here means the fail-fast dial below and
 	// the DSN built in openServerConnection agree on the transport.
@@ -2087,7 +2087,7 @@ func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
 		// The Ping above already pinned a connection in store.db to the
 		// pre-migration session root; without a rebuild, the first read
 		// through that stale connection returns 0 rows / table-not-found
-		// and does not self-heal on retry (be-itm5). Only a migrating open
+		// and does not self-heal on retry. Only a migrating open
 		// (applied > 0) needs this — rebuildPoolAfterMigration no-ops otherwise.
 		if err := store.rebuildPoolAfterMigration(ctx, applied); err != nil {
 			return nil, fmt.Errorf("failed to rebuild pool after migration: %w", err)
@@ -2812,7 +2812,7 @@ func initSchemaOnDBWithRetry(ctx context.Context, db *sql.DB) (int, error) {
 // pre-migration gate run INSIDE the retry loop. The gate's own reads
 // (schema_migrations, dolt_remotes) can hit the same transient Dolt
 // startup/catalog races the migration retry absorbs, so gate probe errors are
-// retried with them instead of failing the open fast (bd-6dnrw.30); a
+// retried with them instead of failing the open fast; a
 // *schema.RemoteMigrateGateError refusal stays permanent.
 func initSchemaOnDBWithRetryAndGate(ctx context.Context, db *sql.DB, gate func(context.Context, *sql.DB) error) (int, error) {
 	return initSchemaOnDBWithRetryAndGateBootstrapHeal(ctx, db, gate, nil, "")
@@ -2823,7 +2823,7 @@ func initSchemaOnDBWithRetryAndGate(ctx context.Context, db *sql.DB, gate func(c
 // once it has passed, the answer cannot change for the rest of this retry loop,
 // but the database can: a first pass that dies mid-migration leaves it at v1
 // with migrations pending, and re-running the gate would then refuse the open
-// that is finishing its own bootstrap (be-pv7). Refusals and transient errors
+// that is finishing its own bootstrap. Refusals and transient errors
 // are not latched, so a database that was already initialized is still refused
 // on the first attempt.
 //
@@ -2987,7 +2987,7 @@ func (s *DoltStore) openMigrationDB() (*sql.DB, error) {
 // (openMigrationDB); a connection already pooled in s.db before migrations
 // ran (e.g. the startup Ping in newServerMode) stays pinned to the
 // pre-migration Dolt session root, so the first read through it returns 0
-// rows / table-not-found and does not self-heal on retry (be-itm5). A
+// rows / table-not-found and does not self-heal on retry. A
 // non-migrating open (applied == 0 — the common re-open-of-an-
 // already-migrated-database path) has no stale state to fix and must return
 // before touching s.db or dialing anything.
@@ -3063,7 +3063,7 @@ func (s *DoltStore) Path() string {
 // TestDepRoutedTargetOpensReadOnly use it to assert that routed
 // dependency/link target resolution opens a by-ID target read-only, so
 // resolving it never opens a foreign project writable or runs open-time
-// migrations into its history (bd-6dnrw.32, GH#3231).
+// migrations into its history (GH#3231).
 func (s *DoltStore) IsReadOnly() bool {
 	return s.readOnly
 }
@@ -3119,7 +3119,7 @@ func (s *DoltStore) ListRemoteRefs(ctx context.Context) ([]string, error) {
 }
 
 // PruneRemoteRefs deletes all cached remote-tracking refs so a post-squash GC
-// can reclaim the history they anchor (bd-agctw). Returns the deleted names.
+// can reclaim the history they anchor. Returns the deleted names.
 func (s *DoltStore) PruneRemoteRefs(ctx context.Context) ([]string, error) {
 	if s.readOnly {
 		return nil, ErrStoreReadOnly
@@ -3531,9 +3531,9 @@ func (s *DoltStore) CommitAll(ctx context.Context, message string) (bool, error)
 // working set changes from concurrent operations (GH#2455). Every caller has
 // already committed its SQL mutation, so any publication failure here has an
 // indeterminate durable outcome and must not be replayed — except a
-// serialization failure, which retryVersionCommit replays (be-321).
+// serialization failure, which retryVersionCommit replays.
 func (s *DoltStore) doltAddAndCommit(ctx context.Context, tables []string, commitMsg string) error {
-	// Batch/off auto-commit (bd-4wamg): leave the writes in the working set
+	// Batch/off auto-commit: leave the writes in the working set
 	// for a later explicit commit point (bd dolt commit / CommitPending),
 	// matching doltAddAndCommitInTx.
 	if issueops.VersionCommitDeferred(ctx) {
@@ -3595,7 +3595,7 @@ func newVersionCommitBackOff() backoff.BackOff {
 }
 
 // retryVersionCommit runs commit, replaying it while Dolt rejects it with a
-// serialization failure (1213/1205, SQLSTATE 40001) until bo gives up (be-321).
+// serialization failure (1213/1205, SQLSTATE 40001) until bo gives up.
 // It wraps only the Dolt version commit that follows an already-committed SQL
 // transaction: the rows are durable in the working set, and Dolt rolls back
 // the DOLT_COMMIT that lost the race, so staging and committing again cannot
@@ -4071,7 +4071,7 @@ func fsckCouldNotOpen(output string) bool {
 // interrupted mid-run (Ctrl-C, killed process group, expired deadline)
 // prints the literal cancellation text to its combined output before
 // exiting; treating that as a dangling-reference finding produces a false
-// corruption report for a plain interrupt (bd-f2b15).
+// corruption report for a plain interrupt.
 func fsckOutputInterrupted(output string) bool {
 	for _, phrase := range []string{
 		"context canceled",
@@ -4362,7 +4362,7 @@ func (s *DoltStore) branchHash(ctx context.Context, branch string) (string, erro
 // verifyPullLanded reports whether the branch this store READS now contains the
 // remote-tracking ref the pull just fetched. It is the post-condition that makes
 // a pull which merged nothing distinguishable from one that had nothing to
-// merge (ga-ivaps).
+// merge.
 //
 // WHY A POST-CONDITION AND NOT A BETTER TRANSPORT CHECK. Pull() has several
 // routes (CLI subprocess, CALL DOLT_PULL, the fetch+merge fallback) and each
@@ -4699,7 +4699,7 @@ func (s *DoltStore) pullWithAutoResolveUnchecked(ctx context.Context, remote str
 	// did: `dolt pull` on the CLI exits 0 whether it merged or was already up
 	// to date, and so does this CALL. Capturing it costs nothing — the drain
 	// is identical — and it is the difference between a caller that knows
-	// nothing arrived and one that only knows no error occurred (ga-bq9zd).
+	// nothing arrived and one that only knows no error occurred.
 	pullRow, pullErr := schema.CallReturningRow(ctx, tx, query, args...)
 	report := parseMergeReport(pullRow)
 
@@ -4732,7 +4732,7 @@ func (s *DoltStore) pullWithAutoResolveUnchecked(ctx context.Context, remote str
 }
 
 // settleMergeInTx finishes a pull/merge that ran in tx: it auto-resolves the
-// safe conflict classes, repairs FK cascade violations (bd-6dnrw.4), and
+// safe conflict classes, repairs FK cascade violations, and
 // commits — or rolls back when anything needs the operator. pullErr is the
 // pull/merge statement's own error; it is surfaced whenever nothing was
 // resolved or repaired. The tx must have been opened with
@@ -4791,7 +4791,7 @@ func (s *DoltStore) settleMergeInTx(ctx context.Context, tx *sql.Tx, pullErr err
 
 	// Conclude the merge for resolved conflicts only now, after the FK repair:
 	// DOLT_COMMIT refuses a violated working set, so a merge carrying both
-	// classes could never settle when the resolver committed first (bd-578h9.14).
+	// classes could never settle when the resolver committed first.
 	if resolved {
 		if err := versioncontrolops.CommitResolvedConflicts(ctx, tx); err != nil {
 			_ = tx.Rollback()
@@ -4806,7 +4806,7 @@ func (s *DoltStore) settleMergeInTx(ctx context.Context, tx *sql.Tx, pullErr err
 }
 
 // recomputeBlockedAfterPull recomputes the denormalized is_blocked column for
-// the rows a pull's merge changed (bd-6dnrw.3) and commits the result.
+// the rows a pull's merge changed and commits the result.
 // is_blocked is otherwise maintained only by local write paths, so a merge
 // that brings in another clone's status or dependency changes leaves it stale
 // and `bd ready` trusts it. fromCommit is the pre-pull HEAD; empty means it
@@ -4822,7 +4822,7 @@ func (s *DoltStore) recomputeBlockedAfterPullUnchecked(ctx context.Context, from
 	if err := s.recomputeBlockedTx(ctx, fromCommit); err != nil {
 		// The merge this recompute covers is already committed, so a plain
 		// retry on the next pull would skip as "nothing merged" — leave a
-		// marker so it widens its window instead (bd-578h9.11). Best-effort:
+		// marker so it widens its window instead. Best-effort:
 		// the recompute error is what matters.
 		s.markBlockedRecomputePending(ctx, fromCommit)
 		return err
@@ -4846,7 +4846,7 @@ type txBeginner interface {
 // recomputeBlockedTx runs the post-merge is_blocked recompute in its own
 // transaction. It runs on a long-timeout connection: a heavy merge scopes
 // the recompute over a large diff, and a pool-deadline kill here is what
-// turns into the owed full recompute in the first place (bd-bn8jo).
+// turns into the owed full recompute in the first place.
 func (s *DoltStore) recomputeBlockedTx(ctx context.Context, fromCommit string) error {
 	db, err := s.openLongTimeoutConn()
 	if err != nil {
@@ -4854,7 +4854,7 @@ func (s *DoltStore) recomputeBlockedTx(ctx context.Context, fromCommit string) e
 	}
 	defer db.Close()
 	// Pin a single physical connection and reproduce the store's real active
-	// branch on it before the recompute runs (be-b0am).
+	// branch on it before the recompute runs.
 	db.SetMaxIdleConns(0)
 	conn, err := db.Conn(ctx)
 	if err != nil {
@@ -4883,7 +4883,7 @@ func (s *DoltStore) recomputeBlockedTxWithDB(ctx context.Context, db txBeginner,
 }
 
 // markBlockedRecomputePending best-effort records a failed post-merge
-// is_blocked recompute (bd-578h9.11); see
+// is_blocked recompute; see
 // issueops.MarkIsBlockedRecomputePendingInTx.
 func (s *DoltStore) markBlockedRecomputePending(ctx context.Context, fromCommit string) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -4989,7 +4989,7 @@ func (s *DoltStore) autoResolveConflictsAfterCLIPull(ctx context.Context) (bool,
 	}
 	// Conclude the merge for resolved conflicts only now, after the FK repair:
 	// DOLT_COMMIT refuses a violated working set, so a merge carrying both
-	// classes could never settle when the resolver committed first (bd-578h9.14).
+	// classes could never settle when the resolver committed first.
 	if resolved {
 		if err := versioncontrolops.CommitResolvedConflicts(ctx, tx); err != nil {
 			_ = tx.Rollback()
@@ -5008,18 +5008,18 @@ func (s *DoltStore) autoResolveConflictsAfterCLIPull(ctx context.Context) (bool,
 // convergent kv.memory.* config rows, GH#4698 issues-table LWW by updated_at),
 // returning (true, nil) only if ALL conflicts were resolved. The
 // implementation is
-// shared with the embedded pull path (bd-6dnrw.40); see
+// shared with the embedded pull path; see
 // versioncontrolops.TryAutoResolveMergeConflicts for the full contract.
 func (s *DoltStore) tryAutoResolveMergeConflicts(ctx context.Context, tx *sql.Tx) (bool, error) {
 	return versioncontrolops.TryAutoResolveMergeConflicts(ctx, tx)
 }
 
 // tryRepairFKCascadeViolations repairs the post-merge foreign-key constraint
-// violations produced by the delete-vs-insert cascade hazard (bd-6dnrw.4).
+// violations produced by the delete-vs-insert cascade hazard.
 // The caller's transaction must run with @@dolt_force_transaction_commit=1
 // for the merge to survive long enough to be repaired, and must NOT commit
 // when (repaired=false, had=true) — unrepaired violations are the operator's.
-// The implementation is shared with the embedded pull path (bd-6dnrw.40); see
+// The implementation is shared with the embedded pull path; see
 // versioncontrolops.TryRepairFKCascadeViolations for the full contract.
 func (s *DoltStore) tryRepairFKCascadeViolations(ctx context.Context, tx *sql.Tx) (repaired, had bool, err error) {
 	return versioncontrolops.TryRepairFKCascadeViolations(ctx, tx)
@@ -5174,7 +5174,7 @@ func (s *DoltStore) MergeWithStrategy(ctx context.Context, branch, strategy stri
 // RecomputeBlockedAfterMerge recomputes the denormalized is_blocked column
 // for the rows changed since fromCommit and commits the result — the hook a
 // caller that resolved merge conflicts itself must run after committing the
-// resolution (bd-578h9.11): conflicted merges skip the automatic recompute
+// resolution: conflicted merges skip the automatic recompute
 // because unresolved rows would feed it garbage, and nothing else covers the
 // merged-in writes. fromCommit is the pre-merge HEAD; empty degrades to a
 // full-graph recompute.

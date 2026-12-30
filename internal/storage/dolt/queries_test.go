@@ -1750,7 +1750,7 @@ func TestSearchIssues_ByTitle(t *testing.T) {
 }
 
 // TestSearchIssues_ByDescription verifies that free-text search matches the
-// words in the description (be-xwu), that the QueryPhrase form stays title-only,
+// words in the description, that the QueryPhrase form stays title-only,
 // and that the DescriptionContains filter finds issues by description text.
 func TestSearchIssues_ByDescription(t *testing.T) {
 	store, cleanup := setupTestStore(t)
@@ -1771,7 +1771,7 @@ func TestSearchIssues_ByDescription(t *testing.T) {
 		t.Fatalf("failed to create issue: %v", err)
 	}
 
-	// Free-text query matches each word in the description (be-xwu).
+	// Free-text query matches each word in the description.
 	results, err := store.SearchIssues(ctx, "Special unique description", types.IssueFilter{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

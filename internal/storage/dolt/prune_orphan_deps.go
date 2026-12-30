@@ -10,7 +10,7 @@ import (
 )
 
 // PruneOrphanDependencies removes dependency rows whose issue or target no
-// longer exists (be-cgr), in one transaction with one version commit when a
+// longer exists, in one transaction with one version commit when a
 // durable row went. A dry run counts inside a read transaction.
 func (s *DoltStore) PruneOrphanDependencies(ctx context.Context, dryRun bool) (storage.PruneOrphanDependenciesResult, error) {
 	var result storage.PruneOrphanDependenciesResult

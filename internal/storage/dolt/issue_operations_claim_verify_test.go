@@ -14,7 +14,7 @@ import (
 
 // The public facade reaches the same coordination-critical writes the store's
 // own ClaimIssue/UpdateIssue do, so it needs the same verify-after-write
-// resolution (bd-zccb9). Failure injection happens at the write-func seam,
+// resolution. Failure injection happens at the write-func seam,
 // matching claim_verify_test.go.
 
 // TestIssueOperationsClaimVerifyPostcondition pins which facade updates are

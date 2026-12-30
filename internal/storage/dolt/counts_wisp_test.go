@@ -9,7 +9,7 @@ import (
 )
 
 // TestCountAndIterIncludeWispDependencies is the regression guard for the
-// PR #4010 review (be-xbl83). The Count*/Iter* paths that feed
+// PR #4010 review. The Count*/Iter* paths that feed
 // `bd show --json` (DependentCount/DependencyCount and --include-dependents)
 // must include `wisp_dependencies` edges, matching the slice-path relationship
 // APIs (GetDependentsWithMetadata / GetDependenciesWithMetadata) that the

@@ -10,7 +10,7 @@ import (
 )
 
 // TestParseDoltLogHash covers the `dolt log` output shapes this parser must
-// handle: ANSI-colored (be-aru — dolt colors even non-tty output), plain, and
+// handle: ANSI-colored (dolt colors even non-tty output), plain, and
 // malformed.
 func TestParseDoltLogHash(t *testing.T) {
 	t.Parallel()
@@ -154,7 +154,7 @@ func TestLocalBranchHash_RealDoltDir(t *testing.T) {
 		t.Errorf("expected nil when local hash matches itself, got %v", err)
 	}
 	// ... and refuse it against a different hash, simulating a connected
-	// server (be-aru: dolt_mode=server) whose live branch head does not
+	// server (dolt_mode=server) whose live branch head does not
 	// match this on-disk directory — e.g. a stale embedded copy.
 	if err := staleLocalCLIDirError(dbDir, "gt", "main", "some-other-servers-head", hash); err == nil {
 		t.Error("expected refusal when local directory diverges from the server's reported head")

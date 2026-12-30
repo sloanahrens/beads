@@ -250,7 +250,7 @@ func TestMetadataSlotWritesDoltCommitResponseLossIsIndeterminateAndNotReplayed(t
 			}
 			// One DOLT_ADD (issues; events is dolt-ignored, be-xu2.2) and one
 			// DOLT_COMMIT: a lost response is untyped, so retryVersionCommit
-			// (be-321) must not replay it.
+			// must not replay it.
 			if driver.stageCalls != 1 || driver.doltCommits != 1 {
 				t.Fatalf("Dolt calls = adds:%d commits:%d, want adds:1 commits:1", driver.stageCalls, driver.doltCommits)
 			}

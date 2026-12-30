@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestMigratingOpen_FirstReadSucceeds reproduces be-itm5 (be-jjv2 harness):
+// TestMigratingOpen_FirstReadSucceeds reproduces be-itm5 (harness):
 // a store open that applies migrations left the connection sitting in
 // store.db pinned to the pre-migration Dolt session root. Its first
 // statement read that stale root and failed with "table not found"; a

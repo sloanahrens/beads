@@ -29,7 +29,7 @@ func runExactIDSet(t *testing.T, ctx context.Context, store *DoltStore, ids []st
 // TestExactIDSetStatementCountIsFixed is the cost half of be-mfu5.
 //
 // `bd show --json` resolved every id with its own store lookup before the
-// detail read (be-mfu5 measured 15-27 ms of the per-id cost as resolution).
+// detail read (measured 15-27 ms of the per-id cost as resolution).
 // The batched exact-id lookup must cost a FIXED number of statements instead:
 // 500 and 1,010 exact local ids issue the same statement count as 50, because
 // the round trip removed is per id, not per chunk. The fixture holds no

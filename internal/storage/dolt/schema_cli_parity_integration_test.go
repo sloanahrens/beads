@@ -109,8 +109,8 @@ func runtimeCommittedSchemaSnapshot(t *testing.T, db *sql.DB) []string {
 
 // sortedSnapshotQueryNames returns the query names in sorted order so both
 // snapshot helpers issue queries in a fixed sequence. The runtime side reads
-// through a session whose root only advances once a query has succeeded
-// (be-itm5); ranging over the map directly let a different category run
+// through a session whose root only advances once a query has succeeded;
+// ranging over the map directly let a different category run
 // first on every invocation and made whichever one drew that slot read as
 // spuriously empty.
 func sortedSnapshotQueryNames(queries map[string]string) []string {
@@ -143,7 +143,7 @@ func committedSchemaSnapshotQueries() map[string]string {
 	//
 	// That exclusion has a real cost, paid once: migration 0065's
 	// wisp_comments.text widening drifted for six days and this oracle could
-	// not see it (ga-61ruw). Widening the filter is nonetheless not a filter
+	// not see it. Widening the filter is nonetheless not a filter
 	// tweak, because schema.AllMigrationsSQL() walks the MAIN series only and
 	// there is no ignored-series bundle to pair with it. Measured 2026-08-21
 	// by applying bundle-only and bundle-plus-ignored-series through dolt

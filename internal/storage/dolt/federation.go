@@ -140,7 +140,7 @@ func (s *DoltStore) pullFromPeer(ctx context.Context, peer string) ([]storage.Co
 // contract: conflicts the settle machinery could not auto-resolve are returned
 // as data for the caller, anything else stays an error. The SQL route rolls
 // the conflicted merge back before returning, so its conflicts arrive only via
-// MergeConflictsError, captured pre-rollback (bd-578h9.15); the CLI route's
+// MergeConflictsError, captured pre-rollback; the CLI route's
 // subprocess writes conflicts to the on-disk working set where GetConflicts
 // still sees them.
 func (s *DoltStore) peerPullOutcome(ctx context.Context, peer string, pullErr error, conflicts *[]storage.Conflict) error {
@@ -159,7 +159,7 @@ func (s *DoltStore) peerPullOutcome(ctx context.Context, peer string, pullErr er
 	return fmt.Errorf("failed to pull from peer %s: %w", peer, pullErr)
 }
 
-// finishPeerPull runs the post-merge is_blocked recompute (bd-6dnrw.3) after a
+// finishPeerPull runs the post-merge is_blocked recompute after a
 // successful, conflict-free peer pull and passes the pull result through
 // otherwise. Conflicted pulls skip the recompute: the caller resolves the
 // conflicts first, and the next sync picks the rows up.
@@ -220,14 +220,14 @@ func (s *DoltStore) ListRemotes(ctx context.Context) ([]storage.RemoteInfo, erro
 // missing dolt binary can no longer disable the gate. A directory that is not
 // a dolt repository is a definite "no remote here"; a read/parse failure still
 // fails open (migration is not wedged on unrelated corruption) but is logged,
-// never swallowed (bd-6dnrw.33).
+// never swallowed.
 func (s *DoltStore) hasPersistedCLIRemote() bool {
 	return s.HasPersistedRemote()
 }
 
 // HasPersistedRemote is the exported on-disk probe for callers that must not
 // trust an empty dolt_remotes table at cold start: the remote-migrate gate
-// and the push/pull "no remote configured" exit-0 skip (bd-578h9.10).
+// and the push/pull "no remote configured" exit-0 skip.
 func (s *DoltStore) HasPersistedRemote() bool {
 	return len(s.PersistedRemoteInfos()) > 0
 }

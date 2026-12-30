@@ -35,7 +35,7 @@ func benchDatabaseName() string {
 // BEADS_DOLT_SERVER_PORT/BEADS_DOLT_PORT: gc agent shells set those to point
 // at a shared production Dolt server, and there is no way to distinguish "a
 // dedicated throwaway benchmark port" from "the shared prod port" other than
-// requiring an explicit, benchmark-only opt-in (be-cfm3z).
+// requiring an explicit, benchmark-only opt-in.
 //
 // Returns skip=true with a reason when BEADS_BENCH_DOLT_PORT is unset or
 // invalid; the caller should b.Skip(reason) rather than connect.
@@ -90,7 +90,7 @@ func setupBenchStore(tb testing.TB) (*DoltStore, func()) {
 
 	// Never resolve the benchmark's server port from ambient env — gc agent
 	// shells set BEADS_DOLT_SERVER_PORT to point at a shared production
-	// server (be-cfm3z).
+	// server.
 	tb.Setenv("BEADS_DOLT_SERVER_PORT", "")
 	tb.Setenv("BEADS_DOLT_PORT", "")
 	tb.Setenv("BEADS_TEST_MODE", "1")
@@ -146,7 +146,7 @@ func setupBenchStore(tb testing.TB) (*DoltStore, func()) {
 //
 // DROP only marks the database as dropped; the on-disk dir lingers in
 // .dolt_dropped_databases/ until purged. Without the PURGE step below,
-// repeated bench samples leak GBs of disk (be-pq5).
+// repeated bench samples leak GBs of disk.
 func dropBenchDB(tb testing.TB, store *DoltStore, dbName string) {
 	tb.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -176,7 +176,7 @@ func BenchmarkBootstrapEmbedded(b *testing.B) {
 
 	// Never resolve the benchmark's server port from ambient env — gc agent
 	// shells set BEADS_DOLT_SERVER_PORT to point at a shared production
-	// server (be-cfm3z).
+	// server.
 	b.Setenv("BEADS_DOLT_SERVER_PORT", "")
 	b.Setenv("BEADS_DOLT_PORT", "")
 	b.Setenv("BEADS_TEST_MODE", "1")
@@ -1881,7 +1881,7 @@ func BenchmarkGetLabels(b *testing.B) {
 }
 
 // =============================================================================
-// WispIDSet mixed-ID routing benchmarks (be-nu4.2.1 / D2)
+// WispIDSet mixed-ID routing benchmarks (D2)
 // =============================================================================
 
 // seedMixedForWispSetBench populates the store with N issues at the requested
@@ -1962,7 +1962,7 @@ func BenchmarkGetIssuesByIDs_Mixed10K(b *testing.B) { benchmarkGetIssuesByIDsMix
 func BenchmarkGetIssuesByIDs_Mixed50K(b *testing.B) { benchmarkGetIssuesByIDsMixed(b, 50000) }
 
 // =============================================================================
-// WispIDSet scoped-query benchmarks (be-rgm / small-N against large-W)
+// WispIDSet scoped-query benchmarks (small-N against large-W)
 // =============================================================================
 //
 // These benchmarks target the case maphew flagged on PR #3453:

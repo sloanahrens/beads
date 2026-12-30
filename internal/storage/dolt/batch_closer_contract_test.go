@@ -149,7 +149,7 @@ func newDoltBatchCloserFixture(t *testing.T, prefix string) (conformance.BatchCl
 		CreateWisp:    kit.CreateWisp,
 		AddDependency: kit.AddDependency,
 		// Local, because the shared kit exposes no comment hook. Folding it in
-		// is an S0 follow-up (bd-kue5t); editing the frozen kit from this slice
+		// is an S0 follow-up; editing the frozen kit from this slice
 		// would collide with the five running beside it.
 		AddComment:           store.AddComment,
 		QueryScalar:          kit.QueryScalar,

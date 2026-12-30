@@ -152,7 +152,7 @@ func TestFederationVersionControlAPIs(t *testing.T) {
 	// "main" — under this suite's branch-per-test isolation, "main" names a
 	// branch shared by every parallel test in the binary. Capture the actual
 	// starting branch so this test returns to ITS OWN state later instead of
-	// jumping onto that shared branch, which never has vc-001 (be-3c78s).
+	// jumping onto that shared branch, which never has vc-001.
 	startBranch, err := store.CurrentBranch(ctx)
 	if err != nil {
 		t.Fatalf("failed to get starting branch: %v", err)
@@ -1518,7 +1518,7 @@ func setupFederationStore(t *testing.T, ctx context.Context, path, prefix string
 		// always connects in server mode, and TestMain runs one shared Dolt
 		// server for the whole test binary, so Path alone does not isolate
 		// two stores — Database does. A shared literal "beads" here let every
-		// town silently attach to the same database (be-3c78s).
+		// town silently attach to the same database.
 		Database:        "beads_test_federation_" + prefix,
 		CreateIfMissing: true, // test creates fresh database
 	}

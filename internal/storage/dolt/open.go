@@ -55,13 +55,13 @@ func ApplyCLIAutoStart(beadsDir string, cfg *Config) {
 //
 // The source is not decoration. applyConfigDefaults infers "the caller
 // explicitly asserted this port" from "ServerPort nonzero, ServerPortSource
-// unset" (be-wf9a.1). A site that copies doltserver.DefaultConfig(dir).Port on
+// unset". A site that copies doltserver.DefaultConfig(dir).Port on
 // its own therefore launders bd's own bookkeeping — the gitignored port file,
 // or the shared-server default 3308 — into a deliberate user assertion, and
 // that mislabel has two visible consequences:
 //
 //   - the legacy BEADS_DOLT_PORT override becomes a silent no-op, because an
-//     authoritative source outranks the env read (be-9tju); and
+//     authoritative source outranks the env read; and
 //   - auto-start's benign "configured port is stale, here is the new one"
 //     retarget turns into a hard failure telling the user to fix a port they
 //     never configured (GH#4052).
@@ -304,7 +304,7 @@ func applyResolvedConfig(ctx context.Context, beadsDir string, fileCfg *configfi
 	// this, callers that rely on NewFromConfigWithOptions (e.g. doctor's
 	// SharedStore) fail to reach externally-hosted Dolt servers that keep
 	// credentials in ~/.config/beads/credentials, while bd create/list/close
-	// succeed (bd-h5k7). GetDoltServerPasswordForPort checks BEADS_DOLT_PASSWORD
+	// succeed. GetDoltServerPasswordForPort checks BEADS_DOLT_PASSWORD
 	// env first, then credentials file keyed by [host:resolved-port].
 	if cfg.ServerPassword == "" {
 		cfg.ServerPassword = fileCfg.GetDoltServerPasswordForPort(cfg.ServerPort)
@@ -333,7 +333,7 @@ func applyResolvedConfig(ctx context.Context, beadsDir string, fileCfg *configfi
 	// Pool per-I/O deadlines: caller override > env var > config.yaml > default
 	// (10s, see buildServerDSN). The default fast-fail is right for healthy
 	// local servers; overloaded shared-server deployments raise it so ordinary
-	// queries stop dying with "i/o timeout" under load (bd-vz0y9).
+	// queries stop dying with "i/o timeout" under load.
 	if cfg.PoolReadTimeout == 0 {
 		cfg.PoolReadTimeout = timeoutFromEnv("BEADS_DOLT_POOL_READ_TIMEOUT", 0)
 	}

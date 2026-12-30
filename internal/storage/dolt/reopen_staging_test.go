@@ -118,7 +118,7 @@ func TestReopenWispStagesOnlyConcreteIssueChanges(t *testing.T) {
 		if !blocked {
 			t.Fatal("recomputed durable issue is not visible AS OF HEAD")
 		}
-		// events is dolt_ignored since migration 0062 (bd-red8u), so it has no
+		// events is dolt_ignored since migration 0062, so it has no
 		// HEAD state of its own: the sentinel row cannot ride the issues commit,
 		// but it must survive that commit in the working set. The plane
 		// invariant — no events row ever reaches committed history — is what
@@ -165,7 +165,7 @@ func assertReopenDirtyRowsUncommitted(
 	if headNotes == "uncommitted reopen sentinel" {
 		t.Fatal("isolated wisp reopen staged an unrelated dirty issue")
 	}
-	// events is dolt_ignored since migration 0062 (bd-red8u): there is no HEAD
+	// events is dolt_ignored since migration 0062: there is no HEAD
 	// state to read. Both callers already assert that HEAD did not move at all,
 	// which covers "nothing was published"; what is left to check about the
 	// sentinel event is that the reopen did not destroy it in the working set.

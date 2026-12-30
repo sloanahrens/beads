@@ -104,7 +104,7 @@ func (s *DoltStore) CountDependencies(ctx context.Context, issueID string) (int6
 }
 
 // CountIssueComments returns the number of comments on an issue. A wisp id
-// counts wisp_comments, routed the way GetIssueComments routes it (be-bpkt).
+// counts wisp_comments, routed the way GetIssueComments routes it.
 func (s *DoltStore) CountIssueComments(ctx context.Context, issueID string) (int64, error) {
 	var n int64
 	err := s.withReadTx(ctx, func(tx *sql.Tx) error {

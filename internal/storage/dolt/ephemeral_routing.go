@@ -99,7 +99,7 @@ func (s *DoltStore) partitionByWispStatus(ctx context.Context, ids []string) (wi
 	var patternWispIDs []string
 	patternWispIDs, permIDs = partitionIDs(ids)
 
-	// Verify wisp-pattern IDs actually exist in the wisps table (bd-ftc).
+	// Verify wisp-pattern IDs actually exist in the wisps table.
 	// Promoted wisps have -wisp- in their ID but live in the issues table,
 	// so pattern-based routing alone misroutes them.
 	if len(patternWispIDs) > 0 {
@@ -178,7 +178,7 @@ func (s *DoltStore) batchWispExists(ctx context.Context, ids []string) map[strin
 // (single batched membership query; IDs absent from the wisps table are
 // returned as permanent). Export's plane-marker stamping uses this to tell an
 // unpromoted no-history wisp apart from a promoted one, which row flags
-// cannot do (bd-r9uce). batchWispExists tolerates a missing wisps table by
+// cannot do. batchWispExists tolerates a missing wisps table by
 // reporting no members, matching PartitionWispIDsInTx.
 func (s *DoltStore) PartitionWispIDs(ctx context.Context, ids []string) (wispIDs, permIDs []string, err error) {
 	if len(ids) == 0 {
@@ -329,7 +329,7 @@ func (s *DoltStore) demoteToWispInTx(ctx context.Context, tx *sql.Tx, id string,
 }
 
 func (s *DoltStore) doltAddAndCommitInTx(ctx context.Context, tx *sql.Tx, tables []string, commitMsg string) error {
-	// Batch/off auto-commit (bd-4wamg): leave the writes in the working set
+	// Batch/off auto-commit: leave the writes in the working set
 	// for a later explicit commit point (bd dolt commit / CommitPending)
 	// instead of minting one Dolt version commit per write.
 	if issueops.VersionCommitDeferred(ctx) {

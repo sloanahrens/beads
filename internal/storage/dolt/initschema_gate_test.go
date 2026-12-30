@@ -12,7 +12,7 @@ import (
 )
 
 // TestInitSchemaOnDBWithRetryAndGate_GateErrorClassification verifies the gate
-// runs INSIDE the retry loop (bd-6dnrw.30): transient probe failures (a freshly
+// runs INSIDE the retry loop: transient probe failures (a freshly
 // auto-started server still warming its catalog) are retried like the migration
 // itself, while a gate refusal and unexpected probe errors are permanent. No
 // Dolt server is needed — the gate fails before the database is ever touched.

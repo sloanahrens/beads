@@ -42,8 +42,8 @@ var fkCascadeCases = []fkCascadeCase{
 	},
 	{
 		name: "comments",
-		// comments.id lost its DB-side default in 0051 (bd-2rd37); inserts
-		// must supply an explicit id like the app does (bd-6dnrw.18).
+		// comments.id lost its DB-side default in 0051; inserts
+		// must supply an explicit id like the app does.
 		insert: "INSERT INTO comments (id, issue_id, author, text, created_at) " +
 			"VALUES (UUID(), 'fkc-x-%[1]s', 'peer', 'late comment', NOW())",
 		orphanQuery: "SELECT COUNT(*) FROM comments WHERE issue_id = 'fkc-x-%[1]s'",
@@ -262,7 +262,7 @@ func TestFKCascadeViolationRepairOnCLIPull(t *testing.T) {
 
 // TestFKCascadeRepairWithAutoResolvableConflicts covers bd-578h9.14: ONE merge
 // carrying BOTH settle classes — an auto-resolvable metadata conflict (GH#2466)
-// and an FK cascade violation (bd-6dnrw.4). The resolver used to conclude with
+// and an FK cascade violation. The resolver used to conclude with
 // DOLT_COMMIT while the violations were still outstanding; DOLT_COMMIT refuses
 // a violated working set, so the settle aborted even though each class alone
 // settles fine. Realistic single merge: clone A deletes issue X while clone B

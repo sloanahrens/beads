@@ -11,7 +11,7 @@ import (
 // TestPullFromSettlesFKCascadeViolations is the end-to-end regression test for
 // bd-578h9.3: server-mode PullFrom used to run a bare DOLT_PULL with none of
 // the settle machinery the default-remote pull funnels through. The
-// delete-vs-insert FK divergence (bd-6dnrw.4) therefore rolled the peer merge
+// delete-vs-insert FK divergence therefore rolled the peer merge
 // back with nothing in dolt_conflicts and could never converge on retry.
 // PullFrom's SQL route now goes through pullWithAutoResolve, whose forced
 // transaction + tryRepairFKCascadeViolations applies the cascade semantics by

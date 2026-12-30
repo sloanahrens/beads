@@ -328,7 +328,7 @@ func TestUpdateIssueIDDependencyTargetCollisionFails(t *testing.T) {
 		t.Fatalf("failed to add issue-target dependency: %v", err)
 	}
 
-	// AddDependency refuses a bare cross-prefix target (be-39t0), so the stored
+	// AddDependency refuses a bare cross-prefix target, so the stored
 	// collision row is written by SQL into the external column it names.
 	newID := "other-collision-new"
 	if _, err := store.db.ExecContext(ctx,
@@ -479,7 +479,7 @@ func countOldWispTargetRows(t *testing.T, ctx context.Context, store *DoltStore,
 
 // TestUpdateIssueIDRenamesWisp verifies that UpdateIssueID correctly renames
 // wisps in the wisps table and all wisp_* auxiliary tables when the target
-// is itself a wisp (not a regular issue). (bd-8ykk)
+// is itself a wisp (not a regular issue).
 func TestUpdateIssueIDRenamesWisp(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()

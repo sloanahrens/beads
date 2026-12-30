@@ -18,13 +18,13 @@ const auxRekeyMarkerVersion = 9
 
 // auxRekeyShippedMainVersion mirrors the unexported watershed in
 // internal/storage/schema: the rewrite only runs when the pre-pass main
-// cursor is below it (bd-578h9.4). Simulating a pre-rekey lineage therefore
+// cursor is below it. Simulating a pre-rekey lineage therefore
 // also requires regressing the main cursor below this version.
 const auxRekeyShippedMainVersion = 51
 
 // seedAuxRekeyFixture writes the same logical history rows under
 // clone-specific random primary keys, simulating what migration 0037's
-// UUID() backfill left behind on one clone (bd-6dnrw.2), and commits them so
+// UUID() backfill left behind on one clone, and commits them so
 // MigrateUp sees a clean working set, exactly like a real upgrade pass.
 func seedAuxRekeyFixture(ctx context.Context, t *testing.T, db *sql.DB, clonePrefix string) {
 	t.Helper()
@@ -58,7 +58,7 @@ func seedAuxRekeyFixture(ctx context.Context, t *testing.T, db *sql.DB, clonePre
 
 	// Regress the main cursor below the re-key watershed: a pre-rekey lineage
 	// was last migrated by a binary without the pass, so its cursor cannot
-	// have reached auxRekeyShippedMainVersion (bd-578h9.4). MigrateUp
+	// have reached auxRekeyShippedMainVersion. MigrateUp
 	// re-applies the regressed migrations idempotently.
 	if _, err := db.ExecContext(ctx,
 		"DELETE FROM schema_migrations WHERE version >= ?", auxRekeyShippedMainVersion); err != nil {

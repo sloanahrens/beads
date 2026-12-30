@@ -237,7 +237,7 @@ func TestRunInIssueLifecycleTransactionStandaloneWispMutationDoesNotPublishUnrel
 		t.Errorf("durable working-only label count AS OF HEAD = %d, want 0", headLabelCount)
 	}
 
-	// events is dolt_ignored since migration 0062 (bd-red8u): it has no HEAD
+	// events is dolt_ignored since migration 0062: it has no HEAD
 	// state, so the working-only audit edit can only be read from the working
 	// set. "Nothing was published" is already carried by the HEAD-unchanged
 	// assertion above; what remains to check is that the wisp mutation left the
@@ -266,7 +266,7 @@ func assertDirectSameStatusUnrelatedChangesWorkingOnly(t *testing.T, ctx context
 	if workingTitle != "working-only title" || headTitle != "perm "+dirtyID {
 		t.Errorf("unrelated issue titles = working:%q HEAD:%q", workingTitle, headTitle)
 	}
-	// events is dolt_ignored since migration 0062 (bd-red8u): there is no HEAD
+	// events is dolt_ignored since migration 0062: there is no HEAD
 	// state to compare against. Every caller of this helper asserts that HEAD
 	// did not move, which is the stronger form of "nothing was published"; the
 	// remaining events-specific claim is that the same-status update left the

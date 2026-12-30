@@ -1,6 +1,6 @@
 package dolt
 
-// Differential coverage for the full is_blocked repair (bd-t9ypt): the
+// Differential coverage for the full is_blocked repair: the
 // full-repair SQL must agree with the scoped per-write templates on EVERY
 // leg of the should-be-blocked disjunction — issue blockers, wisp blockers,
 // issue parents, wisp parents, and the waits-for gate in all its metadata

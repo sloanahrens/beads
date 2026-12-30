@@ -425,7 +425,7 @@ func TestCleanStaleCircuitBreakerFiles(t *testing.T) {
 // abandoned: TMPDIR-less processes (launchd, cron, bare ssh) resolve
 // os.TempDir() to /tmp and rewrite live closed state there on every success,
 // and the old unconditional remove churned against them forever — recreate,
-// delete, log, on every TMPDIR-set invocation (bd-uann8). A fresh closed file
+// delete, log, on every TMPDIR-set invocation. A fresh closed file
 // is a live writer's state and must survive; an aged one is the GH#4636
 // ephemeral-port accumulation and must go.
 func TestCleanStaleCircuitBreakerFilesIn_LegacyRemovesClosed(t *testing.T) {
@@ -719,7 +719,7 @@ func newTestCircuitBreakerOnPort(t *testing.T, port int) *circuitBreaker {
 // The live directory accumulated 5,170 closed-state sidecars from test-suite
 // Dolt servers on ephemeral ports (2026-09-21): a dead server never rewrites
 // its file, and the live sweep only ever removed open/half-open state, so every
-// store open read and parsed all of them (be-0v4). A closed file is always safe
+// store open read and parsed all of them. A closed file is always safe
 // to drop — its absence means closed — so the live dir gets the same mtime-TTL
 // rule as the legacy dir, and aged files go without being read at all.
 func TestCleanStaleCircuitBreakerFilesIn_LiveRemovesAgedClosedWithoutReading(t *testing.T) {

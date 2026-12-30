@@ -34,7 +34,7 @@ func (s *DoltStore) WakeExpiredDefersAdvisory(ctx context.Context) {
 var _ storage.ExpiredDeferWaker = (*DoltStore)(nil)
 
 // ClaimNext runs selection, the compare-and-set and hydration in one
-// transaction, under the claim-family verify-after-write (bd-zccb9) that
+// transaction, under the claim-family verify-after-write that
 // ClaimReadyIssue runs: this reaches the same writes, so under a degraded
 // server its exit status is no more trustworthy than that one's. A replay is
 // safe and may legitimately win a DIFFERENT issue, because the replay re-scans
