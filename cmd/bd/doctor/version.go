@@ -1,54 +1,19 @@
 package doctor
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
-var latestGitHubReleaseFetcher = fetchLatestGitHubRelease
-
-// CheckCLIVersion checks if the CLI version is up to date.
-// Takes cliVersion parameter since it can't access the Version variable from main package.
+// CheckCLIVersion reports the CLI version. This fork publishes no releases, so
+// it makes no network request.
 func CheckCLIVersion(cliVersion string) DoctorCheck {
-	latestVersion, err := latestGitHubReleaseFetcher()
-	if err != nil {
-		// Network error or API issue - don't fail, just warn
-		return DoctorCheck{
-			Name:    "CLI Version",
-			Status:  StatusOK,
-			Message: fmt.Sprintf("%s (unable to check for updates)", cliVersion),
-		}
-	}
-
-	if latestVersion == "" || latestVersion == cliVersion {
-		return DoctorCheck{
-			Name:    "CLI Version",
-			Status:  StatusOK,
-			Message: fmt.Sprintf("%s (latest)", cliVersion),
-		}
-	}
-
-	// Compare versions using simple semver-aware comparison
-	if CompareVersions(latestVersion, cliVersion) > 0 {
-		upgradeCmd := getUpgradeCommand()
-		return DoctorCheck{
-			Name:    "CLI Version",
-			Status:  StatusWarning,
-			Message: fmt.Sprintf("%s (latest: %s; update: %s)", cliVersion, latestVersion, upgradeCmd),
-			Fix:     fmt.Sprintf("Upgrade: %s", upgradeCmd),
-		}
-	}
-
 	return DoctorCheck{
 		Name:    "CLI Version",
 		Status:  StatusOK,
-		Message: fmt.Sprintf("%s (latest)", cliVersion),
+		Message: fmt.Sprintf("%s (this fork publishes no releases)", cliVersion),
 	}
 }
 
@@ -62,43 +27,6 @@ func CheckCLIVersionLocalOnly(cliVersion string) DoctorCheck {
 		Status:  StatusOK,
 		Message: fmt.Sprintf("%s (update check skipped in non-interactive mode)", cliVersion),
 	}
-}
-
-// installScriptCommand is the default upgrade/install command for non-Homebrew installations.
-const installScriptCommand = "curl -fsSL https://raw.githubusercontent.com/steveyegge/beads/main/scripts/install.sh | bash"
-
-// getUpgradeCommand returns the appropriate upgrade command based on how bd was installed.
-// Detects Homebrew on macOS/Linux, and falls back to the install script on all platforms.
-func getUpgradeCommand() string {
-	execPath, err := os.Executable()
-	if err != nil {
-		return installScriptCommand
-	}
-
-	// Resolve symlinks to get the real path
-	realPath, err := filepath.EvalSymlinks(execPath)
-	if err != nil {
-		realPath = execPath
-	}
-
-	return upgradeCommandForPath(realPath)
-}
-
-// upgradeCommandForPath returns the upgrade command for a given executable path.
-// The homebrew-core formula is named "beads" (Formula/b/beads.rb), so the correct
-// command is "brew upgrade beads" — even for the legacy tap that used "bd.rb".
-func upgradeCommandForPath(execPath string) string {
-	lowerPath := strings.ToLower(execPath)
-
-	// Check for Homebrew Cellar path (macOS/Linux)
-	// Matches both homebrew-core formula "beads" and legacy tap formula "bd"
-	if strings.Contains(lowerPath, "/cellar/beads/") ||
-		strings.Contains(lowerPath, "/cellar/bd/") {
-		return "brew upgrade beads"
-	}
-
-	// Default to install script (works on all platforms including Windows via WSL/Git Bash)
-	return installScriptCommand
 }
 
 // localVersionFile is the gitignored file that stores the last bd version used locally.
@@ -206,51 +134,6 @@ func CheckMetadataVersionTracking(path string, currentVersion string) DoctorChec
 		Status:  StatusOK,
 		Message: fmt.Sprintf("Version tracking active (version: %s)", lastVersion),
 	}
-}
-
-// fetchLatestGitHubRelease fetches the latest release version from GitHub API.
-func fetchLatestGitHubRelease() (string, error) {
-	url := "https://api.github.com/repos/steveyegge/beads/releases/latest"
-
-	client := &http.Client{
-		Timeout: 5 * time.Second,
-	}
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return "", err
-	}
-
-	// Set User-Agent as required by GitHub API
-	req.Header.Set("User-Agent", "beads-cli-doctor")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("github api returned status %d", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-
-	var release struct {
-		TagName string `json:"tag_name"`
-	}
-
-	if err := json.Unmarshal(body, &release); err != nil {
-		return "", err
-	}
-
-	// Strip 'v' prefix if present
-	version := strings.TrimPrefix(release.TagName, "v")
-
-	return version, nil
 }
 
 // CompareVersions compares two semantic version strings.

@@ -167,8 +167,7 @@ Issues in Beads are:
 Try Beads in your own projects:
 
 ` + "```bash" + `
-# Install Beads
-curl -sSL https://raw.githubusercontent.com/steveyegge/beads/main/scripts/install.sh | bash
+# build bd from this fork with make build; never install upstream bd
 
 # Initialize in your repo
 bd init

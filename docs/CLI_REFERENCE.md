@@ -3801,7 +3801,7 @@ This command checks:
   - Database version and migration status
   - Schema compatibility (all required tables and columns present)
   - Whether using hash-based vs sequential IDs
-  - If CLI version is current (checks GitHub releases)
+  - CLI version (this fork publishes no releases)
   - If Claude plugin is current (when running in Claude Code)
   - File permissions
   - Circular dependencies

@@ -38,7 +38,6 @@ The CLI is built on the Cobra framework and consists of command implementations 
 3. **Build-Time Injection**:
    - **Makefile** (`@/Makefile`, lines 37-41): The `make install` target extracts git info at build time and passes it to `go install` via ldflags
    - **.goreleaser.yml** (`@/.goreleaser.yml`): All 5 build configurations (linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64) set the same ldflags using goreleaser's template variables `{{.Commit}}` and `{{.Branch}}`
-   - **scripts/install.sh** (`@/scripts/install.sh`, lines 13-14): Helper script for users who want to build from source with explicit git info passed to `go install`
 
 4. **Output Formatting**:
    - **Text Output** (lines 52-58 in `version.go`): Shows format like `bd version 0.29.0 (dev: main@7e70940) schema<=66` when both commit and branch are available; `schema<=N` reports the highest migration the binary knows (`internal/storage/schema.LatestVersion()`)

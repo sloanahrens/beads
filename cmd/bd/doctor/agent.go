@@ -234,10 +234,10 @@ func enrichIDFormat(dc DoctorCheck) agentEnrichment {
 func enrichCLIVersion(dc DoctorCheck) agentEnrichment {
 	return agentEnrichment{
 		severity:    "advisory",
-		explanation: fmt.Sprintf("CLI version check: %s. An outdated CLI may lack bug fixes or schema migrations needed by the current database.", dc.Message),
+		explanation: fmt.Sprintf("CLI version check: %s. An outdated CLI may lack bug fixes or schema migrations needed by the current database; build bd from this fork with make build; never install upstream bd.", dc.Message),
 		observed:    dc.Message,
-		expected:    "CLI version matches latest GitHub release",
-		commands:    []string{installScriptCommand},
+		expected:    "CLI is built from this fork",
+		commands:    []string{"make build"},
 		sourceFiles: []string{"cmd/bd/doctor/version.go:CheckCLIVersion"},
 	}
 }
@@ -614,10 +614,10 @@ func enrichBdPrimeOutput(dc DoctorCheck) agentEnrichment {
 func enrichBdInPath(dc DoctorCheck) agentEnrichment {
 	return agentEnrichment{
 		severity:    "degraded",
-		explanation: fmt.Sprintf("bd not in PATH: %s. Claude Code hooks invoke bd commands, but bd is not found in the system PATH. Hooks will fail silently.", dc.Message),
+		explanation: fmt.Sprintf("bd not in PATH: %s. Claude Code hooks invoke bd commands, but bd is not found in the system PATH. Hooks will fail silently; build bd from this fork with make build; never install upstream bd.", dc.Message),
 		observed:    dc.Message,
 		expected:    "'bd' executable is in PATH and runnable",
-		commands:    []string{"which bd", installScriptCommand},
+		commands:    []string{"which bd", "make build"},
 		sourceFiles: []string{"cmd/bd/doctor/claude.go:CheckBdInPath"},
 	}
 }
