@@ -150,8 +150,9 @@ func TestGateRefusesIgnoreErrors(t *testing.T) {
 		if code == 0 {
 			t.Fatalf("make gate exited 0 though the stubbed gate-storage failed:\n%s", out)
 		}
-		test, storage := strings.Index(out, gateStubTestMarker), strings.Index(out, gateStubStorageMarker)
-		if test < 0 || storage < test {
+		test := strings.Index(out, gateStubTestMarker)
+		storage := strings.Index(out, gateStubStorageMarker)
+		if test < 0 || storage < 0 || storage < test {
 			t.Errorf("gate-storage did not run after gate-test:\n%s", out)
 		}
 	})
