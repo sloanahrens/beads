@@ -249,7 +249,8 @@ jobs:
           fetch-depth: 0
 
       - name: Install bd
-        run: curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+        # Assumes the checkout is this fork; do not install upstream bd.
+        run: make install
 
       - name: Check for changes
         id: check
