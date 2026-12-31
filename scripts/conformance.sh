@@ -5,8 +5,7 @@
 #   ./scripts/conformance.sh
 #
 # Tier 1 exercises the storage conformance contract in-process against the Dolt
-# server backend. Tier 2, the real-binary CLI corpus, awaits a server-mode
-# reference profile.
+# server backend.
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -39,10 +38,5 @@ dolt_log="$(mktemp)"
 CGO_ENABLED=1 go test -tags "$TAGS" -v \
   -timeout 30m ./internal/storage/dolt/ -run '^TestConformance$' | tee "$dolt_log"
 assert_conformance_passed "$dolt_log" "Dolt server"
-
-# Tier 2 (test/conformance, the real-binary CLI corpus) used embedded Dolt as its
-# only reference profile. Embedded Dolt was removed, so the corpus has no
-# reference to diff against until it gains a server-mode profile (be-xu2.7).
-echo "==> Tier 2: skipped (test/conformance has no server-mode reference profile yet)"
 
 echo "==> conformance OK"
