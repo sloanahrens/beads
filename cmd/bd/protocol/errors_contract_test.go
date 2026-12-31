@@ -114,26 +114,30 @@ func TestProtocol_ErrorClass_NotClaimableNamesState(t *testing.T) {
 	}
 }
 
-// TestProtocol_ErrorClass_ClaimFailures_StructuredJSON is the §E5 half of the
-// claim error classes — and it is SKIPPED because bd-go does not satisfy it
-// today.
-//
-// bd routes not-found through the JSON-respecting error helper, so
-// `bd show <missing> --json` emits {error, schema_version:1} (pinned above).
-// The claim path does not: `bd update <id> --claim --json` prints
-//
-//	Error claiming t04…-qqr: issue already claimed by alice
-//
-// as plain text, so an agent driving bd with --json gets an unparseable stderr
-// line for the single most common contended-write failure it must branch on.
-// The message contract (§E4) holds; the structured contract (§E5) does not.
-//
-// Per proposal §14, where bd's behavior deviates from a clause the clause wins
-// and the deviation is a bug — so this test asserts the clause and stays
-// skipped until wy-kxgf4 lands, at which point it becomes the guardrail.
-func TestProtocol_ErrorClass_ClaimFailures_StructuredJSON(t *testing.T) {
-	t.Skip("bd emits claim failures as plain text even with --json; violates §E5 (wy-kxgf4)")
+// requireSingleFailedEntry returns the sole "failed" entry of a structured
+// update error and asserts it names id.
+func requireSingleFailedEntry(t *testing.T, obj map[string]any, id, context string) map[string]any {
+	t.Helper()
+	failed, ok := obj["failed"].([]any)
+	if !ok || len(failed) != 1 {
+		t.Fatalf("%s: failed = %v, want an array of exactly one entry (§E5)", context, obj["failed"])
+	}
+	entry, ok := failed[0].(map[string]any)
+	if !ok {
+		t.Fatalf("%s: failed[0] = %v, want an object (§E5)", context, failed[0])
+	}
+	if got, _ := entry["id"].(string); got != id {
+		t.Errorf("%s: failed[0].id = %q, want %q (§E5)", context, got, id)
+	}
+	return entry
+}
 
+// TestProtocol_ErrorClass_ClaimFailures_StructuredJSON is the §E5 half of the
+// claim error classes. A failed `bd update <id> --claim --json` ends stderr
+// with one JSON line carrying "error" (the batch summary) and "failed" — one
+// {id, error} entry per issue whose reason names the error class and the
+// conflicting holder or state.
+func TestProtocol_ErrorClass_ClaimFailures_StructuredJSON(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 
@@ -143,20 +147,20 @@ func TestProtocol_ErrorClass_ClaimFailures_StructuredJSON(t *testing.T) {
 	closed := w.create("Closed")
 	w.run("close", closed)
 
-	// already-claimed: structured, and still naming the holder.
+	// already-claimed: structured, and the failed entry names class + holder.
 	out, _ := w.runEnvExpectError([]string{actorBob}, "update", claimed, "--claim", "--json")
 	obj := requireJSONError(t, out, "already-claimed --json")
-	msg := errorMessage(obj)
-	if !strings.Contains(strings.ToLower(msg), "already claimed") || !strings.Contains(msg, "alice") {
-		t.Errorf("--json error does not name class + holder (§E4/§E5): %q", msg)
+	entry := requireSingleFailedEntry(t, obj, claimed, "already-claimed --json")
+	if msg := strings.ToLower(errorMessage(entry)); !strings.Contains(msg, "already claimed") || !strings.Contains(msg, "alice") {
+		t.Errorf("--json failed entry does not name class + holder (§E4/§E5): %q", errorMessage(entry))
 	}
 
-	// not-claimable: structured, and still naming the state.
+	// not-claimable: structured, and the failed entry names class + state.
 	out, _ = w.runEnvExpectError([]string{actorBob}, "update", closed, "--claim", "--json")
 	obj = requireJSONError(t, out, "not-claimable --json")
-	msg = strings.ToLower(errorMessage(obj))
-	if !strings.Contains(msg, "not claimable") || !strings.Contains(msg, "closed") {
-		t.Errorf("--json error does not name class + state (§E4/§E5): %q", errorMessage(obj))
+	entry = requireSingleFailedEntry(t, obj, closed, "not-claimable --json")
+	if msg := strings.ToLower(errorMessage(entry)); !strings.Contains(msg, "not claimable") || !strings.Contains(msg, "closed") {
+		t.Errorf("--json failed entry does not name class + state (§E4/§E5): %q", errorMessage(entry))
 	}
 }
 
