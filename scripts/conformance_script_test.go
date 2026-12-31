@@ -2,6 +2,8 @@ package scripts_test
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +12,93 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
+
+// checkNoDeadE2ETier reports whether the dead e2e conformance tier is gone from
+// the tree rooted at tree. It returns an error naming what remains: the
+// test/conformance directory, a scripts/conformance.sh mention of the tier, or a
+// missing scripts/conformance.sh whose contents cannot be checked.
+func checkNoDeadE2ETier(tree fs.FS) error {
+	if _, err := fs.Stat(tree, "test/conformance"); err == nil {
+		return fmt.Errorf("test/conformance directory still exists")
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stat test/conformance: %w", err)
+	}
+	data, err := fs.ReadFile(tree, "scripts/conformance.sh")
+	if err != nil {
+		return fmt.Errorf("read scripts/conformance.sh: %w", err)
+	}
+	for _, needle := range []string{"Tier 2", "test/conformance"} {
+		if strings.Contains(string(data), needle) {
+			return fmt.Errorf("scripts/conformance.sh still mentions %q", needle)
+		}
+	}
+	return nil
+}
+
+func TestConformanceHasNoDeadE2ETier(t *testing.T) {
+	t.Parallel()
+	if err := checkNoDeadE2ETier(os.DirFS(sourceRepoRoot(t))); err != nil {
+		t.Fatalf("dead e2e conformance tier must stay deleted: %v", err)
+	}
+}
+
+func TestCheckNoDeadE2ETier(t *testing.T) {
+	t.Parallel()
+	const cleanScript = "#!/usr/bin/env bash\necho tier 1\n"
+	tests := []struct {
+		name    string
+		tree    fstest.MapFS
+		wantErr string
+	}{
+		{
+			name: "tier gone",
+			tree: fstest.MapFS{"scripts/conformance.sh": {Data: []byte(cleanScript)}},
+		},
+		{
+			name: "test/conformance directory present",
+			tree: fstest.MapFS{
+				"scripts/conformance.sh":       {Data: []byte(cleanScript)},
+				"test/conformance/e2e_test.go": {Data: []byte("package conformance\n")},
+			},
+			wantErr: "test/conformance directory still exists",
+		},
+		{
+			name:    "conformance.sh mentions Tier 2",
+			tree:    fstest.MapFS{"scripts/conformance.sh": {Data: []byte(cleanScript + "echo Tier 2\n")}},
+			wantErr: `scripts/conformance.sh still mentions "Tier 2"`,
+		},
+		{
+			name:    "conformance.sh mentions test/conformance",
+			tree:    fstest.MapFS{"scripts/conformance.sh": {Data: []byte(cleanScript + "# test/conformance\n")}},
+			wantErr: `scripts/conformance.sh still mentions "test/conformance"`,
+		},
+		{
+			name:    "conformance.sh missing",
+			tree:    fstest.MapFS{},
+			wantErr: "read scripts/conformance.sh",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkNoDeadE2ETier(test.tree)
+			if test.wantErr == "" {
+				if err != nil {
+					t.Fatalf("checkNoDeadE2ETier() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("checkNoDeadE2ETier() = nil, want error containing %q", test.wantErr)
+			}
+			if !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("checkNoDeadE2ETier() = %q, want error containing %q", err, test.wantErr)
+			}
+		})
+	}
+}
 
 func TestConformanceScriptUsesExplicitTimeoutBudgets(t *testing.T) {
 	run := runConformanceScript(t, 0, 0)
