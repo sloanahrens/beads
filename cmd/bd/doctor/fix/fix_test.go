@@ -115,11 +115,6 @@ func TestGitHooks_Validation(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONL_Validation — removed: UntrackedJSONL function removed
-func TestUntrackedJSONL_Validation(t *testing.T) {
-	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
-}
-
 // TestIsWithinWorkspace tests the isWithinWorkspace helper
 func TestIsWithinWorkspace(t *testing.T) {
 	root := t.TempDir()

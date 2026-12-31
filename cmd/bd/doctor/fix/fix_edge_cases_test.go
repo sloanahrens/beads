@@ -242,11 +242,6 @@ func TestGitHooks_EdgeCases(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONL_EdgeCases — removed: UntrackedJSONL function removed
-func TestUntrackedJSONL_EdgeCases(t *testing.T) {
-	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
-}
-
 // TestPermissions_EdgeCases tests Permissions with edge cases
 func TestPermissions_EdgeCases(t *testing.T) {
 	if runtime.GOOS == "windows" {

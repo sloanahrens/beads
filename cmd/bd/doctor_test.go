@@ -169,14 +169,6 @@ func TestRunDiagnostics_JSONSkipsNetworkUpdateChecks(t *testing.T) {
 	}
 }
 
-func TestDetectHashBasedIDs(t *testing.T) {
-	t.Skip("Dolt schema always includes child_counters table, so DetectHashBasedIDs always returns true at heuristic 1; ID-pattern heuristics (2/3) cannot be tested in isolation with Dolt")
-}
-
-func TestCheckIDFormat(t *testing.T) {
-	t.Skip("SQLite-specific: creates SQLite database directly; Dolt backend uses different schema and always has child_counters")
-}
-
 func TestCheckInstallation(t *testing.T) {
 	// Test with missing .beads directory
 	tmpDir := t.TempDir()

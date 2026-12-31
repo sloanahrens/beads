@@ -21,11 +21,6 @@ func TestCheckClassicArtifacts_NoArtifacts(t *testing.T) {
 	}
 }
 
-// TestScanForArtifacts_JSONLInDoltDir — JSONL artifact scanning removed
-func TestScanForArtifacts_JSONLInDoltDir(t *testing.T) {
-	t.Skip("JSONL artifact scanning removed as part of JSONL removal (bd-9ni.2)")
-}
-
 func TestScanForArtifacts_SQLiteFiles(t *testing.T) {
 	dir := t.TempDir()
 
@@ -368,11 +363,6 @@ func TestScanForArtifacts_SkipsGitInternalsButScansBeadsWorktrees(t *testing.T) 
 	if got := report.CruftBeadsDirs[0].Path; got != worktreeBeads {
 		t.Fatalf("cruft finding path = %q, want %q", got, worktreeBeads)
 	}
-}
-
-// TestScanForArtifacts_NonEmptyInteractionsJSONL — JSONL artifact scanning removed
-func TestScanForArtifacts_NonEmptyInteractionsJSONL(t *testing.T) {
-	t.Skip("JSONL artifact scanning removed as part of JSONL removal (bd-9ni.2)")
 }
 
 func TestCheckClassicArtifacts_WithArtifacts(t *testing.T) {
