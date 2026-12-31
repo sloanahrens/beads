@@ -42,6 +42,22 @@ func TestStorageTestPlan(t *testing.T) {
 		{"storage", []string{"cmd/bd/main.go", "internal/storage/dolt/store.go"}, []command{conformance}},
 		{"schema", []string{"internal/storage/schema/x.go"}, allCommands},
 		{"schema and storage", []string{"internal/storage/dolt/store.go", "internal/storage/schema/x.go"}, allCommands},
+		{"backend conformance", []string{"backend/conformance/suite.go"}, []command{conformance}},
+		{"backend conformance lookalikes", []string{"x/backend/conformance/suite.go", "backend/conformancex/suite.go"}, nil},
+		{"issueops", []string{"issueops/issue.go"}, []command{conformance}},
+		{"issueops lookalikes", []string{"x/issueops/issue.go", "issueopsx/issue.go"}, nil},
+		{"internal types", []string{"internal/types/issue.go"}, []command{conformance}},
+		{"internal types lookalikes", []string{"x/internal/types/issue.go", "internal/typesx/issue.go"}, nil},
+		{"testutil", []string{"internal/testutil/helpers.go"}, []command{conformance}},
+		{"testutil lookalikes", []string{"x/internal/testutil/helpers.go", "internal/testutilx/helpers.go"}, nil},
+		{"doltserver", []string{"internal/doltserver/server.go"}, []command{conformance}},
+		{"doltserver lookalikes", []string{"x/internal/doltserver/server.go", "internal/doltserverx/server.go"}, nil},
+		{"conformance script", []string{"scripts/conformance.sh"}, []command{conformance}},
+		{"conformance script lookalikes", []string{"scripts/conformance.sh.bak", "x/scripts/conformance.sh"}, nil},
+		{"go.mod", []string{"go.mod"}, allCommands},
+		{"go.sum", []string{"go.sum"}, allCommands},
+		{"go.mod lookalikes", []string{"cmd/bd/go.mod", "go.mod.bak"}, nil},
+		{"go.sum lookalikes", []string{"cmd/bd/go.sum", "go.sum.bak"}, nil},
 	} {
 		if got := plan(tc.paths); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: plan(%q) = %v, want %v", tc.name, tc.paths, got, tc.want)

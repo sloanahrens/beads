@@ -19,15 +19,22 @@ const (
 
 var allCommands = []command{conformance, schemaTests, doltMigrations}
 
-// plan picks commands from changed paths: conformance for internal/storage/, plus migrations for internal/storage/schema/. An empty list runs every command.
+// plan picks commands from changed paths: conformance for internal/storage/ and for the packages and files the store is built on or tested through (backend/conformance/, issueops/, internal/types/, internal/testutil/, internal/doltserver/, scripts/conformance.sh), every command for internal/storage/schema/, go.mod and go.sum. An empty list runs every command.
 func plan(paths []string) []command {
 	if len(paths) == 0 {
 		return allCommands
 	}
 	storage, schema := false, false
 	for _, p := range paths {
-		schema = schema || strings.HasPrefix(p, "internal/storage/schema/")
-		storage = storage || schema || strings.HasPrefix(p, "internal/storage/")
+		schema = schema || strings.HasPrefix(p, "internal/storage/schema/") ||
+			p == "go.mod" || p == "go.sum"
+		storage = storage || schema || strings.HasPrefix(p, "internal/storage/") ||
+			strings.HasPrefix(p, "backend/conformance/") ||
+			strings.HasPrefix(p, "issueops/") ||
+			strings.HasPrefix(p, "internal/types/") ||
+			strings.HasPrefix(p, "internal/testutil/") ||
+			strings.HasPrefix(p, "internal/doltserver/") ||
+			p == "scripts/conformance.sh"
 	}
 	if schema {
 		return allCommands
