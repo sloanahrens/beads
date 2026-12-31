@@ -1,0 +1,93 @@
+package main
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+type gitStub struct {
+	parentErr, secondErr, diffErr, deepenErr error
+	out                                      string
+	deepened, parentAfter                    bool
+	ops                                      []gitOp
+}
+
+func (g *gitStub) run(op gitOp) (string, error) {
+	g.ops = append(g.ops, op)
+	switch {
+	case op == gitParent && g.parentErr != nil && (!g.deepened || !g.parentAfter):
+		return "", g.parentErr
+	case op == gitParent:
+		return "", nil
+	case op == gitDeepen:
+		g.deepened = true
+		return "", g.deepenErr
+	case op == gitSecondParent:
+		return g.out, g.secondErr
+	}
+	return g.out, g.diffErr
+}
+func TestStorageTestPlan(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		paths []string
+		want  []command
+	}{
+		{"no paths", nil, nil},
+		{"unrelated", []string{"cmd/bd/main.go", "internal/other/x.go"}, nil},
+		{"prefix lookalikes", []string{"internal/storagex/a.go", "x/internal/storage/a.go"}, nil},
+		{"storage", []string{"cmd/bd/main.go", "internal/storage/dolt/store.go"}, []command{conformance}},
+		{"schema", []string{"internal/storage/schema/x.go"}, allCommands},
+		{"schema and storage", []string{"internal/storage/dolt/store.go", "internal/storage/schema/x.go"}, allCommands},
+	} {
+		if got := plan(tc.paths); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: plan(%q) = %v, want %v", tc.name, tc.paths, got, tc.want)
+		}
+	}
+}
+func TestStorageTestRun(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		git      *gitStub
+		failAt   int
+		wantOps  []gitOp
+		wantCmds []command
+		wantExit int
+		wantOut  string
+	}{
+		{"failing command", &gitStub{secondErr: errors.New("no second parent"), out: "internal/storage/dolt/store.go\n"}, 0, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, []command{conformance}, 1, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(conformance)},
+		{"unreadable diff", &gitStub{secondErr: errors.New("no second parent"), diffErr: errors.New("diff failed")}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, allCommands, 0, "cannot read changed paths"},
+		{"deepen fails", &gitStub{parentErr: errors.New("parent absent"), deepenErr: errors.New("diff failed")}, -1, []gitOp{gitParent, gitDeepen}, allCommands, 0, "cannot read changed paths"},
+		{"parent still absent", &gitStub{parentErr: errors.New("parent absent")}, -1, []gitOp{gitParent, gitDeepen, gitParent}, allCommands, 0, "cannot read changed paths"},
+		{"shallow checkout", &gitStub{parentErr: errors.New("parent absent"), parentAfter: true, out: "internal/storage/schema/x.go\n"}, -1, []gitOp{gitParent, gitDeepen, gitParent, gitSecondParent, gitDiffParent}, allCommands, 0, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(schemaTests)},
+		{"no storage paths", &gitStub{secondErr: errors.New("no second parent"), out: "README.md\n"}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, nil, 0, "changed paths need no storage tests"},
+	} {
+		var ran []command
+		execCmd := func(c command) error {
+			ran = append(ran, c)
+			if tc.failAt >= 0 && len(ran)-1 == tc.failAt {
+				return errors.New("exit status 1")
+			}
+			return nil
+		}
+		var out strings.Builder
+		exit := run(tc.git.run, execCmd, &out)
+		if exit != tc.wantExit || !slices.Equal(tc.git.ops, tc.wantOps) || !slices.Equal(ran, tc.wantCmds) || !strings.Contains(out.String(), tc.wantOut) {
+			t.Errorf("%s: exit=%d ops=%v cmds=%v out=%q; want exit=%d ops=%v cmds=%v out containing %q",
+				tc.name, exit, tc.git.ops, ran, out.String(), tc.wantExit, tc.wantOps, tc.wantCmds, tc.wantOut)
+		}
+	}
+}
+func TestStorageTestUnknown(t *testing.T) {
+	t.Parallel()
+	if _, err := realGit(gitOp(99)); err == nil {
+		t.Error("realGit accepted an unknown operation")
+	}
+	if err := realCmd(command("nope")); err == nil {
+		t.Error("realCmd accepted an unknown command")
+	}
+}
