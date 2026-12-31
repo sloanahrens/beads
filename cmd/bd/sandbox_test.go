@@ -18,13 +18,3 @@ func TestSandboxDetection(t *testing.T) {
 		t.Logf("If running in CI/sandboxed environment, this is expected and test should be skipped")
 	}
 }
-
-// TestSandboxDetectionExists verifies the function exists and is callable
-func TestSandboxDetectionExists(t *testing.T) {
-	// This test just ensures the function compiles and returns a bool
-	result := isSandboxed()
-	t.Logf("isSandboxed() returned: %v", result)
-
-	// No assertion - just verify it doesn't panic
-	// The actual value depends on the environment
-}
