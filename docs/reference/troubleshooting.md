@@ -18,8 +18,8 @@ go list -f {{.Target}} github.com/steveyegge/beads/cmd/bd
 # Add Go bin to PATH (add to ~/.bashrc or ~/.zshrc)
 export PATH="$PATH:$(go env GOPATH)/bin"
 
-# Or reinstall with the recommended installer
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+# Rebuild from a checkout of this fork (do not install upstream bd)
+make install
 ```
 
 ### Wrong version of bd running
@@ -55,7 +55,8 @@ ahead of a newer package-manager install. Choose one installation method
 CGO/SQLite compatibility issue:
 
 ```bash
-CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install github.com/steveyegge/beads/cmd/bd@latest
+# Rebuild from a checkout of this fork (do not install upstream bd)
+make install
 
 # Or if building from source
 git clone https://github.com/gastownhall/beads
