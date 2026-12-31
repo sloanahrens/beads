@@ -36,7 +36,7 @@ func TestStorageTestPlan(t *testing.T) {
 		paths []string
 		want  []command
 	}{
-		{"no paths", nil, nil},
+		{"no paths", nil, allCommands},
 		{"unrelated", []string{"cmd/bd/main.go", "internal/other/x.go"}, nil},
 		{"prefix lookalikes", []string{"internal/storagex/a.go", "x/internal/storage/a.go"}, nil},
 		{"storage", []string{"cmd/bd/main.go", "internal/storage/dolt/store.go"}, []command{conformance}},
@@ -59,12 +59,15 @@ func TestStorageTestRun(t *testing.T) {
 		wantExit int
 		wantOut  string
 	}{
-		{"failing command", &gitStub{secondErr: errors.New("no second parent"), out: "internal/storage/dolt/store.go\n"}, 0, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, []command{conformance}, 1, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(conformance)},
+		{"failing command", &gitStub{secondErr: errors.New("no second parent"), out: "internal/storage/dolt/store.go\x00"}, 0, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, []command{conformance}, 1, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(conformance)},
 		{"unreadable diff", &gitStub{secondErr: errors.New("no second parent"), diffErr: errors.New("diff failed")}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, allCommands, 0, "cannot read changed paths"},
 		{"deepen fails", &gitStub{parentErr: errors.New("parent absent"), deepenErr: errors.New("diff failed")}, -1, []gitOp{gitParent, gitDeepen}, allCommands, 0, "cannot read changed paths"},
 		{"parent still absent", &gitStub{parentErr: errors.New("parent absent")}, -1, []gitOp{gitParent, gitDeepen, gitParent}, allCommands, 0, "cannot read changed paths"},
-		{"shallow checkout", &gitStub{parentErr: errors.New("parent absent"), parentAfter: true, out: "internal/storage/schema/x.go\n"}, -1, []gitOp{gitParent, gitDeepen, gitParent, gitSecondParent, gitDiffParent}, allCommands, 0, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(schemaTests)},
-		{"no storage paths", &gitStub{secondErr: errors.New("no second parent"), out: "README.md\n"}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, nil, 0, "changed paths need no storage tests"},
+		{"shallow checkout", &gitStub{parentErr: errors.New("parent absent"), parentAfter: true, out: "internal/storage/schema/x.go\x00"}, -1, []gitOp{gitParent, gitDeepen, gitParent, gitSecondParent, gitDiffParent}, allCommands, 0, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(schemaTests)},
+		{"no storage paths", &gitStub{secondErr: errors.New("no second parent"), out: "README.md\x00"}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, nil, 0, "changed paths need no storage tests"},
+		{"moved out of storage", &gitStub{secondErr: errors.New("no second parent"), out: "internal/storage/dolt/store.go\x00cmd/bd/store.go\x00"}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, []command{conformance}, 0, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(conformance)},
+		{"non-ASCII path", &gitStub{secondErr: errors.New("no second parent"), out: "internal/storage/dolt/café.go\x00"}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, []command{conformance}, 0, "run BEADS_TEST_ENV_RUN_DOLT=1 " + string(conformance)},
+		{"empty diff", &gitStub{secondErr: errors.New("no second parent"), out: ""}, -1, []gitOp{gitParent, gitSecondParent, gitDiffMergeBase}, allCommands, 0, "no changed paths; running every storage test"},
 	} {
 		var ran []command
 		execCmd := func(c command) error {
@@ -79,6 +82,29 @@ func TestStorageTestRun(t *testing.T) {
 		if exit != tc.wantExit || !slices.Equal(tc.git.ops, tc.wantOps) || !slices.Equal(ran, tc.wantCmds) || !strings.Contains(out.String(), tc.wantOut) {
 			t.Errorf("%s: exit=%d ops=%v cmds=%v out=%q; want exit=%d ops=%v cmds=%v out containing %q",
 				tc.name, exit, tc.git.ops, ran, out.String(), tc.wantExit, tc.wantOps, tc.wantCmds, tc.wantOut)
+		}
+	}
+}
+func TestStorageTestsDiffArgs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		op   gitOp
+		want []string
+	}{
+		{"parent", gitParent, []string{"git", "rev-parse", "--verify", "--quiet", "HEAD^1"}},
+		{"second parent", gitSecondParent, []string{"git", "rev-parse", "--verify", "--quiet", "HEAD^2"}},
+		{"deepen", gitDeepen, []string{"git", "fetch", "--deepen=1", "origin"}},
+		{"diff parent", gitDiffParent, []string{"git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"}},
+		{"diff merge base", gitDiffMergeBase, []string{"git", "diff", "--name-only", "--no-renames", "-z", "origin/main...HEAD"}},
+	} {
+		cmd, err := gitCmd(tc.op)
+		if err != nil {
+			t.Errorf("%s: gitCmd: %v", tc.name, err)
+			continue
+		}
+		if !slices.Equal(cmd.Args, tc.want) {
+			t.Errorf("%s: argv = %q, want %q", tc.name, cmd.Args, tc.want)
 		}
 	}
 }
