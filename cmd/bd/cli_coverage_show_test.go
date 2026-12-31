@@ -1,9 +1,9 @@
-//go:build cgo && e2e
+//go:build cgo && integration
 
-// No tier runs the e2e tag today (the Makefile, scripts/test.sh and
-// engdocs/TESTING.md do not name it). Run this file by hand with:
+// This file runs in the integration tier: every test drives bd commands
+// against a workspace backed by the shared test Dolt server. Run it with:
 //
-//	go test -tags 'cgo e2e gms_pure_go' ./cmd/bd -run '^TestCoverage_ShowUpdateClose$' -count=1
+//	go test -tags 'cgo integration gms_pure_go' ./cmd/bd -run '^TestCoverage_' -count=1 -v
 //
 // The --json outputs are read with unmarshalEnvelope, the helper in
 // envelope_decode_integration_test.go.
@@ -21,15 +21,25 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/steveyegge/beads/internal/storage/dolt"
-	"github.com/steveyegge/beads/internal/testutil"
+	"github.com/steveyegge/beads/internal/git"
 	"github.com/steveyegge/beads/internal/types"
 )
 
 var cliCoverageMutex sync.Mutex
 
-func runBDForCoverage(t *testing.T, dir string, args ...string) (stdout string, stderr string) {
+func runBDForCoverage(t *testing.T, dir string, args ...string) (string, string) {
 	t.Helper()
+	stdout, stderr, err := runBDForCoverageAllowError(t, dir, args...)
+	if err != nil {
+		t.Fatalf("bd %v failed: %v\nStdout: %s\nStderr: %s", args, err, stdout, stderr)
+	}
+	return stdout, stderr
+}
+
+func runBDForCoverageAllowError(t *testing.T, dir string, args ...string) (stdout string, stderr string, cmdErr error) {
+	t.Helper()
+
+	args = withUniqueInitDatabase(t, args)
 
 	cliCoverageMutex.Lock()
 	defer cliCoverageMutex.Unlock()
@@ -42,6 +52,7 @@ func runBDForCoverage(t *testing.T, dir string, args ...string) (stdout string, 
 	if err := os.Chdir(dir); err != nil {
 		t.Fatalf("chdir %s: %v", dir, err)
 	}
+	git.ResetCaches()
 
 	rOut, wOut, _ := os.Pipe()
 	rErr, wErr, _ := os.Pipe()
@@ -119,6 +130,11 @@ func runBDForCoverage(t *testing.T, dir string, args ...string) (stdout string, 
 	os.Args = append([]string{"bd"}, args...)
 
 	err := rootCmd.Execute()
+	if resetErr := resetCommandTreeFlags(rootCmd); resetErr != nil {
+		t.Errorf("resetting bd flags after the run: %v", resetErr)
+	}
+	// --reason is an accumulating flag that resetCommandTreeFlags cannot clear.
+	resetCommandFlagsToDefaults(closeCmd)
 
 	// Close and clean up all global state to prevent contamination between tests.
 	if store != nil {
@@ -148,11 +164,7 @@ func runBDForCoverage(t *testing.T, dir string, args ...string) (stdout string, 
 	stdout = outBuf.String()
 	stderr = errBuf.String()
 
-	if err != nil {
-		t.Fatalf("bd %v failed: %v\nStdout: %s\nStderr: %s", args, err, stdout, stderr)
-	}
-
-	return stdout, stderr
+	return stdout, stderr, err
 }
 
 func extractJSONPayload(s string) string {
@@ -260,9 +272,9 @@ func TestCoverage_TemplateAndPinnedProtections(t *testing.T) {
 	out, _ := runBDForCoverage(t, dir, "create", "Pinned issue", "-p", "1", "--json")
 	pinnedID := parseCreatedIssueID(t, out)
 	runBDForCoverage(t, dir, "update", pinnedID, "--status", string(types.StatusPinned), "--json")
-	_, closeErr := runBDForCoverage(t, dir, "close", pinnedID, "--reason", "Done")
-	if !strings.Contains(closeErr, "cannot close pinned issue") {
-		t.Fatalf("expected pinned close to be rejected, stderr: %s", closeErr)
+	_, closeErr, closeCmdErr := runBDForCoverageAllowError(t, dir, "close", pinnedID, "--reason", "Done")
+	if closeCmdErr == nil || !strings.Contains(closeErr, "cannot modify pinned issue") {
+		t.Fatalf("expected pinned close to be rejected, err=%v stderr: %s", closeCmdErr, closeErr)
 	}
 
 	forceOut, _ := runBDForCoverage(t, dir, "close", pinnedID, "--force", "--reason", "Done", "--json")
@@ -277,9 +289,9 @@ func TestCoverage_TemplateAndPinnedProtections(t *testing.T) {
 
 	// Insert a template issue directly and verify update/close protect it.
 	dbFile := filepath.Join(dir, ".beads", "beads.db")
-	s, err := dolt.New(context.Background(), &dolt.Config{Path: dbFile})
+	s, err := openExistingTestDB(t, dbFile)
 	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
+		t.Fatalf("open workspace store: %v", err)
 	}
 	ctx := context.Background()
 	template := &types.Issue{
@@ -314,9 +326,9 @@ func TestCoverage_TemplateAndPinnedProtections(t *testing.T) {
 		t.Fatalf("expected 1 issue from show, got %d", len(showDetails))
 	}
 	// Re-open the DB after running the CLI to confirm is_template persisted.
-	s2, err := dolt.New(context.Background(), &dolt.Config{Path: dbFile})
+	s2, err := openExistingTestDB(t, dbFile)
 	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
+		t.Fatalf("reopen workspace store: %v", err)
 	}
 	postShow, err := s2.GetIssue(context.Background(), template.ID)
 	_ = s2.Close()
@@ -334,13 +346,13 @@ func TestCoverage_TemplateAndPinnedProtections(t *testing.T) {
 		t.Fatalf("expected show JSON to include is_template=true, got: %s", showOut)
 	}
 
-	_, updErr := runBDForCoverage(t, dir, "update", template.ID, "--title", "New title")
-	if !strings.Contains(updErr, "cannot update template") {
-		t.Fatalf("expected template update to be rejected, stderr: %s", updErr)
+	_, updErr, updCmdErr := runBDForCoverageAllowError(t, dir, "update", template.ID, "--title", "New title")
+	if updCmdErr == nil || !strings.Contains(updErr, "cannot modify template") {
+		t.Fatalf("expected template update to be rejected, err=%v stderr: %s", updCmdErr, updErr)
 	}
-	_, closeTemplateErr := runBDForCoverage(t, dir, "close", template.ID, "--reason", "Done")
-	if !strings.Contains(closeTemplateErr, "cannot close template") {
-		t.Fatalf("expected template close to be rejected, stderr: %s", closeTemplateErr)
+	_, closeTemplateErr, closeTemplateCmdErr := runBDForCoverageAllowError(t, dir, "close", template.ID, "--reason", "Done")
+	if closeTemplateCmdErr == nil || !strings.Contains(closeTemplateErr, "cannot modify template") {
+		t.Fatalf("expected template close to be rejected, err=%v stderr: %s", closeTemplateCmdErr, closeTemplateErr)
 	}
 }
 
@@ -350,9 +362,9 @@ func TestCoverage_ShowThread(t *testing.T) {
 	runBDForCoverage(t, dir, "init", "--prefix", "test", "--quiet")
 
 	dbFile := filepath.Join(dir, ".beads", "beads.db")
-	s, err := dolt.New(context.Background(), &dolt.Config{Path: dbFile})
+	s, err := openExistingTestDB(t, dbFile)
 	if err != nil {
-		testutil.SkipOrFailUnavailable(t, "skipping: Dolt server not available: %v", err)
+		t.Fatalf("open workspace store: %v", err)
 	}
 	ctx := context.Background()
 
