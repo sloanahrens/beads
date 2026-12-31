@@ -17,9 +17,10 @@ Beads (`bd`) is an issue tracker designed specifically for AI-supervised coding 
 
 ### Prerequisites
 
-1. Install beads CLI:
+1. Build the beads CLI from this fork:
 ```bash
-curl -sSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+# In a checkout of this fork. Do not install upstream bd: it numbers schema migrations differently.
+make install
 ```
 
 
@@ -286,14 +287,8 @@ Claude Code will pull the latest version from GitHub. After updating, **restart 
 The plugin requires the `bd` CLI to be installed. Update it separately:
 
 ```bash
-# Quick update
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
-
-# Or with Go (server-mode only)
-CGO_ENABLED=0 go install github.com/steveyegge/beads/cmd/bd@latest
-
-# Or with Go (embedded-capable)
-CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go go install github.com/steveyegge/beads/cmd/bd@latest
+# In a checkout of this fork. Do not install upstream bd: it numbers schema migrations differently.
+make install
 ```
 
 ### 3. Version Compatibility

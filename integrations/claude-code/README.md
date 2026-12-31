@@ -5,8 +5,8 @@ Slash command for converting [Claude Code](https://docs.anthropic.com/en/docs/cl
 ## Prerequisites
 
 ```bash
-# Install beads
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
+# In a checkout of this fork. Do not install upstream bd: it numbers schema migrations differently.
+make install
 
 # Hooks that inject workflow context come from the Claude Code plugin
 # (see docs/integrations/claude-code-plugin.md)

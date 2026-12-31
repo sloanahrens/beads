@@ -12,7 +12,7 @@ Common issues encountered when using bd and how to resolve them.
 **CLI (web environment or local):**
 - CLI can use server mode (default) or embedded mode (direct database access)
 - Embedded mode has 3-5 second sync delay
-- Web environment: Install via `npm install -g @beads/cli`
+- Web environment: build this fork with `make install` (do not install upstream bd)
 - Web environment: Initialize via `bd init <prefix>` before first use
 
 **Most issues below apply to both interfaces** - the underlying database and server behavior is the same.
@@ -50,14 +50,8 @@ bd version
 
 **2. If version < 0.15.0, update bd:**
 ```bash
-# Via Homebrew (macOS/Linux)
-brew upgrade beads
-
-# Via install script
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
-
-# Via package manager
-# See https://github.com/gastownhall/beads#installing
+# In a checkout of this fork. Do not install upstream bd: it numbers schema migrations differently.
+make install
 ```
 
 **3. Restart Dolt server after upgrade:**
