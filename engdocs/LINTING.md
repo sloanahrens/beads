@@ -52,5 +52,4 @@ test-fixture file reads, and documented security false positives.
 ## Where it lives
 
 The repository-owned wrapper is `scripts/ci/pr-lint.sh`, exposed as
-`make ci-pr-lint`. See [`CI_CLEANUP_PLAN.md`](CI_CLEANUP_PLAN.md) for the CI
-tier policy.
+`make ci-pr-lint`.

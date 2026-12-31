@@ -21,7 +21,7 @@ freshness source.
 | Architecture | `ARCHITECTURE.md`, `INTERNALS.md`, `architecture/index.md`, `architecture/dolt.md`, `adr/`, `design/` | Durable structure, package boundaries, storage model, and invariants live here. |
 | Behaviour/reference | `CLI_REFERENCE.md`, `reference/configuration.md`, `getting-started/ide-setup.md`, `reference/json-schema.md`, `recovery/init-safety.md`, `ERROR_HANDLING.md`, `reference/troubleshooting.md` | CLI/config/runtime contracts live here and need generation or freshness review. |
 | User-facing workflow | `getting-started/installation.md`, `getting-started/quickstart.md`, `reference/faq.md`, `getting-started/sync-setup.md`, integration guides, `reference/worktrees.md`, `recovery/uninstalling.md` | Task-oriented user docs live here; avoid duplicating implementation tables unless linked to reference docs. |
-| Maintainer/operator | root `RELEASE-STABILITY-GATE.md`, `LINTING.md`, `PERFORMANCE_TESTING.md`, `CI_TEST_SURFACE_AUDIT.md`, `CI_CLEANUP_PLAN.md` | Maintainer process docs stay active only when tied to current scripts/checks. |
+| Maintainer/operator | root `RELEASE-STABILITY-GATE.md`, `LINTING.md`, `PERFORMANCE_TESTING.md` | Maintainer process docs stay active only when tied to current scripts/checks. |
 
 ## Reference Freshness
 
@@ -35,7 +35,6 @@ freshness source.
 | `recovery/init-safety.md` | `Last reviewed:` marker tied to `cmd/bd/init*.go` safety code and tests. (Mintlify port: was `RECOVERY.md`.) |
 | `ERROR_HANDLING.md` | `Last reviewed:` marker tied to current command error exits and JSON error helpers. |
 | `LINTING.md` | `Last reviewed:` marker tied to `.golangci.yml`, `scripts/ci/pr-lint.sh`, the `Makefile` wrapper, and CI workflow wiring. |
-| `CI_CLEANUP_PLAN.md` | `Last reviewed:` marker tied to the CI audit, workflow files, wrapper scripts, `Makefile`, package manifests, and maintainer decision review. |
 | `design/otel/otel-data-model.md` | `Last reviewed:` marker tied to telemetry, Dolt storage, hooks, and AI call sites. |
 
 Follow-up automation should replace marker-only checks with generated or
@@ -58,9 +57,6 @@ Follow-up automation should replace marker-only checks with generated or
 | `integrations/claude-code.md` | Keep | Design/user guide for Claude setup; paired with `getting-started/ide-setup.md`. |
 | `CLAUDE.md` | Revise | Kept as architecture orientation only; command/workflow duplication was reduced in favour of root `AGENTS.md` and `AGENT_INSTRUCTIONS.md`. |
 | `CLI_REFERENCE.md` | Keep/generated | Generated command reference from live help output. |
-| `CI_CLEANUP_PLAN.md` | Keep as maintainer context | Dated CI policy, measurements, and implementation roadmap; current commands live in workflows and the `Makefile`. |
-| `CI_REQUIRED_CHECK_TOPOLOGY.md` | Keep as maintainer context | Implemented workflow design record for aggregate-gate policy; branch-protection and ruleset adoption remain pending. Live job membership and display names come from the Forgejo gate workflow; copied wiring and rollout steps are historical snapshots. |
-| `CI_TEST_SURFACE_AUDIT.md` | Keep as historical snapshot | Dated test-surface inventory; current commands live in workflows and the `Makefile`. |
 | `plugins/beads/skills/beads/resources/CLI_REFERENCE.md` | Keep pointer | Plugin skill resource intentionally points at live CLI sources to avoid duplicate generated command snapshots. |
 | `integrations/codex.md` | Keep | User-facing Codex integration guide. |
 | `COLLISION_MATH.md` | Keep | Mathematical background; low product drift. |
