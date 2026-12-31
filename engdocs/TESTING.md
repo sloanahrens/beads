@@ -100,8 +100,6 @@ Use a named specialized target only when its risk is in scope:
 
 ```bash
 make test-regression
-make test-upgrade
-make test-cross-version
 make test-migration
 ```
 

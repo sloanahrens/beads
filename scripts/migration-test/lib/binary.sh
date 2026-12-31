@@ -1,6 +1,5 @@
 #!/bin/bash
 # Binary management — download old releases, build candidate.
-# Extracted from cross-version-smoke-test.sh for reuse.
 
 CACHE_DIR="${HOME}/.cache/beads-regression"
 mkdir -p "$CACHE_DIR"

@@ -43,7 +43,7 @@ export PATH := $(GIT_WINDOWS_ROOT)/usr/bin;$(PATH)
 endif
 endif
 
-.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-regression test-upgrade test-cross-version test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
+.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-regression test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
 .PHONY: gate gate-lint gate-test gate-storage presubmit ci-pr-core ci-pr-policy ci-pr-lint ci-complexity ci-complexity-diff ci-complexity-check ci-package-mcp
 
 # Default target
@@ -288,22 +288,6 @@ test-regression:
 	@echo "Running regression tests (baseline vs candidate)..."
 	go test -tags=regression,$(BUILD_TAGS) -timeout=$(REGRESSION_TIMEOUT) -v ./tests/regression/...
 
-# Run upgrade smoke tests (release stability gate).
-# Tests that upgrading from previous release preserves data, role, and mode.
-# Override version: ./scripts/upgrade-smoke-test.sh v0.62.0
-test-upgrade: build
-	@echo "Running upgrade smoke tests..."
-	@CANDIDATE_BIN=./bd ./scripts/upgrade-smoke-test.sh
-
-
-# Run cross-version smoke tests (last 30 tags → candidate).
-# Creates epic, issues, and dependencies with old versions, upgrades, verifies.
-# Specific versions: ./scripts/cross-version-smoke-test.sh v0.55.0 v0.56.1
-# All from v0.30.0: ./scripts/cross-version-smoke-test.sh --from v0.30.0
-test-cross-version: build
-	@echo "Running cross-version smoke tests..."
-	@CANDIDATE_BIN=./bd ./scripts/cross-version-smoke-test.sh
-
 # Run the authenticated historical upgrade corpus with strict fidelity checks.
 # All qualified versions: ./scripts/migration-test/run.sh
 # Single version: ./scripts/migration-test/run.sh --version v0.49.6
@@ -535,8 +519,6 @@ help:
 	@echo "  make ci-complexity-check - Check complexity against the local baseline"
 	@echo "  make ci-package-mcp - Run MCP Python package gate"
 	@echo "  make test-regression - Run differential regression tests (baseline vs candidate)"
-	@echo "  make test-upgrade  - Run upgrade smoke tests (release stability gate)"
-	@echo "  make test-cross-version - Run cross-version smoke tests (last 30 tags)"
 	@echo "  make test-migration - Run authenticated historical upgrade tests"
 	@echo "  make bench        - Run performance benchmarks (generates CPU profiles)"
 	@echo "  make bench-quick  - Run quick benchmarks (shorter benchtime)"
