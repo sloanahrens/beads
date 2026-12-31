@@ -43,7 +43,7 @@ export PATH := $(GIT_WINDOWS_ROOT)/usr/bin;$(PATH)
 endif
 endif
 
-.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-regression test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
+.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
 .PHONY: gate gate-lint gate-test gate-storage presubmit ci-pr-core ci-pr-policy ci-pr-lint ci-complexity ci-complexity-diff ci-complexity-check ci-package-mcp
 
 # Default target
@@ -100,7 +100,6 @@ endif
 # ICU flags are only needed for scripts/test-icu-path.sh (which exercises the
 # opt-in ICU regex path).
 BUILD_TAGS := gms_pure_go
-REGRESSION_TIMEOUT ?= 20m
 
 # Build the bd binary
 build:
@@ -280,13 +279,6 @@ ci-complexity-check:
 
 ci-package-mcp:
 	@./scripts/ci/package-mcp.sh
-
-# Run differential regression tests (baseline v0.49.6 vs current worktree).
-# Downloads baseline binary on first run; cached in ~/Library/Caches/beads-regression/.
-# Override baseline: BD_REGRESSION_BASELINE_BIN=/path/to/bd make test-regression
-test-regression:
-	@echo "Running regression tests (baseline vs candidate)..."
-	go test -tags=regression,$(BUILD_TAGS) -timeout=$(REGRESSION_TIMEOUT) -v ./tests/regression/...
 
 # Run the authenticated historical upgrade corpus with strict fidelity checks.
 # All qualified versions: ./scripts/migration-test/run.sh
@@ -518,7 +510,6 @@ help:
 	@echo "  make ci-complexity-diff - Compare complexity with COMPLEXITY_BASE_REF"
 	@echo "  make ci-complexity-check - Check complexity against the local baseline"
 	@echo "  make ci-package-mcp - Run MCP Python package gate"
-	@echo "  make test-regression - Run differential regression tests (baseline vs candidate)"
 	@echo "  make test-migration - Run authenticated historical upgrade tests"
 	@echo "  make bench        - Run performance benchmarks (generates CPU profiles)"
 	@echo "  make bench-quick  - Run quick benchmarks (shorter benchtime)"

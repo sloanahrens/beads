@@ -4,9 +4,6 @@
 // is skipped, the skip message references the issue tracking the violation.
 // Un-skip when the underlying bug is fixed — the test becomes a permanent
 // guardrail against re-regression.
-//
-// These tests are independent of the differential regression suite
-// (tests/regression/) and can be merged and run without it.
 package protocol
 
 import (

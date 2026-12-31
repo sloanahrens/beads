@@ -99,7 +99,6 @@ and `./scripts/test-cgo.sh` remain deprecated compatibility aliases.
 Use a named specialized target only when its risk is in scope:
 
 ```bash
-make test-regression
 make test-migration
 ```
 
