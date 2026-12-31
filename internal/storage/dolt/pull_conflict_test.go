@@ -162,32 +162,42 @@ func TestPullAutoResolveSkipsNonMetadataConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to begin transaction: %v", err)
 	}
+	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx, "SET @@dolt_allow_commit_conflicts = 1"); err != nil {
-		_ = tx.Rollback()
 		t.Fatalf("failed to set dolt_allow_commit_conflicts: %v", err)
 	}
 
+	// dolt_allow_commit_conflicts=1 makes DOLT_MERGE return without an error
+	// when it conflicts, so the conflict must be counted explicitly: without
+	// it the "not auto-resolved" check below would pass on a conflict-free merge.
 	_, mergeErr := tx.ExecContext(ctx, "CALL DOLT_MERGE(?)", remoteBranch)
+	if mergeErr != nil {
+		t.Fatalf("DOLT_MERGE returned error: %v", mergeErr)
+	}
+	countIssuesConflicts := func() int {
+		var n int
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COUNT(*) FROM dolt_conflicts WHERE `table` = 'issues'").Scan(&n); err != nil {
+			t.Fatalf("query issues conflicts: %v", err)
+		}
+		return n
+	}
+	before := countIssuesConflicts()
+	if before == 0 {
+		t.Fatalf("merge produced no issues conflict; the decline path is not exercised")
+	}
 
-	// Issues table conflict should NOT be auto-resolved.
+	// Issues table conflict should NOT be auto-resolved, and must remain.
 	resolved, resolveErr := store.tryAutoResolveMergeConflicts(ctx, tx)
-	_ = tx.Rollback()
-
-	if mergeErr == nil && resolveErr == nil && !resolved {
-		// Clean merge — Dolt auto-merged the issue changes.
-		t.Skip("merge succeeded without conflicts — cannot test non-metadata conflict path")
-		return
-	}
-
 	if resolveErr != nil {
-		// Error checking conflicts is acceptable for some Dolt versions.
-		t.Logf("tryAutoResolveMergeConflicts returned error: %v", resolveErr)
-		return
+		t.Fatalf("tryAutoResolveMergeConflicts error: %v", resolveErr)
 	}
-
 	if resolved {
-		t.Error("expected non-metadata conflicts NOT to be auto-resolved")
+		t.Fatalf("expected non-metadata conflicts NOT to be auto-resolved")
+	}
+	if after := countIssuesConflicts(); after != before {
+		t.Fatalf("expected unresolved issues conflict count to stay %d, got %d", before, after)
 	}
 }
 
