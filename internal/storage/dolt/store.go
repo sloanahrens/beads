@@ -1771,6 +1771,22 @@ const serverFirstDialTimeout = 2 * time.Second
 // instead of touching the network, matching dialProbe below.
 var serverDial = net.DialTimeout
 
+// secondDialNote dials addr once more right after newServerMode's first TCP
+// dial failed, and returns the note for the unreachable error's first line. It
+// only adds text: nothing is retried and the breaker is untouched. A connection
+// it gets through is closed with DrainAndCloseProbe, as the first one is.
+func secondDialNote(dial func(network, address string, timeout time.Duration) (net.Conn, error), now func() time.Time, addr string, firstTook time.Duration) string {
+	start := now()
+	conn, err := dial("tcp", addr, serverFirstDialTimeout)
+	took := now().Sub(start).Round(time.Millisecond)
+	first := firstTook.Round(time.Millisecond)
+	if err != nil {
+		return fmt.Sprintf(" (first dial %v; second dial failed after %v: %v)", first, took, err)
+	}
+	doltserver.DrainAndCloseProbe(conn)
+	return fmt.Sprintf(" (first dial %v; second dial ok in %v)", first, took)
+}
+
 // newServerMode creates a DoltStore connected to a running dolt sql-server.
 // This path is pure Go and does not require CGO.
 func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
@@ -1803,6 +1819,7 @@ func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
 	var addr string
 	var conn net.Conn
 	var dialErr error
+	dialStart := time.Now()
 	if cfg.ServerSocket != "" {
 		addr = cfg.ServerSocket
 		conn, dialErr = serverDial("unix", cfg.ServerSocket, serverFirstDialTimeout)
@@ -1810,6 +1827,7 @@ func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
 		addr = net.JoinHostPort(cfg.ServerHost, fmt.Sprintf("%d", cfg.ServerPort))
 		conn, dialErr = serverDial("tcp", addr, serverFirstDialTimeout)
 	}
+	firstDialTook := time.Since(dialStart)
 	if dialErr != nil {
 		// Auto-start: if enabled and connecting locally via TCP, start a server.
 		// Socket mode is excluded — auto-start creates a TCP listener, not a
@@ -1954,8 +1972,13 @@ func newServerMode(ctx context.Context, cfg *Config) (*DoltStore, error) {
 			} else {
 				hint = "The Dolt server may not be running. Try:\n  bd dolt start"
 			}
-			return nil, fmt.Errorf("Dolt server unreachable at %s: %w\n\n%s",
-				addr, dialErr, hint)
+			// Unix sockets have no lost SYN to tell apart, so only TCP gets a note.
+			var note string
+			if cfg.ServerSocket == "" {
+				note = secondDialNote(serverDial, time.Now, addr, firstDialTook)
+			}
+			return nil, fmt.Errorf("Dolt server unreachable at %s: %w%s\n\n%s",
+				addr, dialErr, note, hint)
 		}
 	}
 	// Drain the MySQL handshake before closing so Close() sends FIN, not RST
