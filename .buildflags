@@ -13,8 +13,7 @@
 export CGO_ENABLED
 
 # Build tag that tells go-mysql-server to use Go's stdlib regex instead of
-# the ICU-backed go-icu-regex. Exported so callers can compose with extra
-# tags: `go test -tags=regression,$BEADS_BUILD_TAGS ...`
+# the ICU-backed go-icu-regex.
 export BEADS_BUILD_TAGS="gms_pure_go"
 
 # Propagate the tag via GOFLAGS so every subsequent bare `go` invocation
