@@ -19,8 +19,11 @@ const (
 
 var allCommands = []command{conformance, schemaTests, doltMigrations}
 
-// plan picks commands from changed paths: conformance for internal/storage/, plus migrations for internal/storage/schema/.
+// plan picks commands from changed paths: conformance for internal/storage/, plus migrations for internal/storage/schema/. An empty list runs every command.
 func plan(paths []string) []command {
+	if len(paths) == 0 {
+		return allCommands
+	}
 	storage, schema := false, false
 	for _, p := range paths {
 		schema = schema || strings.HasPrefix(p, "internal/storage/schema/")
@@ -62,18 +65,28 @@ func changedPaths(git func(gitOp) (string, error)) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return strings.Split(strings.TrimSuffix(out, "\n"), "\n"), nil
+	// -z NUL-terminates each path and never quotes non-ASCII bytes.
+	out = strings.TrimSuffix(out, "\x00")
+	if out == "" {
+		return nil, nil
+	}
+	return strings.Split(out, "\x00"), nil
 }
 
-// run returns the exit code; unreadable changed paths run every command.
+// run returns the exit code; unreadable or empty changed paths run every command.
 func run(git func(gitOp) (string, error), execCmd func(command) error, out io.Writer) int {
 	paths, err := changedPaths(git)
 	cmds := allCommands
-	if err != nil {
+	switch {
+	case err != nil:
 		fmt.Fprintf(out, "storage-tests: cannot read changed paths (%v); running every storage test\n", err)
-	} else if cmds = plan(paths); len(cmds) == 0 {
-		fmt.Fprintln(out, "storage-tests: changed paths need no storage tests")
-		return 0
+	case len(paths) == 0:
+		fmt.Fprintln(out, "storage-tests: no changed paths; running every storage test")
+	default:
+		if cmds = plan(paths); len(cmds) == 0 {
+			fmt.Fprintln(out, "storage-tests: changed paths need no storage tests")
+			return 0
+		}
 	}
 	for _, c := range cmds {
 		fmt.Fprintf(out, "storage-tests: run BEADS_TEST_ENV_RUN_DOLT=1 %s\n", c)
@@ -86,22 +99,29 @@ func run(git func(gitOp) (string, error), execCmd func(command) error, out io.Wr
 }
 func main() { os.Exit(run(realGit, realCmd, os.Stdout)) }
 
-// realGit runs fixed git commands with literal arguments (gosec G204).
-func realGit(op gitOp) (string, error) {
-	var cmd *exec.Cmd
+// gitCmd builds each git command with literal arguments (gosec G204) without running it.
+func gitCmd(op gitOp) (*exec.Cmd, error) {
 	switch op {
 	case gitParent:
-		cmd = exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD^1")
+		return exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD^1"), nil
 	case gitSecondParent:
-		cmd = exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD^2")
+		return exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD^2"), nil
 	case gitDeepen:
-		cmd = exec.Command("git", "fetch", "--deepen=1", "origin")
+		return exec.Command("git", "fetch", "--deepen=1", "origin"), nil
 	case gitDiffParent:
-		cmd = exec.Command("git", "diff", "--name-only", "HEAD^1", "HEAD")
+		return exec.Command("git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"), nil
 	case gitDiffMergeBase:
-		cmd = exec.Command("git", "diff", "--name-only", "origin/main...HEAD")
+		return exec.Command("git", "diff", "--name-only", "--no-renames", "-z", "origin/main...HEAD"), nil
 	default:
-		return "", fmt.Errorf("unknown git operation %d", int(op))
+		return nil, fmt.Errorf("unknown git operation %d", int(op))
+	}
+}
+
+// realGit runs the command gitCmd builds for op and returns its output.
+func realGit(op gitOp) (string, error) {
+	cmd, err := gitCmd(op)
+	if err != nil {
+		return "", err
 	}
 	out, err := cmd.Output()
 	return string(out), err
