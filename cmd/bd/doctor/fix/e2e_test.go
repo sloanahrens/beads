@@ -79,11 +79,6 @@ func TestGitHooks_E2E(t *testing.T) {
 	})
 }
 
-// TestUntrackedJSONL_E2E - UntrackedJSONL was removed in bd-9ni.2
-func TestUntrackedJSONL_E2E(t *testing.T) {
-	t.Skip("UntrackedJSONL removed in bd-9ni.2")
-}
-
 // =============================================================================
 // Error Handling Tests
 // =============================================================================
@@ -229,11 +224,6 @@ func TestGitHooksWithExistingHooks_E2E(t *testing.T) {
 		// Note: The exact preservation behavior depends on 'bd hooks install' implementation
 		// This test verifies the fix runs without destroying existing hooks
 	})
-}
-
-// TestUntrackedJSONLWithUncommittedChanges_E2E — removed: UntrackedJSONL function removed
-func TestUntrackedJSONLWithUncommittedChanges_E2E(t *testing.T) {
-	t.Skip("UntrackedJSONL removed as part of JSONL removal (bd-9ni.2)")
 }
 
 // TestPermissionsWithWrongPermissions_E2E tests fixing wrong permissions on .beads
