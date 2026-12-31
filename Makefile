@@ -44,7 +44,7 @@ endif
 endif
 
 .PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-regression test-upgrade test-cross-version test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
-.PHONY: gate gate-lint gate-test presubmit ci-pr-core ci-pr-policy ci-pr-lint ci-complexity ci-complexity-diff ci-complexity-check ci-package-mcp
+.PHONY: gate gate-lint gate-test gate-storage presubmit ci-pr-core ci-pr-policy ci-pr-lint ci-complexity ci-complexity-diff ci-complexity-check ci-package-mcp
 
 # Default target
 all: build
@@ -224,7 +224,7 @@ ci-pr-lint:
 	@./scripts/ci/pr-lint.sh
 
 # Landing gate: lint (with the integration-tag vet), then the unit tier, stopping at the first failure.
-# gate-lint and gate-test are its two stages, so a caller can bound each
+# gate-lint, gate-test and gate-storage are its three stages, so a caller can bound each
 # separately. It is not every check CI requires (ci-pr-core and ci-pr-policy
 # are separate), and the integration tier is not part of it: it needs Docker
 # and takes far longer.
@@ -241,6 +241,7 @@ gate:
 	@$(if $(strip $(findstring --ignore-errors,$(MAKEFLAGS)) $(filter -i,$(MAKEFLAGS)) $(filter i,$(MAKEFLAGS)) $(if $(or $(findstring -,$(firstword $(MAKEFLAGS))),$(findstring =,$(firstword $(MAKEFLAGS)))),,$(findstring i,$(firstword $(MAKEFLAGS))))),$(error make gate: -i/--ignore-errors is in effect so make would ignore a failed gate stage and a red tree could exit 0; rerun make gate without -i))
 	@$(MAKE) gate-lint
 	@$(MAKE) gate-test
+	@$(MAKE) gate-storage
 
 # Type-checks the integration-tagged tests, which the unit tier never compiles.
 gate-lint:
@@ -251,6 +252,9 @@ gate-lint:
 gate-test:
 	@$(MAKE) test
 	@CGO_ENABLED=0 ./scripts/test.sh ./cmd/bd ./cmd/bd/doctor ./cmd/bd/doctor/fix
+
+gate-storage:
+	@go run ./scripts/ci/storage-tests
 
 # Fast local presubmit: lint, build, and the tests of the packages whose Go
 # files differ from origin/main plus the packages that depend on them (test
@@ -518,9 +522,10 @@ help:
 	@echo "  make test         - Run all tests"
 	@echo "  make test-icu-path - Run opt-in ICU regex path tests (maintainer-only)"
 	@echo "  make test-full-cgo - Deprecated alias for make test-icu-path"
-	@echo "  make gate         - Landing gate: ci-pr-lint, then make test (never the integration tier)"
+	@echo "  make gate         - Landing gate: lint, make test, then Dolt store tests for the diff"
 	@echo "  make gate-lint    - First stage of make gate (ci-pr-lint, then go vet with the integration tag)"
 	@echo "  make gate-test    - Second stage of make gate (make test)"
+	@echo "  make gate-storage - Third stage of make gate (Dolt store tests the diff requires)"
 	@echo "  make presubmit    - Fast local check: lint, build, tests of changed packages and their dependents (no containers)"
 	@echo "  make ci-pr-core  - Run required PR core Go test wrapper"
 	@echo "  make ci-pr-policy - Run required PR policy wrapper"
