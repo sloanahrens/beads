@@ -43,7 +43,7 @@ export PATH := $(GIT_WINDOWS_ROOT)/usr/bin;$(PATH)
 endif
 endif
 
-.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo test-migration corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
+.PHONY: all build doctor-build test test-integration test-icu-path test-full-cgo corpus-regen bench bench-quick clean clean-test-tmp install install-force safe-install check-forward-only check-on-main help check-up-to-date fmt fmt-check check-testing-short
 .PHONY: gate gate-lint gate-test gate-storage presubmit ci-pr-core ci-pr-policy ci-pr-lint ci-complexity ci-complexity-diff ci-complexity-check ci-package-mcp
 
 # Default target
@@ -280,13 +280,6 @@ ci-complexity-check:
 ci-package-mcp:
 	@./scripts/ci/package-mcp.sh
 
-# Run the authenticated historical upgrade corpus with strict fidelity checks.
-# All qualified versions: ./scripts/migration-test/run.sh
-# Single version: ./scripts/migration-test/run.sh --version v0.49.6
-test-migration: build
-	@echo "Running migration test harness..."
-	@CANDIDATE_BIN=./bd ./scripts/migration-test/run.sh
-
 # Regenerate the golden-JSON contract corpus (cmd/bd/protocol/testdata/corpus/).
 # Run after any deliberate bd --json wire change; review the diff, then commit.
 # A downstream consumer vendors this corpus to detect cross-version drift. Needs Docker (Dolt).
@@ -510,7 +503,6 @@ help:
 	@echo "  make ci-complexity-diff - Compare complexity with COMPLEXITY_BASE_REF"
 	@echo "  make ci-complexity-check - Check complexity against the local baseline"
 	@echo "  make ci-package-mcp - Run MCP Python package gate"
-	@echo "  make test-migration - Run authenticated historical upgrade tests"
 	@echo "  make bench        - Run performance benchmarks (generates CPU profiles)"
 	@echo "  make bench-quick  - Run quick benchmarks (shorter benchtime)"
 	@echo "  make install      - Install bd to ~/.local/bin (with codesign on macOS, includes 'beads' alias)"
