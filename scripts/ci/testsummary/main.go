@@ -1,8 +1,10 @@
 // Command testsummary reads a go test -json stream on stdin and prints, per package
 // that failed or did not finish, its finished top-level tests, never-started count
-// and slowest. Passed packages print nothing. With -schema-log it also prints, per
-// package in that BD_SCHEMA_INIT_LOG file, the empty builds count and total seconds
-// and the unreadable count.
+// and slowest. Passed packages print no report; after that it prints, to stdout
+// only and not the step summary, a landed-test: PASS line per accepted passed
+// top-level test. With -schema-log it also prints, per package in that
+// BD_SCHEMA_INIT_LOG file, the empty builds count and total seconds and the
+// unreadable count.
 package main
 
 import (
@@ -53,6 +55,7 @@ type pkgSummary struct {
 	outcome  string // package-level pass, fail or skip; empty if the package never finished
 	finished []testResult
 	failed   map[string]struct{} // top-level tests with a fail event
+	passed   map[string]struct{} // top-level tests with a pass event and no later fail or skip
 	active   map[string]bool     // tests with no result yet; value is true while paused
 	started  map[string]struct{}
 }
@@ -109,7 +112,7 @@ func summarize(r io.Reader, w io.Writer, cfg config) error {
 		}
 		text += schema
 	}
-	if _, err := io.WriteString(w, text); err != nil {
+	if _, err := io.WriteString(w, text+passedReport(pkgs, cfg)); err != nil {
 		return err
 	}
 	if cfg.summary == "" || text == "" {
@@ -135,7 +138,7 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	}
 	s := pkgs[ev.Package]
 	if s == nil {
-		s = &pkgSummary{active: map[string]bool{}, started: map[string]struct{}{}, failed: map[string]struct{}{}}
+		s = &pkgSummary{active: map[string]bool{}, started: map[string]struct{}{}, failed: map[string]struct{}{}, passed: map[string]struct{}{}}
 		pkgs[ev.Package] = s
 	}
 	if ev.Test != "" {
@@ -161,8 +164,14 @@ func record(pkgs map[string]*pkgSummary, line []byte) {
 	delete(s.active, ev.Test)
 	if !strings.Contains(ev.Test, "/") {
 		s.finished = append(s.finished, testResult{ev.Test, ev.Elapsed})
-		if ev.Action == "fail" {
+		switch ev.Action {
+		case "pass":
+			s.passed[ev.Test] = struct{}{}
+		case "fail":
 			s.failed[ev.Test] = struct{}{}
+			delete(s.passed, ev.Test)
+		default:
+			delete(s.passed, ev.Test)
 		}
 	}
 }
@@ -224,6 +233,20 @@ func report(pkgs map[string]*pkgSummary, cfg config) string {
 		for _, test := range slices.Sorted(maps.Keys(s.failed)) {
 			if testName.MatchString(test) {
 				fmt.Fprintf(&b, "landed-test: FAIL %s %s\n", packageDir(name, cfg.module), test)
+			}
+		}
+	}
+	return b.String()
+}
+
+// passedReport prints one landed-test PASS line per top-level test that passed
+// and did not fail, in every package, sorted by package then test name.
+func passedReport(pkgs map[string]*pkgSummary, cfg config) string {
+	var b strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(pkgs)) {
+		for _, test := range slices.Sorted(maps.Keys(pkgs[name].passed)) {
+			if _, failed := pkgs[name].failed[test]; !failed && testName.MatchString(test) {
+				fmt.Fprintf(&b, "landed-test: PASS %s %s\n", packageDir(name, cfg.module), test)
 			}
 		}
 	}

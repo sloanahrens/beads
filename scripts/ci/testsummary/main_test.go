@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -50,7 +51,9 @@ func TestSummaryOfCutPackage(t *testing.T) {
 	}
 	want := "example/cut (did not finish): 2 finished top-level tests, 12.750s total, 0 never started\n" +
 		"    12.500s TestSlow\n" +
-		"     0.250s TestQuick\n"
+		"     0.250s TestQuick\n" +
+		"landed-test: PASS cut TestQuick\n" +
+		"landed-test: PASS cut TestSlow\n"
 	if got := out.String(); got != want {
 		t.Errorf("summary =\n%s\nwant\n%s", got, want)
 	}
@@ -69,14 +72,17 @@ func TestSummaryKeepsFortySlowest(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
-	if len(got) != 1+slowestCount {
-		t.Fatalf("got %d lines, want header plus %d", len(got), slowestCount)
+	if len(got) != 1+slowestCount+45 {
+		t.Fatalf("got %d lines, want header, %d slowest and 45 PASS", len(got), slowestCount)
 	}
 	if want := fmt.Sprintf("  %8.3fs %s", 45.0, "Test45"); got[1] != want {
 		t.Errorf("first row = %q, want %q", got[1], want)
 	}
-	if want := fmt.Sprintf("  %8.3fs %s", 6.0, "Test6"); got[len(got)-1] != want {
-		t.Errorf("last row = %q, want %q", got[len(got)-1], want)
+	if want := fmt.Sprintf("  %8.3fs %s", 6.0, "Test6"); got[slowestCount] != want {
+		t.Errorf("last row = %q, want %q", got[slowestCount], want)
+	}
+	if pass := got[1+slowestCount:]; !slices.IsSorted(pass) || pass[0] != "landed-test: PASS many Test1" || pass[44] != "landed-test: PASS many Test9" {
+		t.Errorf("PASS lines = %q, want sorted lines from Test1 to Test9", pass)
 	}
 }
 
