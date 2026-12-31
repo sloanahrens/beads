@@ -25,7 +25,6 @@ DOCS=(
     "docs/recovery/init-safety.md|cmd/bd/init.go;cmd/bd/init_safety.go;cmd/bd/init_safety_test.go"
     "engdocs/ERROR_HANDLING.md|cmd/bd/*.go;cmd/bd/errors.go"
     "engdocs/LINTING.md|.golangci.yml;scripts/ci/pr-lint.sh;Makefile"
-    "engdocs/CI_CLEANUP_PLAN.md|engdocs/CI_TEST_SURFACE_AUDIT.md;.buildflags;.golangci.yml;scripts/ci/pr-lint.sh;Makefile"
     "engdocs/design/otel/otel-data-model.md|internal/telemetry/;internal/storage/dolt/store.go;internal/hooks/"
 )
 

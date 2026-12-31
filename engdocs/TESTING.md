@@ -253,7 +253,5 @@ Before opening a PR:
 3. Run only the named CI wrapper, specialized target, or risk gate required by
    the changed surface, or the one needed to reproduce a CI result.
 
-For the CI tier policy and the inventory of what runs where, consult
-[CI_TEST_SURFACE_AUDIT.md](CI_TEST_SURFACE_AUDIT.md) and
-[CI_CLEANUP_PLAN.md](CI_CLEANUP_PLAN.md). For current commands, use the
-`Makefile`; those documents are not a second testing guide.
+For current commands and the inventory of what runs where, use the
+`Makefile`.
