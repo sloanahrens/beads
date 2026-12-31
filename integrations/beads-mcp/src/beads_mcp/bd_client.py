@@ -73,8 +73,8 @@ class BdNotFoundError(BdError):
             f"bd CLI not found at: {attempted_path}\n\n"
             "The beads Claude Code plugin requires the bd CLI to be installed separately.\n\n"
             "Install bd CLI:\n"
-            "  curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash\n\n"
-            "Or visit: https://github.com/gastownhall/beads#installation\n\n"
+            "  In a checkout of this fork, run: make install\n"
+            "  Do not install upstream bd: it numbers schema migrations differently.\n\n"
             "After installation, restart Claude Code to reload the MCP server."
         )
 
@@ -406,13 +406,10 @@ class BdCliClient(BdClientBase):
         if version < min_version:
             min_ver_str = ".".join(str(x) for x in min_version)
             cur_ver_str = ".".join(str(x) for x in version)
-            install_cmd = (
-                "curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash"
-            )
             raise BdVersionError(
                 f"bd version {cur_ver_str} is too old. "
                 f"This MCP server requires bd >= {min_ver_str}. "
-                f"Update with: {install_cmd}"
+                "Update it: in a checkout of this fork, run make install (do not install upstream bd)."
             )
 
     async def ready(self, params: ReadyWorkParams | None = None) -> list[Issue]:
