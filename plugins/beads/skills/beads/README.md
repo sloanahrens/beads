@@ -91,7 +91,7 @@ NEXT: Implement rate limiting"
 
 ## Requirements
 
-- [bd CLI](https://github.com/gastownhall/beads) installed (`brew install beads`)
+- bd CLI built from this fork (`make install`); do not install upstream bd
 - A git repository (bd requires git for sync)
 - Initialized database (`bd init` in project root)
 
