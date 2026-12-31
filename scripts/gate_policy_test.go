@@ -16,15 +16,17 @@ var stageInvocation = regexp.MustCompile(`\$(?:\(|\{)MAKE(?:\)|\})\s+([A-Za-z0-9
 // TestLandingGatePolicy pins the wiring of `make gate`, the gate the landing
 // worker runs before a polecat branch lands. Nothing else does, so an edit to
 // the recipes would otherwise silently weaken (or lengthen) what every landing
-// runs. Two properties are pinned:
+// runs. Three properties are pinned:
 //
-//   - the gate is exactly its two stages, gate-lint then gate-test, in that
-//     order, so a caller can bound each one separately;
-//   - those stages are ci-pr-lint and the unit tier (test) and nothing else.
-//     The landing gate is deliberately smaller than CI - the integration tier
-//     needs Docker and takes far longer - so widening gate-test to
-//     test-integration, or gate-lint to ci-pr-core/ci-pr-policy, must fail
-//     here.
+//   - the gate is exactly its three stages, gate-lint, gate-test then
+//     gate-storage, in that order, so a caller can bound each one separately;
+//   - gate-lint and gate-test are ci-pr-lint and the unit tier (test) and
+//     nothing else. The landing gate is deliberately smaller than CI - the
+//     integration tier needs Docker and takes far longer - so widening
+//     gate-test to test-integration, or gate-lint to ci-pr-core/ci-pr-policy,
+//     must fail here;
+//   - gate-storage runs the Dolt store tests the diff requires, through
+//     scripts/ci/storage-tests, and no sub-make.
 //
 // Recipes are matched by the commands they invoke, not by exact whitespace, so
 // the gate may change shape without failing this test (be-7tk added the
@@ -32,12 +34,13 @@ var stageInvocation = regexp.MustCompile(`\$(?:\(|\{)MAKE(?:\)|\})\s+([A-Za-z0-9
 func TestLandingGatePolicy(t *testing.T) {
 	makefile := readRepoFile(t, "../Makefile")
 
+	gateTargets := []string{"gate", "gate-lint", "gate-test", "gate-storage"}
 	recipes := map[string]string{}
-	for _, target := range []string{"gate", "gate-lint", "gate-test"} {
+	for _, target := range gateTargets {
 		recipes[target] = makeRecipe(t, makefile, target)
 	}
 
-	wantStages := []string{"gate-lint", "gate-test"}
+	wantStages := []string{"gate-lint", "gate-test", "gate-storage"}
 	stages := stageInvocation.FindAllStringSubmatch(recipes["gate"], -1)
 	if len(stages) != len(wantStages) {
 		t.Errorf("make gate invokes %d stages, want exactly %v:\n%s",
@@ -65,19 +68,27 @@ func TestLandingGatePolicy(t *testing.T) {
 		}
 	}
 
+	storageRecipe := recipes["gate-storage"]
+	if !strings.Contains(storageRecipe, "go run ./scripts/ci/storage-tests") ||
+		len(stageInvocation.FindAllString(storageRecipe, -1)) != 0 {
+		t.Errorf("make gate-storage should run `go run ./scripts/ci/storage-tests` and no sub-make:\n%s",
+			storageRecipe)
+	}
+
 	// The gate must not reach for the integration tier or the other CI
 	// wrappers, directly or through one of its stages.
-	for _, target := range []string{"gate", "gate-lint", "gate-test"} {
+	for _, target := range gateTargets {
 		for _, forbidden := range []string{"test-integration", "ci-pr-core", "ci-pr-policy"} {
 			if strings.Contains(recipes[target], forbidden) {
-				t.Errorf("make %s mentions %s; the landing gate is lint then the unit tier, never the integration tier or the other CI wrappers:\n%s",
+				t.Errorf("make %s mentions %s; the landing gate is lint, unit tier then "+
+					"the diff's storage tests, never the integration tier or the other CI wrappers:\n%s",
 					target, forbidden, recipes[target])
 			}
 		}
 	}
 
 	phony := phonyTargets(t, makefile)
-	for _, target := range []string{"gate", "gate-lint", "gate-test"} {
+	for _, target := range gateTargets {
 		if !phony[target] {
 			t.Errorf(".PHONY does not list %s; a file named %s in the repo root would shadow the target",
 				target, target)

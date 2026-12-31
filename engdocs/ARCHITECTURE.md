@@ -122,7 +122,8 @@ comments on `migrationSource` forbid any later migration from dropping or renami
 - **Gate.** `.forgejo/workflows/gate.yml` runs `make gate` as the `ci / gate (push)`
   status. `make gate` runs `gate-lint` (`ci-pr-lint` and `go vet`, including the
   `integration` tag), then `gate-test` (`make test`, then `scripts/test.sh` on
-  `cmd/bd`, `cmd/bd/doctor` and `cmd/bd/doctor/fix`).
+  `cmd/bd`, `cmd/bd/doctor` and `cmd/bd/doctor/fix`), then `gate-storage`
+  (`go run ./scripts/ci/storage-tests`, the Dolt store tests the diff selects).
 - **Post-land.** `.forgejo/workflows/post-land.yml` runs `make gate` on `main` after each landing.
 - **Docs checks.** `test/docsync` checks the `docs/` navigation and links. Links in
   `engdocs/` must be exact file paths.
