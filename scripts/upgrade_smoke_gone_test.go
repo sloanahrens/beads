@@ -57,7 +57,7 @@ func TestUpgradeSmokeTestsAreGone(t *testing.T) {
 
 func TestCheckUpgradeSmokeGone(t *testing.T) {
 	t.Parallel()
-	clean := &fstest.MapFile{Data: []byte("test-migration:\n")}
+	clean := &fstest.MapFile{Data: []byte("all:\n")}
 	for _, tc := range []struct {
 		name    string
 		tree    fs.FS

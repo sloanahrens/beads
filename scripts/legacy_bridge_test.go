@@ -10,8 +10,7 @@ import (
 )
 
 // TestLegacySQLiteBridge keeps the release-free smoke test for
-// scripts/migrate-legacy-to-current.sh running in a tier. It was reachable
-// only through make test-migration, which no workflow runs.
+// scripts/migrate-legacy-to-current.sh running in the integration tier.
 func TestLegacySQLiteBridge(t *testing.T) {
 	t.Parallel()
 
@@ -21,7 +20,6 @@ func TestLegacySQLiteBridge(t *testing.T) {
 	for _, rel := range []string{
 		"scripts/migration-test/legacy-bridge-test.sh",
 		"scripts/migrate-legacy-to-current.sh",
-		"scripts/migration-test/lib/binary.sh",
 	} {
 		data, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(rel)))
 		if err != nil {

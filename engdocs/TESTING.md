@@ -96,12 +96,6 @@ make test-icu-path
 It is maintainer-only and not part of normal validation. `make test-full-cgo`
 and `./scripts/test-cgo.sh` remain deprecated compatibility aliases.
 
-Use a named specialized target only when its risk is in scope:
-
-```bash
-make test-migration
-```
-
 For a failing CI check, follow the corresponding `Makefile` target when exact
 reproduction matters. The local runner and CI intentionally have different
 contracts in some cases.
