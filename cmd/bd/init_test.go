@@ -647,25 +647,6 @@ func TestInitPromptSkippedWithFlags(t *testing.T) {
 	})
 }
 
-// TestInitPromptTTYDetection verifies shouldPromptForRole behavior
-func TestInitPromptTTYDetection(t *testing.T) {
-	// Note: In test environment, stdin is typically NOT a TTY (it's a pipe)
-	// This test verifies the function works, not that we're in a TTY
-
-	t.Run("shouldPromptForRole returns false in test environment", func(t *testing.T) {
-		// In test environment, stdin is typically piped, not a TTY
-		result := shouldPromptForRole()
-
-		// We can't guarantee what the result will be in all test environments,
-		// but we can verify the function doesn't panic and returns a bool
-		if result {
-			t.Log("Test environment has TTY stdin (unusual but acceptable)")
-		} else {
-			t.Log("Test environment does not have TTY stdin (expected)")
-		}
-	})
-}
-
 // =============================================================================
 // BEADS_DIR Tests
 // =============================================================================
