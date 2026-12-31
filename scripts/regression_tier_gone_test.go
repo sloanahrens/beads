@@ -4,22 +4,38 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-// regressionCheckedFiles maps each file that carried a regression-tier reference to the strings now forbidden there.
-var regressionCheckedFiles = map[string][]string{
-	"Makefile":                        {"tests/regression", "test-regression", "REGRESSION_TIMEOUT"},
-	".buildflags":                     {"tags=regression"},
-	"engdocs/TESTING.md":              {"test-regression"},
-	"cmd/bd/protocol/helpers_test.go": {"tests/regression"},
+// regressionForbiddenStrings would reintroduce the deleted regression tier anywhere in the repo.
+var regressionForbiddenStrings = []string{"tests/regression", "test-regression", "REGRESSION_TIMEOUT", "tags=regression"}
+
+// regressionSkippedNames are never read: .git is a file in a worktree, and
+// .beads and .runtime hold town state that can quote bead text.
+var regressionSkippedNames = map[string]bool{".git": true, ".beads": true, ".runtime": true}
+
+const regressionAbsenceTestFile = "scripts/regression_tier_gone_test.go"
+
+// openErrorFS refuses to open one named path so the fail-closed branches can be exercised.
+type openErrorFS struct {
+	fs.FS
+	path string
 }
 
-// checkRegressionTierGone reports every trace of the deleted regression tier in fsys; an unreadable file fails.
+func (f openErrorFS) Open(name string) (fs.File, error) {
+	if name == f.path {
+		return nil, fs.ErrPermission
+	}
+	return f.FS.Open(name)
+}
+
+// checkRegressionTierGone walks fsys and reports every trace of the deleted
+// regression tier: the directory or any forbidden string in a regular file.
+// It fails closed: a walk or read error, or a tree with no Makefile, fails.
 func checkRegressionTierGone(fsys fs.FS) error {
 	var problems []string
 	_, err := fs.Stat(fsys, "tests/regression")
@@ -29,18 +45,42 @@ func checkRegressionTierGone(fsys fs.FS) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("stat tests/regression: %w", err)
 	}
-	for path, tokens := range regressionCheckedFiles {
+	makefileSeen := false
+	err = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("walk %s: %w", path, err)
+		}
+		if d.IsDir() {
+			if regressionSkippedNames[d.Name()] {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if regressionSkippedNames[d.Name()] || path == regressionAbsenceTestFile {
+			return nil
+		}
+		if path == "Makefile" {
+			makefileSeen = true
+		}
 		data, err := fs.ReadFile(fsys, path)
 		if err != nil {
 			return fmt.Errorf("read %s: %w", path, err)
 		}
-		for _, token := range tokens {
+		for _, token := range regressionForbiddenStrings {
 			if strings.Contains(string(data), token) {
 				problems = append(problems, path+" still names "+token)
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !makefileSeen {
+		return errors.New("Makefile is missing")
 	}
 	if len(problems) > 0 {
+		sort.Strings(problems)
 		return errors.New(strings.Join(problems, "; "))
 	}
 	return nil
@@ -55,32 +95,54 @@ func TestRegressionTierIsGone(t *testing.T) {
 
 func TestCheckRegressionTierGone(t *testing.T) {
 	t.Parallel()
-	file := func(data string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(data)} }
-	base := fstest.MapFS{"Makefile": file("all:\n"), ".buildflags": file("export BEADS_BUILD_TAGS=gms_pure_go\n"), "engdocs/TESTING.md": file("make test-migration\n"), "cmd/bd/protocol/helpers_test.go": file("package protocol\n")}
-	set := func(path, data string) func(fstest.MapFS) fs.FS {
-		return func(m fstest.MapFS) fs.FS { m[path] = file(data); return m }
+	base := func() fstest.MapFS {
+		return fstest.MapFS{
+			"Makefile":                  {Data: []byte("all:\n")},
+			".buildflags":               {Data: []byte("export BEADS_BUILD_TAGS=gms_pure_go\n")},
+			".forgejo/workflows/ci.yml": {Data: []byte("on: push\n")},
+		}
+	}
+	set := func(path, data string) func(fstest.MapFS) {
+		return func(m fstest.MapFS) { m[path] = &fstest.MapFile{Data: []byte(data)} }
+	}
+	tree := func(muts ...func(fstest.MapFS)) fs.FS {
+		m := base()
+		for _, mut := range muts {
+			mut(m)
+		}
+		return m
 	}
 	for _, tc := range []struct {
 		name    string
-		mutate  func(fstest.MapFS) fs.FS
+		tree    fs.FS
 		wantErr string
 	}{
-		{"clean tree", func(m fstest.MapFS) fs.FS { return m }, ""},
-		{"tests/regression exists", set("tests/regression/BASELINE_VERSION", "v0.49.6\n"), "tests/regression still exists"},
-		{"Makefile names test-regression", set("Makefile", "test-regression:\n"), "Makefile still names test-regression"},
-		{"Makefile names REGRESSION_TIMEOUT", set("Makefile", "REGRESSION_TIMEOUT ?= 20m\n"), "Makefile still names REGRESSION_TIMEOUT"},
-		{"Makefile names tests/regression", set("Makefile", "go test ./tests/regression/...\n"), "Makefile still names tests/regression"},
-		{".buildflags names tags=regression", set(".buildflags", "# tags=regression\n"), ".buildflags still names tags=regression"},
-		{"TESTING.md names test-regression", set("engdocs/TESTING.md", "make test-regression\n"), "engdocs/TESTING.md still names test-regression"},
-		{"protocol helper names tests/regression", set("cmd/bd/protocol/helpers_test.go", "// tests/regression/\n"), "cmd/bd/protocol/helpers_test.go still names tests/regression"},
-		{"Makefile missing", func(m fstest.MapFS) fs.FS { delete(m, "Makefile"); return m }, "read Makefile:"},
-		{"stat refused", func(fstest.MapFS) fs.FS { return statErrorFS{} }, "stat tests/regression: permission denied"},
+		{"clean tree", tree(), ""},
+		{"tests/regression exists", tree(set("tests/regression/BASELINE_VERSION", "v0.49.6\n")), "tests/regression still exists"},
+		{"new doc names tests/regression", tree(set("engdocs/NEW-DOC.md", "see tests/regression/\n")), "engdocs/NEW-DOC.md still names tests/regression"},
+		{"new doc names test-regression", tree(set("engdocs/NEW-DOC.md", "make test-regression\n")), "engdocs/NEW-DOC.md still names test-regression"},
+		{"workflow names REGRESSION_TIMEOUT", tree(set(".forgejo/workflows/extra.yml", "env: REGRESSION_TIMEOUT=20m\n")), ".forgejo/workflows/extra.yml still names REGRESSION_TIMEOUT"},
+		{"workflow names tags=regression", tree(set(".forgejo/workflows/extra.yml", "run: go test -tags=regression ./...\n")), ".forgejo/workflows/extra.yml still names tags=regression"},
+		{"two problems sorted", tree(set(".forgejo/workflows/extra.yml", "tags=regression\n"), set("engdocs/NEW-DOC.md", "test-regression\n")),
+			".forgejo/workflows/extra.yml still names tags=regression; engdocs/NEW-DOC.md still names test-regression"},
+		{"skipped .git file", tree(set(".git", "gitdir: /worktrees/tests/regression\n")), ""},
+		{"skipped .beads dir", tree(set("nested/.beads/note.jsonl", "test-regression\n")), ""},
+		{"skipped .runtime dir", tree(set(".runtime/session.txt", "tests/regression tags=regression\n")), ""},
+		{"skipped own test file", tree(set(regressionAbsenceTestFile, strings.Join(regressionForbiddenStrings, " "))), ""},
+		{"file cannot be read", openErrorFS{FS: tree(set("engdocs/NEW-DOC.md", "x\n")), path: "engdocs/NEW-DOC.md"},
+			"read engdocs/NEW-DOC.md: permission denied"},
+		{"directory cannot be read", openErrorFS{FS: tree(set("engdocs/NEW-DOC.md", "x\n")), path: "engdocs"},
+			"walk engdocs: permission denied"},
+		{"no Makefile", fstest.MapFS{}, "Makefile is missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkRegressionTierGone(tc.mutate(maps.Clone(base)))
-			if (tc.wantErr == "") != (err == nil) || (tc.wantErr != "" && !strings.Contains(err.Error(), tc.wantErr)) {
-				t.Fatalf("checkRegressionTierGone() = %v, want error containing %q", err, tc.wantErr)
+			err := checkRegressionTierGone(tc.tree)
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf("checkRegressionTierGone() = %v, want nil", err)
+			}
+			if tc.wantErr != "" && (err == nil || err.Error() != tc.wantErr) {
+				t.Fatalf("checkRegressionTierGone() = %v, want error %q", err, tc.wantErr)
 			}
 		})
 	}
