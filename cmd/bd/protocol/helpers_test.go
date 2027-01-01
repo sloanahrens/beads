@@ -215,8 +215,7 @@ func findModuleRoot(t *testing.T) string {
 	}
 }
 
-// runGoList runs go list with the build's tags and environment, bounded to two
-// minutes.
+// runGoList runs go list with the build's tags, bounded to two minutes.
 func runGoList(modRoot string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -238,8 +237,7 @@ func runGoList(modRoot string) ([]byte, error) {
 func buildInputs(modRoot string) ([]string, error) {
 	out, err := runGoList(modRoot)
 	if err != nil {
-		// Carry the tail of go list's stderr so a kill under load still says
-		// what failed.
+		// Keep go list's stderr tail, so a kill under load still says what failed.
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
 			return nil, fmt.Errorf("go list -deps ./cmd/bd: %w\n%s", err, ee.Stderr[max(0, len(ee.Stderr)-2000):])

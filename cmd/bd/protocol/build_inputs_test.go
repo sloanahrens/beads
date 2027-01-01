@@ -53,10 +53,10 @@ func TestBuildInputsRefusals(t *testing.T) {
 		{"malformed go list output", func(t *testing.T) error {
 			_, err := parseBuildInputs(t.TempDir(), []byte("{"))
 			return err
-		}, ""},
+		}, "go list"},
 		{"listed path that does not exist", func(t *testing.T) error {
 			return openBuildInputs([]string{filepath.Join(t.TempDir(), "missing.go")})
-		}, ""},
+		}, "missing.go"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
