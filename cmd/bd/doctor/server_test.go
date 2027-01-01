@@ -55,17 +55,6 @@ func TestCheckServerReachable_UnreachableHost(t *testing.T) {
 	}
 }
 
-// TestCheckConnectionPool verifies connection pool health reporting.
-func TestCheckConnectionPool_NilSafe(t *testing.T) {
-	// checkConnectionPool only reads db.Stats(), which is always safe to call.
-	// We need a real *sql.DB. Use a minimal MySQL/driver connection that doesn't
-	// actually connect (sql.Open is lazy).
-	// Since we can't easily create a mock db.Stats(), we just verify the function
-	// signature and return structure are correct by testing with the server checks
-	// integration. This test is a placeholder documenting the gap.
-	t.Skip("checkConnectionPool requires a real *sql.DB; tested via integration")
-}
-
 // TestStaleDatabasePrefixes verifies the stale database detection prefixes.
 func TestStaleDatabasePrefixes(t *testing.T) {
 	tests := []struct {
