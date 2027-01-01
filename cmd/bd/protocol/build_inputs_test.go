@@ -2,8 +2,10 @@ package protocol
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -13,6 +15,9 @@ func TestBuildInputsCoverTheBinary(t *testing.T) {
 	inputs, err := buildInputs(root)
 	if err != nil {
 		t.Fatalf("buildInputs: %v", err)
+	}
+	if err := openBuildInputs(inputs); err != nil {
+		t.Fatalf("openBuildInputs: %v", err)
 	}
 	// "." is the module root directory; the list must hold it and the cmd/bd directory.
 	for _, want := range []string{
@@ -35,24 +40,33 @@ func TestBuildInputsRefusals(t *testing.T) {
 	tests := []struct {
 		name string
 		run  func(t *testing.T) error
+		want string
 	}{
-		{"module root go list cannot load", func(t *testing.T) error {
-			_, err := buildInputs(t.TempDir())
+		{"unparsable go.mod", func(t *testing.T) error {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := buildInputs(root)
 			return err
-		}},
+		}, "go.mod"},
 		{"malformed go list output", func(t *testing.T) error {
 			_, err := parseBuildInputs(t.TempDir(), []byte("{"))
 			return err
-		}},
+		}, ""},
 		{"listed path that does not exist", func(t *testing.T) error {
 			return openBuildInputs([]string{filepath.Join(t.TempDir(), "missing.go")})
-		}},
+		}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if err := tt.run(t); err == nil {
-				t.Error("got nil error, want one")
+			err := tt.run(t)
+			if err == nil {
+				t.Fatalf("got nil error, want one")
+			}
+			if tt.want != "" && !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want it to name %q", err, tt.want)
 			}
 		})
 	}

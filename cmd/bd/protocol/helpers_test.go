@@ -8,6 +8,7 @@ package protocol
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -24,6 +25,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/steveyegge/beads/internal/testshard"
 	"github.com/steveyegge/beads/internal/testutil"
@@ -213,13 +215,19 @@ func findModuleRoot(t *testing.T) string {
 	}
 }
 
-// runGoList runs go list with the build's tags and environment.
+// runGoList runs go list with the build's tags and environment, bounded to two
+// minutes.
 func runGoList(modRoot string) ([]byte, error) {
-	cmd := exec.Command("go", "list", "-deps", "-tags", "gms_pure_go", "-json", "./cmd/bd")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "list", "-deps", "-tags", "gms_pure_go", "-json", "./cmd/bd")
 	cmd.Dir = modRoot
+	cmd.WaitDelay = time.Second
 	// go list reports package directories through $PWD, which can name a symlink
 	// of modRoot; pointing it at modRoot keeps every listed path under modRoot.
-	cmd.Env = append(buildEnv(), "PWD="+modRoot)
+	// GOWORK=off and an empty GOFLAGS keep the list to this module and the tags
+	// already on the command line.
+	cmd.Env = append(buildEnv(), "PWD="+modRoot, "GOWORK=off", "GOFLAGS=")
 	return cmd.Output()
 }
 
@@ -230,7 +238,12 @@ func runGoList(modRoot string) ([]byte, error) {
 func buildInputs(modRoot string) ([]string, error) {
 	out, err := runGoList(modRoot)
 	if err != nil {
-		// stderr is captured output, so it stays out of the error.
+		// Carry the tail of go list's stderr so a kill under load still says
+		// what failed.
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return nil, fmt.Errorf("go list -deps ./cmd/bd: %w\n%s", err, ee.Stderr[max(0, len(ee.Stderr)-2000):])
+		}
 		return nil, fmt.Errorf("go list -deps ./cmd/bd: %w", err)
 	}
 	return parseBuildInputs(modRoot, out)
