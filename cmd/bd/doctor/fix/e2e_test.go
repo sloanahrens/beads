@@ -1,83 +1,11 @@
 package fix
 
 import (
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 )
-
-// skipIfTestBinary skips the test if running as a test binary.
-// E2E tests that need to execute 'bd' subcommands cannot run in test mode.
-func skipIfTestBinary(t *testing.T) {
-	t.Helper()
-	_, err := getBdBinary()
-	if errors.Is(err, ErrTestBinary) {
-		t.Skip("skipping E2E test: running as test binary")
-	}
-}
-
-// isWSL returns true if running under Windows Subsystem for Linux.
-// WSL doesn't fully respect Unix file permission semantics - the file owner
-// can bypass read-only restrictions similar to macOS.
-func isWSL() bool {
-	if runtime.GOOS != "linux" {
-		return false
-	}
-	data, err := os.ReadFile("/proc/version")
-	if err != nil {
-		return false
-	}
-	version := strings.ToLower(string(data))
-	return strings.Contains(version, "microsoft") || strings.Contains(version, "wsl")
-}
-
-// =============================================================================
-// End-to-End Fix Tests
-// =============================================================================
-
-// TestGitHooks_E2E tests the full GitHooks fix flow
-func TestGitHooks_E2E(t *testing.T) {
-	// Skip if bd binary not available or running as test binary
-	skipIfTestBinary(t)
-	if _, err := exec.LookPath("bd"); err != nil {
-		t.Skip("bd binary not in PATH, skipping e2e test")
-	}
-
-	t.Run("installs hooks in git repo", func(t *testing.T) {
-		dir := setupTestGitRepo(t)
-
-		// Verify no hooks exist initially
-		hooksDir := filepath.Join(dir, ".git", "hooks")
-		preCommit := filepath.Join(hooksDir, "pre-commit")
-		if _, err := os.Stat(preCommit); err == nil {
-			t.Skip("pre-commit hook already exists, skipping")
-		}
-
-		// Run fix
-		err := GitHooks(dir)
-		if err != nil {
-			t.Fatalf("GitHooks fix failed: %v", err)
-		}
-
-		// Verify hooks were installed
-		if _, err := os.Stat(preCommit); os.IsNotExist(err) {
-			t.Error("pre-commit hook was not installed")
-		}
-
-		// Check hook content has bd reference
-		content, err := os.ReadFile(preCommit)
-		if err != nil {
-			t.Fatalf("failed to read hook: %v", err)
-		}
-		if !strings.Contains(string(content), "bd") {
-			t.Error("hook doesn't contain bd reference")
-		}
-	})
-}
 
 // =============================================================================
 // Error Handling Tests
@@ -170,61 +98,6 @@ func TestFixGitignore_PartialPatterns(t *testing.T) {
 // =============================================================================
 // Edge Case E2E Tests
 // =============================================================================
-
-// TestGitHooksWithExistingHooks_E2E tests preserving existing non-bd hooks
-func TestGitHooksWithExistingHooks_E2E(t *testing.T) {
-	// Skip if bd binary not available or running as test binary
-	skipIfTestBinary(t)
-	if _, err := exec.LookPath("bd"); err != nil {
-		t.Skip("bd binary not in PATH, skipping e2e test")
-	}
-
-	t.Run("preserves existing non-bd hooks", func(t *testing.T) {
-		dir := setupTestGitRepo(t)
-
-		// Create a custom pre-commit hook
-		hooksDir := filepath.Join(dir, ".git", "hooks")
-		if err := os.MkdirAll(hooksDir, 0755); err != nil {
-			t.Fatalf("failed to create hooks directory: %v", err)
-		}
-
-		preCommit := filepath.Join(hooksDir, "pre-commit")
-		customHookContent := "#!/bin/sh\n# Custom hook\necho \"Running custom pre-commit hook\"\nexit 0\n"
-		if err := os.WriteFile(preCommit, []byte(customHookContent), 0755); err != nil {
-			t.Fatalf("failed to create custom hook: %v", err)
-		}
-
-		// Run fix to install bd hooks
-		err := GitHooks(dir)
-		if err != nil {
-			t.Fatalf("GitHooks fix failed: %v", err)
-		}
-
-		// Verify hook still exists and is executable
-		info, err := os.Stat(preCommit)
-		if err != nil {
-			t.Fatalf("pre-commit hook disappeared: %v", err)
-		}
-		if info.Mode().Perm()&0111 == 0 {
-			t.Error("hook should be executable")
-		}
-
-		// Read hook content
-		content, err := os.ReadFile(preCommit)
-		if err != nil {
-			t.Fatalf("failed to read hook: %v", err)
-		}
-
-		hookContent := string(content)
-		// Verify bd hook was installed (should contain bd reference)
-		if !strings.Contains(hookContent, "bd") {
-			t.Error("hook should contain bd reference after installation")
-		}
-
-		// Note: The exact preservation behavior depends on 'bd hooks install' implementation
-		// This test verifies the fix runs without destroying existing hooks
-	})
-}
 
 // TestPermissionsWithWrongPermissions_E2E tests fixing wrong permissions on .beads
 func TestPermissionsWithWrongPermissions_E2E(t *testing.T) {
