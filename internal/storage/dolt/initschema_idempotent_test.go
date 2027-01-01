@@ -35,6 +35,7 @@ import (
 //
 // Would have caught the bd-1.0.x/1.1.0-rc.1 shared-server init brick.
 func TestSchemaInitRecoversFromPartialNonlocalMigration(t *testing.T) {
+	t.Parallel()
 	skipIfNoDolt(t)
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
@@ -113,6 +114,7 @@ func TestSchemaInitRecoversFromPartialNonlocalMigration(t *testing.T) {
 // version-41 pre-migration repair restores the four rows 0040 leaves so the
 // frozen DELETE has a real diff again, and re-init recovers.
 func TestSchemaInitRecoversFromPartial0041NonlocalDelete(t *testing.T) {
+	t.Parallel()
 	skipIfNoDolt(t)
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)

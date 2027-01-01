@@ -103,6 +103,7 @@ func concurrentTestContext(t *testing.T) (context.Context, context.CancelFunc) {
 // =============================================================================
 
 func TestConcurrentIssueCreation(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -200,6 +201,7 @@ func TestConcurrentIssueCreation(t *testing.T) {
 // =============================================================================
 
 func TestSameIssueUpdateRace(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -272,6 +274,7 @@ func TestSameIssueUpdateRace(t *testing.T) {
 // =============================================================================
 
 func TestReadWriteMix(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -382,6 +385,7 @@ func TestReadWriteMix(t *testing.T) {
 // =============================================================================
 
 func TestLongTransactionBlocking(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -489,6 +493,7 @@ func TestLongTransactionBlocking(t *testing.T) {
 // =============================================================================
 
 func TestBranchPerAgentMergeRace(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -591,6 +596,7 @@ func TestBranchPerAgentMergeRace(t *testing.T) {
 // =============================================================================
 
 func TestWorktreeExportIsolation(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -666,6 +672,7 @@ func TestWorktreeExportIsolation(t *testing.T) {
 // =============================================================================
 
 func TestConcurrentDependencyOperations(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -751,6 +758,7 @@ func TestConcurrentDependencyOperations(t *testing.T) {
 // =============================================================================
 
 func TestHighContentionStress(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping stress test in short mode")
 	}
@@ -858,6 +866,7 @@ func TestHighContentionStress(t *testing.T) {
 // =============================================================================
 
 func TestConcurrentIssueCreationWithoutCallerRetry(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -916,6 +925,7 @@ func TestConcurrentIssueCreationWithoutCallerRetry(t *testing.T) {
 // =============================================================================
 
 func TestConcurrentCommentAndCloseWithoutCallerRetry(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -989,6 +999,7 @@ func TestConcurrentCommentAndCloseWithoutCallerRetry(t *testing.T) {
 // =============================================================================
 
 func TestSerializationConflictRetry(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -1060,6 +1071,7 @@ func TestSerializationConflictRetry(t *testing.T) {
 // =============================================================================
 
 func TestConcurrentWorkQueueDrain(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping work-queue drain test in short mode")
 	}

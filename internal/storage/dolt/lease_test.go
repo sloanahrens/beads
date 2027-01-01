@@ -86,6 +86,7 @@ func seedClaimedIssue(t *testing.T, ctx context.Context, store *DoltStore, id, o
 // TestClaimStampsLease verifies a claim sets a future lease, a heartbeat
 // timestamp, and a non-zero row_lock.
 func TestClaimStampsLease(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -115,6 +116,7 @@ func TestClaimStampsLease(t *testing.T) {
 // lease forward and rewrites row_lock, that only the owner may heartbeat, and
 // that a heartbeat on a closed issue fails.
 func TestHeartbeatExtendsLeaseAndGuardsOwnership(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -156,6 +158,7 @@ func TestHeartbeatExtendsLeaseAndGuardsOwnership(t *testing.T) {
 }
 
 func TestUpdateIssueMaintainsLeaseOwnership(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -206,6 +209,7 @@ func TestUpdateIssueMaintainsLeaseOwnership(t *testing.T) {
 // clears the lease columns and rewrites row_lock so a racing heartbeat/reclaim
 // conflicts, and (c) with force overrides the ownership check.
 func TestUnclaimOwnershipAndLease(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -272,6 +276,7 @@ func TestUnclaimOwnershipAndLease(t *testing.T) {
 // heartbeats an interactive session, so an armed lease just lapses and the
 // reclaim reaper reverts the bead out from under its owner.
 func TestBareUpdateClaimDoesNotArmLease(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -325,6 +330,7 @@ func TestBareUpdateClaimDoesNotArmLease(t *testing.T) {
 // live lease untouched — a supervisor tweaking priority or re-asserting the
 // same status must not disarm dead-worker recovery for a real worker claim.
 func TestUpdatePreservesLeaseOnSameClaim(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -358,6 +364,7 @@ func TestUpdatePreservesLeaseOnSameClaim(t *testing.T) {
 // ready (clearing the owner) and leaves a still-valid lease untouched, and that
 // the grace window is honored.
 func TestReclaimRevertsExpiredOnly(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -434,6 +441,7 @@ func TestReclaimRevertsExpiredOnly(t *testing.T) {
 // lock cell Dolt merges them silently, so the edit path never learns its row
 // was reverted underneath it.
 func TestRowLockForcesConflictOnDisjointCellWrites(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -517,6 +525,7 @@ func TestRowLockForcesConflictOnDisjointCellWrites(t *testing.T) {
 // learns it lost the claim), a replayed reclaim finds a fresh expiry and
 // leaves the rescued claim alone.
 func TestHeartbeatReclaimContendOnLeaseRow(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -561,6 +570,7 @@ func TestHeartbeatReclaimContendOnLeaseRow(t *testing.T) {
 // ZERO further commits — heartbeats write only the dolt_ignored leases table.
 // Status/assignee transitions (claim, close) still commit (criterion 2).
 func TestHeartbeatMintsNoDoltCommits(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -612,6 +622,7 @@ func TestHeartbeatMintsNoDoltCommits(t *testing.T) {
 //   - no issue is ever a zombie: open with a lingering owner/lease, or closed
 //     with a lingering owner/lease
 func TestConcurrentHeartbeatReclaimClose(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping lease recovery race in short mode")
 	}
@@ -773,6 +784,7 @@ const (
 // preserve the original value. Reaper reclaim remains the deliberate contrast:
 // L5.2 clears started_at, so the next claimant receives a fresh start time.
 func TestStartedAtStampedOnceAcrossClaims(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -849,6 +861,7 @@ func TestStartedAtStampedOnceAcrossClaims(t *testing.T) {
 // The owner may revive an expired lease until reclaim actually returns the issue
 // to the pool; after reclaim, the old owner's heartbeat is not claimable.
 func TestHeartbeatRevivesExpiredLease(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -890,6 +903,7 @@ func TestHeartbeatRevivesExpiredLease(t *testing.T) {
 // TestConcurrentReapersAreBenign pins L5.5: two reapers racing the same stale
 // set neither error nor double-report a reclaim, and do not disturb live work.
 func TestConcurrentReapersAreBenign(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
