@@ -617,23 +617,5 @@ func TestInitFromJSONLExplicitRemoteRefusesWhenRemoteHasDoltData(t *testing.T) {
 	}
 }
 
-// TestInitForceDiscardRemoteProceedsWithToken is the positive counterpart:
-// when the caller explicitly passes --discard-remote with a valid
-// destroy-token, init proceeds. This is slower (real Dolt init) so we
-// bound its scope to verify "refusal clears" — not full bootstrap
-// correctness, which is covered elsewhere.
-//
-// Skipped if dolt binary isn't available; remote-divergence refusal is
-// the primary regression concern.
-func TestInitForceDiscardRemoteProceedsWithToken(t *testing.T) {
-	if _, err := exec.LookPath("dolt"); err != nil {
-		t.Skip("dolt binary not available; skipping end-to-end discard-remote path")
-	}
-	// The pure-function matrix above covers the decision; this test just
-	// confirms the CLI wires the happy path through. Keep minimal to
-	// avoid flaky dolt interactions in CI.
-	t.Skip("covered by matrix; full end-to-end deferred to a follow-up when the full init path is simplified")
-}
-
 // Helpers used above: buildBDForInitTests, runGitForBootstrapTest — both
 // defined elsewhere in the test package (init_test.go and bootstrap_test.go).

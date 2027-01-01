@@ -296,17 +296,6 @@ func TestGetIssueAsOf_NonExistentIssue(t *testing.T) {
 }
 
 // =============================================================================
-// getInternalConflicts Tests
-// =============================================================================
-
-func TestGetInternalConflicts_NoConflicts(t *testing.T) {
-	// Skip: The dolt_conflicts system table schema varies by Dolt version.
-	// Some versions use (table, num_conflicts), others use (table_name, num_conflicts).
-	// This needs to be fixed in the implementation to handle version differences.
-	t.Skip("Skipping: dolt_conflicts table schema varies by Dolt version")
-}
-
-// =============================================================================
 // ResolveConflicts Tests
 // =============================================================================
 
