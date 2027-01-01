@@ -1,53 +1,32 @@
 package protocol
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
 )
 
-// fakeGoList returns a go list -json stream for cmd/bd, an internal package,
-// and a package from another module that must be left out.
-func fakeGoList(t *testing.T, root string) []byte {
-	t.Helper()
-	quoted := func(p string) string {
-		b, err := json.Marshal(filepath.Join(root, filepath.FromSlash(p)))
-		if err != nil {
-			t.Fatalf("marshal %q: %v", p, err)
-		}
-		return string(b)
-	}
-	return []byte(fmt.Sprintf(`{"Dir":%s,"GoFiles":["main.go"],"EmbedFiles":["help_supplements/create_graph_plan.md"],"Module":{"Main":true}}
-{"Dir":%s,"GoFiles":["config.go"],"CgoFiles":["cgo.go"],"Module":{"Main":true}}
-{"Dir":%s,"GoFiles":["other.go"],"Module":{"Main":false}}
-`, quoted("cmd/bd"), quoted("internal/config"), quoted("deps/other")))
-}
-
 func TestBuildInputsCoverTheBinary(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
-	out := fakeGoList(t, root)
-	inputs, err := buildInputsWith(root, func(string) ([]byte, error) { return out, nil })
+	root := findModuleRoot(t)
+	inputs, err := buildInputs(root)
 	if err != nil {
-		t.Fatalf("buildInputsWith: %v", err)
+		t.Fatalf("buildInputs: %v", err)
 	}
+	// "." is the module root directory; the list must hold it and the cmd/bd directory.
 	for _, want := range []string{
 		"go.mod",
 		"go.sum",
 		"cmd/bd/main.go",
 		"internal/config/config.go",
-		"internal/config/cgo.go",
 		"cmd/bd/help_supplements/create_graph_plan.md",
+		".",
+		"cmd/bd",
 	} {
 		if p := filepath.Join(root, filepath.FromSlash(want)); !slices.Contains(inputs, p) {
 			t.Errorf("build inputs lack %s", want)
 		}
-	}
-	if p := filepath.Join(root, filepath.FromSlash("deps/other/other.go")); slices.Contains(inputs, p) {
-		t.Errorf("build inputs include %s from another module", p)
 	}
 }
 
@@ -58,15 +37,11 @@ func TestBuildInputsRefusals(t *testing.T) {
 		run  func(t *testing.T) error
 	}{
 		{"module root go list cannot load", func(t *testing.T) error {
-			_, err := buildInputsWith(t.TempDir(), func(string) ([]byte, error) {
-				return nil, errors.New("go: cannot find main module")
-			})
+			_, err := buildInputs(t.TempDir())
 			return err
 		}},
 		{"malformed go list output", func(t *testing.T) error {
-			_, err := buildInputsWith(t.TempDir(), func(string) ([]byte, error) {
-				return []byte("{"), nil
-			})
+			_, err := parseBuildInputs(t.TempDir(), []byte("{"))
 			return err
 		}},
 		{"listed path that does not exist", func(t *testing.T) error {

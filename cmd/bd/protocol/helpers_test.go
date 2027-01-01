@@ -146,20 +146,18 @@ func requireDoltStore(t *testing.T, what string) {
 	testutil.SkipOrFailUnavailable(t, "%s: test Dolt server not available", what)
 }
 
-// errBuildInputs is a failure to list or open the files ./cmd/bd is built from;
-// buildBD fails the test on it rather than skipping every test green.
+// errBuildInputs is a failure to list or open the files ./cmd/bd is built from.
 var errBuildInputs = errors.New("build inputs")
 
+// buildBD fails the calling test on any build failure. A skip here would let a
+// broken bd build read as a passing package.
 func buildBD(t *testing.T) string {
 	t.Helper()
 	bdOnce.Do(func() {
 		bdErr = buildBDBinary(findModuleRoot(t), buildInputs, openBuildInputs)
 	})
 	if bdErr != nil {
-		if errors.Is(bdErr, errBuildInputs) {
-			t.Fatal(bdErr)
-		}
-		t.Skipf("skipping: failed to build bd: %v", bdErr)
+		t.Fatalf("build bd: %v", bdErr)
 	}
 	return bdPath
 }
@@ -215,9 +213,6 @@ func findModuleRoot(t *testing.T) string {
 	}
 }
 
-// goListFunc runs go list in modRoot and returns its standard output.
-type goListFunc func(modRoot string) ([]byte, error)
-
 // runGoList runs go list with the build's tags and environment.
 func runGoList(modRoot string) ([]byte, error) {
 	cmd := exec.Command("go", "list", "-deps", "-tags", "gms_pure_go", "-json", "./cmd/bd")
@@ -228,19 +223,23 @@ func runGoList(modRoot string) ([]byte, error) {
 	return cmd.Output()
 }
 
-// buildInputs returns the paths of the main-module Go, cgo and embedded files
-// the build of ./cmd/bd under modRoot reads, plus go.mod and go.sum. It leaves
-// out files of other modules and files the gms_pure_go build tags exclude.
+// buildInputs returns the paths the build of ./cmd/bd under modRoot reads: the
+// main module's Go, cgo and embedded files, the directory of each, the module
+// root, and go.mod and go.sum. It leaves out testdata, _test.go files, packages
+// outside the main module, and files the gms_pure_go build tags exclude.
 func buildInputs(modRoot string) ([]string, error) {
-	return buildInputsWith(modRoot, runGoList)
-}
-
-func buildInputsWith(modRoot string, run goListFunc) ([]string, error) {
-	out, err := run(modRoot)
+	out, err := runGoList(modRoot)
 	if err != nil {
 		// stderr is captured output, so it stays out of the error.
 		return nil, fmt.Errorf("go list -deps ./cmd/bd: %w", err)
 	}
+	return parseBuildInputs(modRoot, out)
+}
+
+// parseBuildInputs reads the go list -json stream out and returns the build
+// inputs buildInputs documents. It does no I/O, so a test can pass it malformed
+// output.
+func parseBuildInputs(modRoot string, out []byte) ([]string, error) {
 	type listedPackage struct {
 		Dir        string
 		GoFiles    []string
@@ -249,6 +248,13 @@ func buildInputsWith(modRoot string, run goListFunc) ([]string, error) {
 		Module     *struct{ Main bool }
 	}
 	var inputs []string
+	seen := make(map[string]bool)
+	add := func(p string) {
+		if !seen[p] {
+			seen[p] = true
+			inputs = append(inputs, p)
+		}
+	}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for {
 		var pkg listedPackage
@@ -264,33 +270,32 @@ func buildInputsWith(modRoot string, run goListFunc) ([]string, error) {
 		}
 		for _, files := range [][]string{pkg.GoFiles, pkg.CgoFiles, pkg.EmbedFiles} {
 			for _, f := range files {
-				inputs = append(inputs, filepath.Join(pkg.Dir, f))
+				p := filepath.Join(pkg.Dir, f)
+				add(p)
+				add(filepath.Dir(p))
 			}
 		}
 	}
-	return append(inputs, filepath.Join(modRoot, "go.mod"), filepath.Join(modRoot, "go.sum")), nil
+	// go.mod and go.sum sit in the module root, so their directory is the root.
+	for _, p := range []string{filepath.Join(modRoot, "go.mod"), filepath.Join(modRoot, "go.sum")} {
+		add(p)
+		add(filepath.Dir(p))
+	}
+	return inputs, nil
 }
 
-// openBuildInputs opens each listed path and reads the directory holding it, so
-// added or removed files change the test cache key, and returns the first
-// error. The go tool records an open only once the test run has started, so
-// buildBD calls this inside a test: an open in TestMain before m.Run is lost.
+// openBuildInputs opens and closes each listed path, a file or a directory, and
+// returns the first error. The go tool keys an opened directory on its listing,
+// so added or removed files change the test cache key. It records an open only
+// once the test run has started, so buildBD calls this inside a test: an open in
+// TestMain before m.Run is lost.
 func openBuildInputs(paths []string) error {
-	dirs := make(map[string]bool)
 	for _, p := range paths {
 		f, err := os.Open(p)
 		if err != nil {
 			return err
 		}
 		if err := f.Close(); err != nil {
-			return err
-		}
-		dir := filepath.Dir(p)
-		if dirs[dir] {
-			continue
-		}
-		dirs[dir] = true
-		if _, err := os.ReadDir(dir); err != nil {
 			return err
 		}
 	}
