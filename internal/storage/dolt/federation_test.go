@@ -517,6 +517,7 @@ func TestFederationPushPullMethods(t *testing.T) {
 // 3. Non-excluded issues remain intact
 // 4. The original branch is unchanged after the operation
 func TestFilteredPushExcludesWisp(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -759,6 +760,7 @@ func TestFilteredPushCleanupSurvivesLostBranchCreateResponse(t *testing.T) {
 }
 
 func TestDeleteFederationStagingBranchIgnoresOnlyMissingBranch(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 	ctx, cancel := testContext(t)
@@ -1228,6 +1230,7 @@ func (c *federationBranchResponseLossConn) Read(p []byte) (int, error) {
 // TestFilteredPushOptOut verifies that setting federation.exclude_types to
 // an empty list disables filtering (backward-compatible opt-out).
 func TestFilteredPushOptOut(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 
@@ -1382,6 +1385,7 @@ func TestFilteredPushExcludesCustomType(t *testing.T) {
 // derives blocked state from its filtered graph: removing X and W->X must
 // publish retained waiter W with is_blocked=false.
 func TestFilteredStagingPublishesRetainedWaiterUnblocked(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("BEADS_TEST_ENV_RUN_DOLT") == "1" && testServerPort == 0 {
 		t.Fatal("BEADS_TEST_ENV_RUN_DOLT=1 but real-Dolt test infrastructure is unavailable")
 	}
@@ -1484,6 +1488,7 @@ func TestFilteredStagingPublishesRetainedWaiterUnblocked(t *testing.T) {
 // TestFilteredPushStagingBranchCleanupOnError verifies that the staging
 // branch is always cleaned up, even when the push operation fails.
 func TestFilteredPushStagingBranchCleanupOnError(t *testing.T) {
+	t.Parallel()
 	store, cleanup := setupConcurrentTestStore(t)
 	defer cleanup()
 

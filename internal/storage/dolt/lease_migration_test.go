@@ -23,6 +23,7 @@ const preLeaseMoveVersion = 54
 // and drops the issues lease columns. row_lock stays — it is the general
 // write-serialization cell, not a lease column.
 func TestMigration0055MovesLiveLeases(t *testing.T) {
+	t.Parallel()
 	skipIfNoDolt(t)
 	acquireTestSlot()
 	t.Cleanup(releaseTestSlot)
