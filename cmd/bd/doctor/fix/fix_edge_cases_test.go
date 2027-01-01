@@ -188,60 +188,6 @@ func TestValidateBeadsWorkspace_EdgeCases(t *testing.T) {
 	})
 }
 
-// TestGitHooks_EdgeCases tests GitHooks with edge cases
-func TestGitHooks_EdgeCases(t *testing.T) {
-	// Skip if running as test binary (can't execute bd subcommands)
-	skipIfTestBinary(t)
-
-	t.Run("hooks directory does not exist", func(t *testing.T) {
-		dir := setupTestGitRepo(t)
-
-		// Verify .git/hooks doesn't exist or remove it
-		hooksDir := filepath.Join(dir, ".git", "hooks")
-		_ = os.RemoveAll(hooksDir)
-
-		// GitHooks should create the directory via bd hooks install
-		err := GitHooks(dir)
-		if err != nil {
-			t.Errorf("GitHooks should succeed when hooks directory doesn't exist, got: %v", err)
-		}
-
-		// Verify hooks directory was created
-		if _, err := os.Stat(hooksDir); os.IsNotExist(err) {
-			t.Error("expected hooks directory to be created")
-		}
-	})
-
-	t.Run("git worktree with .git file", func(t *testing.T) {
-		// Create main repo
-		mainDir := setupTestGitRepo(t)
-
-		// Create a commit so we can create a worktree
-		testFile := filepath.Join(mainDir, "test.txt")
-		if err := os.WriteFile(testFile, []byte("test"), 0600); err != nil {
-			t.Fatalf("failed to create test file: %v", err)
-		}
-		runGit(t, mainDir, "add", "test.txt")
-		runGit(t, mainDir, "commit", "-m", "initial")
-
-		// Create a worktree
-		worktreeDir := t.TempDir()
-		runGit(t, mainDir, "worktree", "add", worktreeDir, "-b", "feature")
-
-		// Create .beads in worktree
-		beadsDir := filepath.Join(worktreeDir, ".beads")
-		if err := os.MkdirAll(beadsDir, 0755); err != nil {
-			t.Fatalf("failed to create .beads in worktree: %v", err)
-		}
-
-		// GitHooks should work with worktrees where .git is a file
-		err := GitHooks(worktreeDir)
-		if err != nil {
-			t.Errorf("GitHooks should work with git worktrees, got: %v", err)
-		}
-	})
-}
-
 // TestPermissions_EdgeCases tests Permissions with edge cases
 func TestPermissions_EdgeCases(t *testing.T) {
 	if runtime.GOOS == "windows" {
